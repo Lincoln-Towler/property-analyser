@@ -29,9 +29,13 @@
 - **`/btc` shows Coin Metrics' live 200-week average and realized price:**
   - on the chart and in the key levels, display only
   - a "Band holds" range
-  - a warning when a 200-week-average level has drifted more than 5% (the $60K level is 14% below the average now)
+  - a warning when a 200-week-average level has drifted more than 5% (the $60K level was 14% below the average, which prompted the redraw below)
 - **Selling side deferred:** Lincoln buys and holds for now. When the price is back above the 200-week average, `/btc` says it's time to design the selling side.
-- **Waiting on Lincoln:** moving the 200-week-average levels ($60K to $68.5K, $69K to $72K, dropping $65K) and fixing the $42K label. The SQL is in the handoff note.
+- **Ladder redraw (`0020`, with Lincoln's OK):**
+  - The 200-week-average levels moved: $60K to $68.5K and $69K to $72K, and $65K was dropped.
+  - The $42K label's maths was fixed.
+  - Today's signal didn't change.
+  - At today's price the drift warning should return around August 2027. The projection is in the handoff note.
 
 ## November 2026 - Data pipelines, BTC review loop, UI rework
 
