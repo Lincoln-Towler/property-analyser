@@ -26,13 +26,17 @@ import {
 } from '../src/lib/scoring/ui-helpers';
 import { groupByPublisher, sourcePublisher } from '../src/lib/sources';
 import {
+  BTC_BAND_BUFFER,
   BTC_MODIFIER_CAP,
+  bandMoves,
+  bandHoldText,
   btcSignalForScore,
   buildLadder,
   capModifiers,
   changeName,
   effectiveScore,
   groupFlags,
+  levelDrift,
   levelSignalClass,
   scoreCeiling,
   signalTextClass,
@@ -169,7 +173,7 @@ describe('source publishers', () => {
 });
 
 describe('btc view', () => {
-  const level = (level_usd: number, base_score: number, label = `L${level_usd}`): BtcKeyLevel => ({
+  const level = (level_usd: number, base_score: number, label = `L${level_usd}`, tracks: BtcKeyLevel['tracks'] = null): BtcKeyLevel => ({
     level_usd,
     label,
     signal: 'BUY',
@@ -177,6 +181,7 @@ describe('btc view', () => {
     emoji: null,
     source: null,
     notes: null,
+    tracks,
   });
   const flag = (flag_key: string, category: string, score_modifier: number, is_active = true): BtcContextFlag => ({
     flag_key,
@@ -221,10 +226,51 @@ describe('btc view', () => {
 
   it('slots the current price into the ladder', () => {
     const rows = buildLadder([level(75000, 3.5, 'Caution'), level(83000, 2), level(69000, 5.5)], 77705, 'Caution');
-    expect(rows.map((r) => (r.kind === 'price' ? 'price' : r.level.level_usd))).toEqual([83000, 'price', 75000, 69000]);
+    expect(rows.map((r) => (r.kind === 'level' ? r.level.level_usd : r.kind))).toEqual([83000, 'price', 75000, 69000]);
     const caution = rows.find((r) => r.kind === 'level' && r.level.level_usd === 75000);
     expect(caution && caution.kind === 'level' && caution.isCurrentBand).toBe(true);
     expect(caution && caution.kind === 'level' && caution.distancePct).toBe(-3.5);
+  });
+
+  it('slots live markers into the ladder by value, without making them bands', () => {
+    const rows = buildLadder([level(75000, 3.5), level(60000, 7.5), level(50000, 8.8)], 47414, null, [
+      { key: '200w_avg', label: '200-week average', value: 68455 },
+      { key: 'realized_price', label: 'Realized price', value: 51310 },
+    ]);
+    const order = rows.map((r) => (r.kind === 'price' ? 'price' : r.kind === 'marker' ? r.marker.key : r.level.level_usd));
+    expect(order).toEqual([75000, '200w_avg', 60000, 'realized_price', 50000, 'price']);
+    const avg = rows.find((r) => r.kind === 'marker' && r.marker.key === '200w_avg');
+    expect(avg && avg.kind === 'marker' && avg.distancePct).toBe(44.4);
+    // On a tie the price comes first, then a marker, then the level
+    const tie = buildLadder([level(60000, 7.5)], 60000, null, [{ key: '200w_avg', label: 'x', value: 60000 }]);
+    expect(tie.map((r) => r.kind)).toEqual(['price', 'marker', 'level']);
+  });
+
+  it('moves a band only once the price is 2.5% past a level, like btc_band_for_price()', () => {
+    expect(BTC_BAND_BUFFER).toBe(0.025);
+    const ladder = [level(42000, 9.3), level(45000, 9.2), level(50000, 8.8)];
+    // Held in the $45K band: drops below $43,875 (2.5% under $45K), rises at $51,250 (2.5% over $50K)
+    expect(bandMoves(ladder, 45000)).toEqual({ floor: 45000, ceiling: 50000, downBelow: 43875, upAt: 51250 });
+    expect(bandHoldText(bandMoves(ladder, 45000))).toBe('$43,875–$51,250');
+    // Top band: it can only drop
+    expect(bandMoves(ladder, 50000)).toEqual({ floor: 50000, ceiling: null, downBelow: 48750, upAt: null });
+    expect(bandHoldText(bandMoves(ladder, 50000))).toBe('Above $48,750');
+    // Below every level: it can only rise, into the lowest band
+    expect(bandMoves(ladder, null)).toEqual({ floor: null, ceiling: 42000, downBelow: null, upAt: 43050 });
+    expect(bandHoldText(bandMoves(ladder, null))).toBe('Below $43,050');
+    // A level that has since moved maps to the band it now sits in
+    expect(bandMoves(ladder, 47000).floor).toBe(45000);
+    expect(bandHoldText(bandMoves([], null))).toBeNull();
+  });
+
+  it('measures how far a level named after an indicator has drifted from it', () => {
+    const live = { '200w_avg': 68455, realized_price: 51310 };
+    expect(levelDrift(level(60000, 7.5, '200W MA', '200w_avg'), live)).toEqual({ key: '200w_avg', live: 68455, pct: 14.1 });
+    // Providers measure the realized price differently, so it isn't checked
+    expect(levelDrift(level(54000, 8.6, 'Realized', 'realized_price'), live)).toBeNull();
+    expect(levelDrift(level(55000, 8.5), live)).toBeNull(); // not named after an indicator
+    expect(levelDrift(level(60000, 7.5, '200W MA', '200w_avg'), null)).toBeNull(); // Coin Metrics didn't answer
+    expect(levelDrift(level(60000, 7.5, '200W MA', '200w_avg'), { '200w_avg': null, realized_price: 1 })).toBeNull();
   });
 
   it('names logged flag changes even when the row has no label', () => {

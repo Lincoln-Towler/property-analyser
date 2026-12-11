@@ -1,5 +1,38 @@
 # Changelog
 
+## December 2026 - BTC signal review
+
+### Backtest and fixes (11–12 Dec, see [[Handoff 2026-12-12 (BTC review)]])
+
+**How the backtest was done**
+- Daily prices and realized price came from Coin Metrics community data.
+- Every scheduled morning in `btc_signal_log` was replayed: 201 mornings, 20 Apr to 11 Dec.
+- Two things were compared:
+  - what each signal said against where the price went 30 and 90 days later
+  - how often the signal flipped
+
+**What it found**
+- **Before the ±2 cap (3 Nov):** the flags pinned the score at 1.0 (Sell) for 164 mornings, at prices from $60.7K to $87.3K.
+- **Replayed under today's rules:**
+  - Light buy mornings averaged $63.2K, and every one of them was higher 90 days later (median +23.9%).
+  - Sell mornings were followed by a median −20.6% over 90 days.
+- **Flip-flopping:** after 3 Nov the signal changed 12 times in 37 mornings, 9 of them around $60K on moves as small as 0.6%.
+
+**Fixes**
+- **2.5% band buffer:** a band changes only once the price is 2.5% past a level (`btc_band_for_price`, migration `0019`).
+  - Over the whole log that gives 11 changes instead of 25, with none undone within a week (11 before).
+  - Since 3 Nov: 4 changes instead of 12.
+  - The Python and SQL replays matched exactly.
+- **Trial runs:** the 43 rows with made-up round prices are marked `is_test` and left out of `/btc`. None were deleted.
+  - `preview_btc_signal(price)` answers without logging.
+  - `get_btc_signal(price)` keeps its signature, so the n8n brief needs no change.
+- **`/btc` shows Coin Metrics' live 200-week average and realized price:**
+  - on the chart and in the key levels, display only
+  - a "Band holds" range
+  - a warning when a 200-week-average level has drifted more than 5% (the $60K level is 14% below the average now)
+- **Selling side deferred:** Lincoln buys and holds for now. When the price is back above the 200-week average, `/btc` says it's time to design the selling side.
+- **Waiting on Lincoln:** moving the 200-week-average levels ($60K to $68.5K, $69K to $72K, dropping $65K) and fixing the $42K label. The SQL is in the handoff note.
+
 ## November 2026 - Data pipelines, BTC review loop, UI rework
 
 ### Borderless design and the meter (18 Nov)

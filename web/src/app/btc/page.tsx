@@ -1,7 +1,12 @@
 import { getBtcData } from '@/lib/btc';
+import { BTC_INDICATOR_LABEL, fetchBtcIndicators, indicatorsOnDates, type BtcIndicatorKey } from '@/lib/btc-indicators';
 import {
+  BTC_BAND_BUFFER,
+  BTC_DRIFT_WARN_PCT,
   BTC_MAX_ACTIVE_FLAGS,
   BTC_MODIFIER_CAP,
+  bandMoves,
+  bandHoldText,
   btcSignalForScore,
   buildLadder,
   capModifiers,
@@ -10,14 +15,18 @@ import {
   changeName,
   effectiveScore,
   groupFlags,
+  levelDrift,
   levelSignalClass,
   scoreCeiling,
   signalTextClass,
   stanceClass,
   type FlagGroup,
+  type LadderMarker,
 } from '@/lib/btc-view';
-import { fmtAdelaideTime, fmtDate, fmtUsd, sentenceCase } from '@/lib/format';
+import { fmtAdelaideTime, fmtDate, fmtDayMonth, fmtUsd, sentenceCase } from '@/lib/format';
+import { COLORS } from '@/lib/theme';
 import { BtcHistoryChart } from '@/components/BtcChart';
+import { AVG_200W_DASH, LineSwatch, REALIZED_DASH } from '@/components/LineSwatch';
 import { SetupNotice } from '@/components/SetupNotice';
 import { InfoTip } from '@/components/InfoTip';
 import { Card, DataStamp, Row, SectionTitle } from '@/components/ui';
@@ -26,6 +35,9 @@ export const revalidate = 3600;
 
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}`;
 const modifierTone = (n: number) => (n < 0 ? 'text-danger' : n > 0 ? 'text-go' : 'text-tertiary');
+const distance = (pct: number | null) => (pct === null ? '' : `${pct > 0 ? '+' : ''}${pct}%`);
+const bufferPct = Math.round(BTC_BAND_BUFFER * 1000) / 10;
+const INDICATOR_DASH: Record<BtcIndicatorKey, string> = { '200w_avg': AVG_200W_DASH, realized_price: REALIZED_DASH };
 
 function CategorySummary({ group, maxAbs }: { group: FlagGroup; maxAbs: number }) {
   const width = (v: number) => `${(Math.abs(v) / maxAbs) * 50}%`;
@@ -63,10 +75,28 @@ export default async function BtcPage() {
   const flagsChanged = latest?.modifier_total != null && latest.modifier_total !== cappedSum;
   const projected = latest?.base_score != null ? effectiveScore(latest.base_score, modifierSum) : null;
   const ceiling = scoreCeiling(levels, modifierSum);
-  const ladder = buildLadder(levels, latest?.price_usd ?? null, latest?.current_band ?? null);
   const maxAbs = Math.max(0.1, ...groups.flatMap((g) => [Math.abs(g.bearishSum), Math.abs(g.bullishSum)]));
   const priceIsIrrelevant = ceiling !== null && latest !== null && ceiling.signal === latest.signal;
   const readingTime = latest ? fmtAdelaideTime(latest.logged_at) : null;
+  // The band that set the score, and the prices that would move it (2.5% buffer)
+  const moves = latest ? bandMoves(levels, latest.band_level) : null;
+  const holdText = moves ? bandHoldText(moves) : null;
+
+  // Live 200-week average and realized price (Coin Metrics, display only)
+  const indicators = daily.length ? await fetchBtcIndicators(daily[0].date) : null;
+  const live: Record<BtcIndicatorKey, number | null> | null = indicators
+    ? { '200w_avg': indicators.avg200w, realized_price: indicators.realized }
+    : null;
+  const markers: LadderMarker[] = live
+    ? (Object.keys(BTC_INDICATOR_LABEL) as BtcIndicatorKey[]).flatMap((key) => {
+        const value = live[key];
+        return value == null ? [] : [{ key, label: BTC_INDICATOR_LABEL[key], value }];
+      })
+    : [];
+  const chartAverages = indicators ? indicatorsOnDates(indicators.series, daily.map((d) => d.date)) : null;
+  // The cue to design the selling side: the price back above the 200-week average
+  const aboveAverage = latest !== null && indicators?.avg200w != null && latest.price_usd > indicators.avg200w;
+  const ladder = buildLadder(levels, latest?.price_usd ?? null, latest?.current_band ?? null, markers);
 
   return (
     <div className="space-y-2.5">
@@ -90,6 +120,17 @@ export default async function BtcPage() {
             <dl>
               <Row label="Price band">{latest.current_band ?? '—'}</Row>
               {latest.base_score != null && <Row label="Band score">{latest.base_score.toFixed(1)}</Row>}
+              {holdText && moves && (
+                <Row label="Band holds">
+                  <InfoTip label={holdText} className="text-right">
+                    The band changes only once the price is {bufferPct}% past a level, so a small move across one can&apos;t flip the
+                    signal back and forth.
+                    {moves.downBelow !== null && <> Below {fmtUsd(moves.downBelow)} it drops a band.</>}
+                    {moves.upAt !== null && <> From {fmtUsd(moves.upAt)} it moves up one.</>} Support and resistance are the
+                    nearest levels either side of the price.
+                  </InfoTip>
+                </Row>
+              )}
               {latest.modifier_total != null && (
                 <Row label="Flags">
                   {signed(latest.modifier_total)}
@@ -118,6 +159,12 @@ export default async function BtcPage() {
                 {sentenceCase(ceiling.signal)} at every price.
               </p>
             )}
+            {aboveAverage && indicators?.avg200w != null && (
+              <p className="mt-2 text-xs text-caution">
+                Bitcoin is back above its 200-week average ({fmtUsd(indicators.avg200w)}). These levels were set for buying in a
+                downturn and have no plan for selling yet, so it&apos;s time to design one.
+              </p>
+            )}
           </Card>
         )}
 
@@ -125,10 +172,10 @@ export default async function BtcPage() {
           <SectionTitle right="Shaded: current band">Price and key levels</SectionTitle>
           {daily.length > 1 ? (
             <BtcHistoryChart
-              points={daily.map((d) => ({ date: d.date, price: d.price }))}
+              points={daily.map((d, i) => ({ date: d.date, price: d.price, ...chartAverages?.[i] }))}
               levels={levels.map((l) => l.level_usd)}
-              support={latest?.support_level ?? null}
-              resistance={latest?.resistance_level ?? null}
+              support={moves?.floor ?? null}
+              resistance={moves?.ceiling ?? null}
             />
           ) : (
             <p className="text-sm text-tertiary">Not enough readings to chart yet.</p>
@@ -139,13 +186,37 @@ export default async function BtcPage() {
       <Card>
         <SectionTitle right={`Scores include flags at ${signed(cappedSum)}`}>Key levels</SectionTitle>
         <ol className="-mx-2">
-          {ladder.map((row) =>
-            row.kind === 'price' ? (
-              <li key="price" className="my-0.5 flex items-baseline justify-between gap-3 rounded-lg bg-tile px-2 py-2">
-                <span className="text-sm font-semibold">{fmtUsd(row.price)}</span>
-                <span className="text-xs text-secondary">Price at {readingTime}</span>
-              </li>
-            ) : (
+          {ladder.map((row) => {
+            if (row.kind === 'price') {
+              return (
+                <li key="price" className="my-0.5 flex items-baseline justify-between gap-3 rounded-lg bg-tile px-2 py-2">
+                  <span className="text-sm font-semibold">{fmtUsd(row.price)}</span>
+                  <span className="text-xs text-secondary">Price at {readingTime}</span>
+                </li>
+              );
+            }
+            if (row.kind === 'marker') {
+              // A live indicator, not a band: no score of its own
+              return (
+                <li
+                  key={row.marker.key}
+                  className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-0.5 px-2 py-1.5 sm:grid-cols-[5rem_minmax(0,1fr)_auto]"
+                >
+                  <span className="text-sm text-secondary">{fmtUsd(row.marker.value)}</span>
+                  <span className="col-span-2 row-start-2 flex min-w-0 items-center gap-1.5 text-[13px] text-secondary sm:col-span-1 sm:col-start-2 sm:row-start-1">
+                    <LineSwatch color={COLORS.secondary} dash={INDICATOR_DASH[row.marker.key]} />
+                    {/* Named, because providers measure the realized price differently */}
+                    {row.marker.label}
+                    {row.marker.key === 'realized_price' ? ' (Coin Metrics)' : ''} on {fmtDayMonth(indicators?.asOf)}
+                  </span>
+                  <span className="text-right text-xs text-tertiary sm:col-start-3 sm:row-start-1">{distance(row.distancePct)}</span>
+                </li>
+              );
+            }
+            const now = effectiveScore(row.level.base_score, modifierSum);
+            const signal = btcSignalForScore(now);
+            const drift = levelDrift(row.level, live);
+            return (
               <li
                 key={`${row.level.level_usd}-${row.level.label}`}
                 className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-0.5 px-2 py-1.5 sm:grid-cols-[5rem_minmax(0,1fr)_auto]"
@@ -153,6 +224,12 @@ export default async function BtcPage() {
                 <span className="text-sm font-medium">{fmtUsd(row.level.level_usd)}</span>
                 <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1">
                   <p className={`text-[13px] ${row.isCurrentBand ? 'text-primary' : 'text-secondary'}`}>{row.level.label}</p>
+                  {drift && Math.abs(drift.pct) > BTC_DRIFT_WARN_PCT && (
+                    <p className="text-xs text-caution">
+                      The {BTC_INDICATOR_LABEL[drift.key].toLowerCase()} is now {fmtUsd(drift.live)}, {Math.abs(drift.pct)}%{' '}
+                      {drift.pct > 0 ? 'above' : 'below'} this level.
+                    </p>
+                  )}
                   {row.level.notes && (
                     <details className="text-xs text-tertiary">
                       <summary className="hover:text-secondary">
@@ -162,26 +239,18 @@ export default async function BtcPage() {
                     </details>
                   )}
                 </div>
-                {(() => {
-                  const now = effectiveScore(row.level.base_score, modifierSum);
-                  const signal = btcSignalForScore(now);
-                  return (
-                    <span className="flex items-baseline justify-end gap-2 sm:col-start-3 sm:row-start-1">
-                      <span className="text-xs text-tertiary">
-                        {row.distancePct === null ? '' : `${row.distancePct > 0 ? '+' : ''}${row.distancePct}%`}
-                      </span>
-                      <InfoTip
-                        label={`${sentenceCase(signal.split(' / ')[0])} ${now.toFixed(1)}`}
-                        className={`whitespace-nowrap text-[13px] font-medium ${signalTextClass(signal)}`}
-                      >
-                        Band score {row.level.base_score.toFixed(1)}, {signed(cappedSum)} from flags, makes {now.toFixed(1)}.
-                      </InfoTip>
-                    </span>
-                  );
-                })()}
+                <span className="flex items-baseline justify-end gap-2 sm:col-start-3 sm:row-start-1">
+                  <span className="text-xs text-tertiary">{distance(row.distancePct)}</span>
+                  <InfoTip
+                    label={`${sentenceCase(signal.split(' / ')[0])} ${now.toFixed(1)}`}
+                    className={`whitespace-nowrap text-[13px] font-medium ${signalTextClass(signal)}`}
+                  >
+                    Band score {row.level.base_score.toFixed(1)}, {signed(cappedSum)} from flags, makes {now.toFixed(1)}.
+                  </InfoTip>
+                </span>
               </li>
-            ),
-          )}
+            );
+          })}
         </ol>
       </Card>
 
@@ -302,9 +371,17 @@ export default async function BtcPage() {
       )}
 
       <p className="px-1 text-xs text-tertiary">
-        The price band sets the score, and the flags nudge it by at most ±{BTC_MODIFIER_CAP} in total. Flags update automatically each morning
-        from new Benjamin Cowen videos.
+        The price band sets the score, and the flags nudge it by at most ±{BTC_MODIFIER_CAP} in total. A band changes only once the price is{' '}
+        {bufferPct}% past a level. Flags update automatically each morning from new Benjamin Cowen videos.
       </p>
+      {daily.length > 0 && (
+        <p className="px-1 text-xs text-tertiary">
+          {indicators
+            ? `The 200-week average and realized price are Coin Metrics community data, to ${fmtDayMonth(indicators.asOf)}. `
+            : 'The 200-week average and realized price are missing because Coin Metrics didn’t answer; they’ll be back on the next refresh. '}
+          When the price climbs back above the 200-week average, this page will say it&apos;s time to plan the selling side.
+        </p>
+      )}
       <DataStamp fetchedAt={data.fetchedAt} />
     </div>
   );
