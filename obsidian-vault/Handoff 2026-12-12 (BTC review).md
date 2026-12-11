@@ -47,7 +47,9 @@ The levels between $55K and $75K were drawn in April around a 200-week average o
 - A warning on any level named after the 200-week average that sits more than 5% from it. After the redraw, none does.
 
 **Realized price**
-- Providers work it out differently. Coin Metrics read $51.3K on 10 Dec, while Cowen quoted about $54K on 8 Dec.
+- Coin Metrics matched the $54K level from April ($54.1K) to mid-November ($53.7K).
+- It then slid to $51.4K by 9 Dec, as the crash moved coins bought higher at lower prices.
+- Cowen still quoted about $54K on 8 Dec. His source either lags or calculates it differently; this can't be told from here.
 - So the page names the source, and the $54K level isn't checked for drift.
 
 ## When the levels need moving again
@@ -73,6 +75,47 @@ When it shows, repeat `0020`:
 The levels never follow the average automatically. They stay deliberate edits.
 
 The $54K realized-price level isn't checked automatically. Move it if Cowen starts quoting a different realized price.
+
+## Open question: should levels named after an average follow it in the score?
+
+Lincoln asked this on 12 Dec. Nothing has been decided.
+
+**What's calculated already**
+- `/btc` works out the 200-week average itself from Coin Metrics' free daily prices. It matches what was quoted in April: $59.2K–$59.9K from late March to mid-April, against the level's note of "~$59–61K per multiple sources".
+- The same maths reproduces the November bull-market band ($73.0K–$76.7K) behind the $75K level. That band is now $70.5K–$72.6K and falling.
+
+**The ladder mixes three kinds of level**
+- **Price averages**, which we can calculate exactly:
+  - 200W MA ($68.5K)
+  - Begin DCA ($72K)
+  - Below 200W MA ($55K)
+  - the bull-market band ($75K)
+- **On-chain values:**
+  - Realized price ($54K) and below realized price ($50K). Coin Metrics has the realized price, but it can differ from Cowen's figure.
+  - Balance price ($38K). It isn't in the free data.
+- **Cowen's reads and fixed prices**, which don't drift: $83K, $57K, $45K, $42K, $40K and $31.75K.
+
+**The catch: the ladder needs a fixed order**
+A higher price must always mean a lower score, but the averages cross each other through a cycle.
+- If the price holds at $47K, the 20-week average falls below the 200-week average around 10 Jan 2027 ($67.6K against $69.1K).
+- If both levels followed their averages, the $75K "bull-market band" level (Sell) would sit under the "200W MA" level (Light buy).
+- Moving only the 200-week pair still collides. "Begin DCA" (the average +5%) passes the fixed $75K level in July 2027 at $47K, April at $60K and March at $75K.
+
+**Options**
+- **A, live now.** The score uses fixed levels, the calculated lines sit alongside, and the drift warning prompts a redraw.
+- **B.** The two 200-week levels follow the average in the score.
+  - A daily job stores the average in the database.
+  - It needs a rule for collisions with fixed levels.
+  - It drops the rule that levels change only by deliberate edits.
+- **C.** Take the averages out of the ladder.
+  - The ladder keeps Cowen's fixed prices only.
+  - "Price against the 200-week average, the realized price and the bull-market band" become calculated flags, worked out daily.
+  - It's a change to how the score is built, so it needs its own backtest, and those flags would share the ±2 cap.
+
+**Recommendation:** keep A until the selling side is designed, then choose between B and C.
+- None of the options changes today's score.
+- The collisions are all at the top of the ladder, which the selling-side redesign reworks anyway.
+- C is the cleaner end state: Cowen's words set the levels, and the maths sets calculated flags.
 
 ## Decided: the selling side waits for a bull market
 

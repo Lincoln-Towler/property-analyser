@@ -205,7 +205,7 @@ export default async function BtcPage() {
                   <span className="text-sm text-secondary">{fmtUsd(row.marker.value)}</span>
                   <span className="col-span-2 row-start-2 flex min-w-0 items-center gap-1.5 text-[13px] text-secondary sm:col-span-1 sm:col-start-2 sm:row-start-1">
                     <LineSwatch color={COLORS.secondary} dash={INDICATOR_DASH[row.marker.key]} />
-                    {/* Named, because providers measure the realized price differently */}
+                    {/* Named, because Coin Metrics' realized price can differ from Cowen's figure */}
                     {row.marker.label}
                     {row.marker.key === 'realized_price' ? ' (Coin Metrics)' : ''} on {fmtDayMonth(indicators?.asOf)}
                   </span>
