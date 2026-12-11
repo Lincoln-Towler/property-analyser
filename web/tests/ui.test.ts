@@ -4,6 +4,7 @@ import {
   fmtDate,
   fmtDayMonth,
   fmtIndicator,
+  fmtLevelUsd,
   fmtMonthYear,
   fmtPriceCompact,
   niceScale,
@@ -66,6 +67,13 @@ describe('format', () => {
     expect(fmtPriceCompact(1000000)).toBe('$1M');
     expect(fmtPriceCompact(1050000)).toBe('$1.05M');
     expect(fmtPriceCompact(955000)).toBe('$955K');
+  });
+
+  it('labels BTC levels exactly, so $68,500 never reads as $69K', () => {
+    expect(fmtLevelUsd(83000)).toBe('$83K');
+    expect(fmtLevelUsd(68500)).toBe('$68.5K');
+    expect(fmtLevelUsd(31750)).toBe('$31.75K');
+    expect(fmtLevelUsd(1250000)).toBe('$1.25M');
   });
 
   it('formats indicator readings with units', () => {

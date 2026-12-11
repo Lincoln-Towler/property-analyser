@@ -88,6 +88,15 @@ export function fmtMoneyTick(value: number): string {
   return fmtPriceCompact(value);
 }
 
+/**
+ * A BTC price level, kept exact: 83000 → '$83K', 68500 → '$68.5K', 31750 → '$31.75K'.
+ * Axis ticks can round, but a level label that rounds to a neighbour's price misleads.
+ */
+export function fmtLevelUsd(value: number): string {
+  if (Math.abs(value) >= 1_000_000 || Math.abs(value) < 1000) return fmtPriceCompact(value);
+  return `$${Number((value / 1000).toFixed(3))}K`;
+}
+
 /** Indicator reading with its unit: 202729 → '202,729', 4.6 → '4.6%'. */
 export function fmtIndicator(value: number | null | undefined, unit = ''): string {
   if (value === null || value === undefined) return '—';
