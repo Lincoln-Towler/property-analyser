@@ -6,6 +6,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import type { BtcIndicatorKey } from './btc-indicators';
 
 export interface BtcKeyLevel {
   level_usd: number;
@@ -15,6 +16,8 @@ export interface BtcKeyLevel {
   emoji: string | null;
   source: string | null;
   notes: string | null;
+  /** Set when the level is named after a moving indicator, so the page can say when it has drifted. */
+  tracks: BtcIndicatorKey | null;
 }
 
 export interface BtcContextFlag {
@@ -36,6 +39,8 @@ export interface BtcLogEntry {
   base_score: number | null;
   modifier_total: number | null;
   current_band: string | null;
+  /** Level of the band that set the score (null = below every level). With the 2.5% buffer it can differ from support_level. */
+  band_level: number | null;
   resistance_level: number | null;
   support_level: number | null;
   pct_to_resistance: number | null;
@@ -98,7 +103,7 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
   const [levels, flags, log, videos, changes] = await Promise.all([
     supabase
       .from('btc_key_levels')
-      .select('level_usd, label, signal, base_score, emoji, source, notes')
+      .select('level_usd, label, signal, base_score, emoji, source, notes, tracks')
       .order('level_usd', { ascending: false }),
     supabase
       .from('btc_context_flags')
@@ -107,8 +112,10 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
     supabase
       .from('btc_signal_log')
       .select(
-        'logged_at, price_usd, signal, intensity, score, base_score, modifier_total, current_band, resistance_level, support_level, pct_to_resistance, pct_to_support',
+        'logged_at, price_usd, signal, intensity, score, base_score, modifier_total, current_band, band_level, resistance_level, support_level, pct_to_resistance, pct_to_support',
       )
+      // Trial calls with made-up prices (migration 0019) aren't readings
+      .eq('is_test', false)
       .order('logged_at', { ascending: true }),
     supabase
       .from('btc_video_analysis')
@@ -139,14 +146,15 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
     base_score: numOrNull(r.base_score),
     modifier_total: numOrNull(r.modifier_total),
     current_band: r.current_band,
+    band_level: numOrNull(r.band_level),
     resistance_level: numOrNull(r.resistance_level),
     support_level: numOrNull(r.support_level),
     pct_to_resistance: numOrNull(r.pct_to_resistance),
     pct_to_support: numOrNull(r.pct_to_support),
   }));
 
-  // One point per day (the last log entry that day) — early testing wrote
-  // several probe prices with the same timestamp, which would zig-zag a chart.
+  // One point per day (the last reading that day): a re-run of the workflow can
+  // log a second reading on the same day.
   const byDay = new Map<string, BtcDailyPoint>();
   for (const e of entries) {
     const date = e.logged_at.slice(0, 10);
@@ -162,6 +170,7 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
       emoji: r.emoji,
       source: r.source,
       notes: r.notes,
+      tracks: r.tracks,
     })),
     flags: (flags.data ?? []).map((r) => ({
       flag_key: r.flag_key,

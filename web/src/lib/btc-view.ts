@@ -2,10 +2,73 @@
 // are unit-testable). Signal thresholds mirror get_btc_signal() in Supabase.
 
 import type { BtcContextFlag, BtcFlagChange, BtcKeyLevel } from './btc';
+import type { BtcIndicatorKey } from './btc-indicators';
+import { fmtUsd } from './format';
 
 /** get_btc_signal() caps the flags' combined effect at ±this many points
  *  (migration 0010). Keep in step with the SQL and btc_build_request.js. */
 export const BTC_MODIFIER_CAP = 2;
+
+/** The band that sets the score changes only once the price is this far past a
+ *  level (2.5%), so a small move across a level can't flip the signal back and
+ *  forth. Mirrors btc_band_for_price() (migration 0019); keep the two in step. */
+export const BTC_BAND_BUFFER = 0.025;
+
+export interface BandMoves {
+  /** The band's own level, and the next level up. Null below every level / at the top. */
+  floor: number | null;
+  ceiling: number | null;
+  /** The band drops once the price is below this, and rises once it reaches upAt. */
+  downBelow: number | null;
+  upAt: number | null;
+}
+
+/**
+ * The band that set the score (`bandLevel`, null = below every level), and the
+ * prices that would move it. Same rule as btc_band_for_price(): down once the
+ * price is 2.5% under the band's level, up once it's 2.5% over the next level.
+ */
+export function bandMoves(levels: BtcKeyLevel[], bandLevel: number | null): BandMoves {
+  const ascending = [...new Set(levels.map((l) => l.level_usd))].sort((a, b) => a - b);
+  // A level that has since moved maps to the band it now sits in, as in the SQL
+  const floor = bandLevel === null ? null : (ascending.filter((l) => l <= bandLevel).pop() ?? null);
+  const ceiling = ascending.find((l) => floor === null || l > floor) ?? null;
+  return {
+    floor,
+    ceiling,
+    downBelow: floor === null ? null : Math.round(floor * (1 - BTC_BAND_BUFFER)),
+    upAt: ceiling === null ? null : Math.round(ceiling * (1 + BTC_BAND_BUFFER)),
+  };
+}
+
+/** The price range the band holds in: '$43,875–$51,250', or one side at either end of the ladder. */
+export function bandHoldText(moves: BandMoves): string | null {
+  const { downBelow, upAt } = moves;
+  if (downBelow !== null && upAt !== null) return `${fmtUsd(downBelow)}–${fmtUsd(upAt)}`;
+  if (downBelow !== null) return `Above ${fmtUsd(downBelow)}`;
+  if (upAt !== null) return `Below ${fmtUsd(upAt)}`;
+  return null;
+}
+
+/** Warn when a level named after a moving indicator is more than this % away from it. */
+export const BTC_DRIFT_WARN_PCT = 5;
+
+/** Indicators a level is checked against. Only the 200-week average: providers
+ *  work out the realized price differently (Coin Metrics read $51.3K on 10 Dec
+ *  2026 while Cowen quoted ~$54K), so a gap there doesn't mean a level is stale. */
+const DRIFT_CHECKED: BtcIndicatorKey[] = ['200w_avg'];
+
+/** A level named after a moving indicator, against the live value: how far the
+ *  indicator now sits from the level, in % of the level. */
+export function levelDrift(
+  level: BtcKeyLevel,
+  live: Record<BtcIndicatorKey, number | null> | null,
+): { key: BtcIndicatorKey; live: number; pct: number } | null {
+  if (!level.tracks || !DRIFT_CHECKED.includes(level.tracks) || !live) return null;
+  const value = live[level.tracks];
+  if (value == null) return null;
+  return { key: level.tracks, live: value, pct: Math.round(((value - level.level_usd) / level.level_usd) * 1000) / 10 };
+}
 
 /** Limit on active flags, enforced by apply_btc_flag_suggestion(): when the
  *  list is full, the flag that's gone longest without a refresh retires. */
@@ -82,29 +145,42 @@ export function groupFlags(flags: BtcContextFlag[]): FlagGroup[] {
     });
 }
 
+/** A live indicator shown among the key levels (display only, not a band). */
+export interface LadderMarker {
+  key: BtcIndicatorKey;
+  label: string;
+  value: number;
+}
+
 export type LadderRow =
   | { kind: 'level'; level: BtcKeyLevel; distancePct: number | null; isCurrentBand: boolean }
-  | { kind: 'price'; price: number };
+  | { kind: 'price'; price: number }
+  | { kind: 'marker'; marker: LadderMarker; distancePct: number | null };
 
-/** Key levels high → low with the current price slotted in where it sits. */
-export function buildLadder(levels: BtcKeyLevel[], price: number | null, currentBand: string | null): LadderRow[] {
-  const sorted = [...levels].sort((a, b) => b.level_usd - a.level_usd);
-  const rows: LadderRow[] = [];
-  let placed = price === null;
-  for (const level of sorted) {
-    if (!placed && price !== null && price >= level.level_usd) {
-      rows.push({ kind: 'price', price });
-      placed = true;
-    }
-    rows.push({
-      kind: 'level',
-      level,
-      distancePct: price ? Math.round(((level.level_usd - price) / price) * 1000) / 10 : null,
-      isCurrentBand: currentBand !== null && level.label === currentBand,
-    });
-  }
-  if (!placed && price !== null) rows.push({ kind: 'price', price });
-  return rows;
+/** Key levels high → low, with the current price and any live markers slotted
+ *  in where they sit. On a tie the price goes first, then markers, then the level. */
+export function buildLadder(
+  levels: BtcKeyLevel[],
+  price: number | null,
+  currentBand: string | null,
+  markers: LadderMarker[] = [],
+): LadderRow[] {
+  const distance = (value: number) => (price ? Math.round(((value - price) / price) * 1000) / 10 : null);
+  const rows: Array<{ value: number; rank: number; row: LadderRow }> = [
+    ...levels.map((level) => ({
+      value: level.level_usd,
+      rank: 2,
+      row: {
+        kind: 'level' as const,
+        level,
+        distancePct: distance(level.level_usd),
+        isCurrentBand: currentBand !== null && level.label === currentBand,
+      },
+    })),
+    ...markers.map((marker) => ({ value: marker.value, rank: 1, row: { kind: 'marker' as const, marker, distancePct: distance(marker.value) } })),
+    ...(price === null ? [] : [{ value: price, rank: 0, row: { kind: 'price' as const, price } }]),
+  ];
+  return rows.sort((a, b) => b.value - a.value || a.rank - b.rank).map((r) => r.row);
 }
 
 export const CHANGE_LABEL: Record<string, string> = {
