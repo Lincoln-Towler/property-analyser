@@ -53,9 +53,10 @@ export function bandHoldText(moves: BandMoves): string | null {
 /** Warn when a level named after a moving indicator is more than this % away from it. */
 export const BTC_DRIFT_WARN_PCT = 5;
 
-/** Indicators a level is checked against. Only the 200-week average: providers
- *  work out the realized price differently (Coin Metrics read $51.3K on 10 Dec
- *  2026 while Cowen quoted ~$54K), so a gap there doesn't mean a level is stale. */
+/** Indicators a level is checked against. Only the 200-week average, which every
+ *  source works out the same way. Realized price can differ by source: Coin Metrics
+ *  matched Cowen's ~$54K from April to mid-November 2026, then read $51.4K on 9 Dec
+ *  while he still quoted ~$54K. A gap there doesn't prove a level is stale. */
 const DRIFT_CHECKED: BtcIndicatorKey[] = ['200w_avg'];
 
 /** A level named after a moving indicator, against the live value: how far the

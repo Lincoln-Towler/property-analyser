@@ -19,7 +19,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { COLORS, TOOLTIP_STYLE, AXIS_TICK } from '@/lib/theme';
-import { fmtDate, fmtMoneyTick, fmtUsd, isoToTs, niceScale, timeAxis, tsToIso } from '@/lib/format';
+import { fmtDate, fmtLevelUsd, fmtMoneyTick, fmtUsd, isoToTs, niceScale, timeAxis, tsToIso } from '@/lib/format';
 import { AVG_200W_DASH, LineSwatch, REALIZED_DASH } from './LineSwatch';
 
 export interface BtcChartPoint {
@@ -74,7 +74,7 @@ export function BtcHistoryChart({
                   strokeOpacity={isBand ? 0.4 : 0.14}
                   strokeDasharray={isBand ? '6 3' : '2 4'}
                   label={{
-                    value: fmtMoneyTick(level),
+                    value: fmtLevelUsd(level),
                     position: 'right',
                     fill: isBand ? COLORS.secondary : COLORS.axis,
                     fontSize: 11,
