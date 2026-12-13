@@ -55,6 +55,7 @@ import {
   stanceClass,
 } from '../src/lib/btc-view';
 import { andersonState } from '../src/lib/scoring/anderson';
+import { BTC_USEFUL_LINKS, linkHost } from '../src/lib/useful-links';
 import { METRIC_LABELS } from '../src/lib/scoring/location';
 import type { BtcContextFlag, BtcFlagChange, BtcKeyLevel } from '../src/lib/btc';
 
@@ -510,3 +511,18 @@ describe('market meter', () => {
   });
 });
 
+
+describe('useful links', () => {
+  it('only links out to https addresses, each once, with a name', () => {
+    for (const link of BTC_USEFUL_LINKS) {
+      expect(link.name.trim(), link.href).not.toBe('');
+      expect(new URL(link.href).protocol, link.name).toBe('https:');
+    }
+    expect(new Set(BTC_USEFUL_LINKS.map((l) => l.href)).size).toBe(BTC_USEFUL_LINKS.length);
+  });
+
+  it('shows the site a link goes to without the www', () => {
+    expect(linkHost('https://www.blockchaincenter.net/bitcoin-rainbow-chart/')).toBe('blockchaincenter.net');
+    expect(linkHost('https://studio.glassnode.com/charts')).toBe('studio.glassnode.com');
+  });
+});

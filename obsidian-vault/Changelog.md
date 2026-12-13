@@ -2,6 +2,10 @@
 
 ## December 2026 - BTC signal review
 
+### Useful links on `/btc` (14 Dec)
+- A "Useful links" section at the bottom of `/btc`, starting with a button to the Bitcoin Rainbow Chart (blockchaincenter.net). It opens in a new tab.
+- **To add a link,** copy an entry in `web/src/lib/useful-links.ts` and change its name and address. A test checks each address starts with `https://`.
+
 ### `/btc` chart and "Why" redesign (14 Dec)
 - **Bigger, coloured chart:** full width and taller (400px on a computer, 304px on a phone).
   - Each band of the ladder is tinted with the signal it gives at today's flags, from red (Sell) to green (Strong buy). The band that set the score is tinted more strongly.
