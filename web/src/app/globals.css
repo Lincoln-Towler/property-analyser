@@ -17,6 +17,10 @@
   --color-ink: #0b0e13;
 
   --color-accent: #7aa6f0;
+  /* Two more chart lines for /btc: the 200-week average and the realized price.
+     Same OKLCH lightness as the accent (0.72), so no line shouts over another. */
+  --color-avg: #ab97e6;
+  --color-realized: #de85b0;
 
   --color-danger: #e96660; /* #de5c57 read 4.13:1 on a tile; same hue and chroma, OKLCH L 0.64 → 0.67 */
   --color-reduce: #e08850;

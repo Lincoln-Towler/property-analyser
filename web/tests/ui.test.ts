@@ -39,8 +39,19 @@ import {
   groupFlags,
   levelDrift,
   levelSignalClass,
+  levelZones,
+  bandBarLayout,
+  edgeShift,
+  modifierTone,
+  scoreBarLayout,
   scoreCeiling,
+  signalAtEveryPrice,
+  signalBarClass,
+  signalHex,
+  signalName,
   signalTextClass,
+  signed,
+  spreadLabels,
   stanceClass,
 } from '../src/lib/btc-view';
 import { andersonState } from '../src/lib/scoring/anderson';
@@ -224,6 +235,15 @@ describe('btc view', () => {
     expect(scoreCeiling([level(31750, 9.8)], 0)).toEqual({ score: 9.8, signal: 'MAX BUY' });
   });
 
+  it('says the price no longer matters only when every band gives the same signal', () => {
+    const ladder = [level(31750, 9.8), level(45000, 9.2), level(75000, 3.5), level(83000, 2)];
+    // 14 Dec: Strong buy now and at best (8.2), but a rally into $75K would read Caution
+    expect(signalAtEveryPrice(ladder, -1.6)).toBeNull();
+    // Flags strong enough to squash the whole ladder into one signal
+    expect(signalAtEveryPrice([level(40000, 3.2), level(83000, 2.6)], -2)).toBe('SELL / TAKE PROFIT');
+    expect(signalAtEveryPrice([], 0)).toBeNull();
+  });
+
   it('colours chips for both stored labels and signal text', () => {
     expect(levelSignalClass('CAUTION / REDUCE')).toBe('bg-reduce text-ink');
     expect(signalTextClass('CAUTION / REDUCE')).toBe('text-reduce');
@@ -262,10 +282,10 @@ describe('btc view', () => {
     expect(bandHoldText(bandMoves(ladder, 45000))).toBe('$43,875–$51,250');
     // Top band: it can only drop
     expect(bandMoves(ladder, 50000)).toEqual({ floor: 50000, ceiling: null, downBelow: 48750, upAt: null });
-    expect(bandHoldText(bandMoves(ladder, 50000))).toBe('Above $48,750');
+    expect(bandHoldText(bandMoves(ladder, 50000))).toBe('above $48,750');
     // Below every level: it can only rise, into the lowest band
     expect(bandMoves(ladder, null)).toEqual({ floor: null, ceiling: 42000, downBelow: null, upAt: 43050 });
-    expect(bandHoldText(bandMoves(ladder, null))).toBe('Below $43,050');
+    expect(bandHoldText(bandMoves(ladder, null))).toBe('below $43,050');
     // A level that has since moved maps to the band it now sits in
     expect(bandMoves(ladder, 47000).floor).toBe(45000);
     expect(bandHoldText(bandMoves([], null))).toBeNull();
@@ -306,6 +326,106 @@ describe('btc view', () => {
     ]);
     expect(groups.map((g) => g.category)).toEqual(['MACRO', 'CYCLE']);
     expect(groups[0]).toMatchObject({ net: -0.2, bearishSum: -0.5, bullishSum: 0.3, bearishCount: 1, bullishCount: 1 });
+  });
+
+  it('names and colours each signal from the status tokens', () => {
+    expect(signalName('CAUTION / REDUCE')).toBe('Caution');
+    expect(signalName('STRONG_BUY')).toBe('Strong buy');
+    expect(signalHex('SELL / TAKE PROFIT')).toBe('#e96660');
+    expect(signalHex('LIGHT BUY')).toBe('#c8bc55');
+    expect(signalHex('MAX BUY')).toBe('#3fd0a6');
+    // A bar takes the colour without the ink that only the verdict carries
+    expect(signalBarClass('BUY')).toBe('bg-buy');
+    expect(signalBarClass('CAUTION / REDUCE')).toBe('bg-reduce');
+  });
+
+  it('signs scores with a real minus and colours them by direction', () => {
+    expect(signed(-1.8)).toBe('−1.8');
+    expect(signed(0.5)).toBe('+0.5');
+    expect(signed(0)).toBe('0.0');
+    expect(modifierTone(-0.1)).toBe('text-danger');
+    expect(modifierTone(0.1)).toBe('text-go');
+    expect(modifierTone(0)).toBe('text-tertiary');
+  });
+
+  it('keeps a label over a bar inside the bar near either end', () => {
+    expect(edgeShift(50)).toBe(-50);
+    expect(edgeShift(0)).toBe(-0);
+    expect(edgeShift(5)).toBe(-25);
+    expect(edgeShift(95)).toBe(-75);
+    expect(edgeShift(100)).toBe(-100);
+    expect(edgeShift(130)).toBe(-100);
+  });
+
+  it('colours every band of the chart by what it scores with today’s flags', () => {
+    const zones = levelZones([level(50000, 8.8), level(45000, 9.2), level(83000, 2.0), level(72000, 5.5)], -1.6);
+    // Contiguous from below the lowest level to above the top one
+    expect(zones.map((z) => [z.from, z.to])).toEqual([
+      [null, 45000],
+      [45000, 50000],
+      [50000, 72000],
+      [72000, 83000],
+      [83000, null],
+    ]);
+    // Below every level the deepest band's score applies, as in get_btc_signal()
+    expect(zones[0].score).toBe(zones[1].score);
+    expect(zones.map((z) => z.score)).toEqual([7.6, 7.6, 7.2, 3.9, 1]);
+    expect(zones.map((z) => signalName(z.signal))).toEqual(['Strong buy', 'Strong buy', 'Buy', 'Caution', 'Sell']);
+    expect(zones[2].color).toBe('#8fc060');
+    expect(levelZones([], 0)).toEqual([]);
+  });
+
+  it('spreads chart labels apart without changing their order', () => {
+    // Far enough apart already: untouched
+    expect(spreadLabels([10, 40, 90], 12, 0, 200)).toEqual([10, 40, 90]);
+    // A crowd centres on the middle of where its labels want to be
+    expect(spreadLabels([100, 104], 12, 0, 200)).toEqual([96, 108]);
+    // Order follows the input, not the position, and every gap is at least 12
+    const ys = [255, 250, 252, 300, 20];
+    const out = spreadLabels(ys, 12, 0, 400);
+    const byY = ys.map((y, i) => [y, out[i]]).sort((a, b) => a[0] - b[0]).map(([, o]) => o);
+    for (let i = 1; i < byY.length; i++) expect(byY[i] - byY[i - 1]).toBeGreaterThanOrEqual(12 - 1e-9);
+    expect(out[4]).toBe(20);
+    // Kept inside the chart: a crowd at the bottom edge moves up
+    expect(spreadLabels([398, 399], 12, 0, 400)).toEqual([388, 400]);
+    // Two crowds that grow into each other merge into one
+    const merged = spreadLabels([100, 102, 112, 114], 12, 0, 400);
+    expect(merged[1] - merged[0]).toBe(12);
+    expect(merged[3] - merged[2]).toBe(12);
+    expect(merged[2] - merged[1]).toBe(12);
+  });
+
+  it('lays out the band bar: the hold range, the band and the price', () => {
+    const levels = [level(45000, 9.2), level(50000, 8.8)];
+    const bar = bandBarLayout(bandMoves(levels, 45000), 46693)!;
+    // Hold range $43,875–$51,250 wraps the band $45,000–$50,000, all inside the bar
+    expect(bar.hold[0]).toBeLessThan(bar.band[0]);
+    expect(bar.hold[1]).toBeGreaterThan(bar.band[1]);
+    expect(bar.hold[0]).toBeGreaterThan(0);
+    expect(bar.hold[1]).toBeLessThan(100);
+    expect(bar.price).toBeGreaterThan(bar.band[0]);
+    expect(bar.price).toBeLessThan(bar.band[1]);
+    // A price under the band but inside the buffer sits left of the band, still on the bar
+    const held = bandBarLayout(bandMoves(levels, 45000), 44200)!;
+    expect(held.price).toBeLessThan(held.band[0]);
+    expect(held.price).toBeGreaterThan(held.hold[0]);
+    // At the top of the ladder the band runs off the right-hand end
+    const top = bandBarLayout(bandMoves(levels, 50000), 52000)!;
+    expect(top.band[1]).toBe(100);
+    expect(top.hold[1]).toBe(100);
+    // Below every level there is no band to draw
+    expect(bandBarLayout(bandMoves(levels, null), 40000)).toBeNull();
+  });
+
+  it('lays out the score bar: band score, what the flags did, and the score', () => {
+    const down = scoreBarLayout(9.2, 7.4);
+    expect(down).toEqual({ score: 71.1, base: 91.1, flags: [71.1, 91.1], flagsDown: true });
+    const up = scoreBarLayout(5.5, 6.5);
+    expect(up.flags).toEqual([50, 61.1]);
+    expect(up.flagsDown).toBe(false);
+    expect(scoreBarLayout(7, 7).flags).toBeNull();
+    // Scores stay on the 1–10 scale
+    expect(scoreBarLayout(2, 0.2).score).toBe(0);
   });
 });
 
