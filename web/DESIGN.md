@@ -139,6 +139,12 @@ The system font stack (SF Pro on Apple devices). Sizes in use:
     The 200-week average is also labelled at its end, with a halo in the
     card's colour so it reads where the price line passes behind it.
   - 400px tall on a computer and 304px on a phone.
+- **Link tiles** ("Useful links" on /btc): a tile with the link's name, the
+  site it goes to and an accent ↗. The arrow and the site's name are what mark
+  it as a link out, since a tile's tone alone can't (see Measured contrast).
+  On hover it rises one tone to raised, so its small text is secondary, not
+  tertiary, which reads only 4.18:1 there. The links live in
+  `src/lib/useful-links.ts`, and a test keeps every address on https.
 - **Nav:** the only see-through surface, canvas at 80% with blur, so content
   can be seen scrolling under it.
 

@@ -28,6 +28,7 @@ import {
 } from '@/lib/btc-view';
 import { fmtAdelaideTime, fmtDate, fmtDayMonth, fmtUsd, sentenceCase } from '@/lib/format';
 import { COLORS } from '@/lib/theme';
+import { BTC_USEFUL_LINKS, linkHost } from '@/lib/useful-links';
 import { BtcHistoryChart } from '@/components/BtcChart';
 import { BandPosition, ScoreBuild } from '@/components/BtcWhy';
 import { AVG_200W_DASH, LineSwatch, REALIZED_DASH } from '@/components/LineSwatch';
@@ -359,6 +360,34 @@ export default async function BtcPage() {
                   {c.status === 'applied' && c.apply_note && <p className="mt-0.5 text-xs text-caution">{c.apply_note}</p>}
                 </div>
                 <span className="whitespace-nowrap text-xs text-tertiary">{fmtDate(c.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {BTC_USEFUL_LINKS.length > 0 && (
+        <Card>
+          <SectionTitle right="Other sites, in a new tab">Useful links</SectionTitle>
+          <ul className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3">
+            {BTC_USEFUL_LINKS.map((link) => (
+              <li key={link.href}>
+                {/* A tile that reads as a button: its name, where it goes, and an arrow out */}
+                <a
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-3 rounded-lg bg-tile px-3.5 py-3 transition-colors hover:bg-raised"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{link.name}</span>
+                    <span className="block truncate text-xs text-secondary">{linkHost(link.href)}</span>
+                  </span>
+                  <span aria-hidden className="text-lg leading-none text-accent">
+                    ↗
+                  </span>
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
               </li>
             ))}
           </ul>
