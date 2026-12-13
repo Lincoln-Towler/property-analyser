@@ -1,5 +1,19 @@
 # Changelog
 
+## December 2026 - Days on market refresh
+
+### Capitals and Wodonga updated (14 Dec)
+- **Why:** days on market counts toward the location score, and every reading was from August.
+- **Capitals** (`0021`): Cotality's monthly chart pack, November edition, median days on market over the three months to October. It's the same series as August's capital readings.
+  - Sydney 42 → 46, Brisbane 28 → 41, Adelaide 24 → 37, Perth 18 → 28.
+  - Brisbane and Adelaide are now over 30 days, so each loses the location score's +10: Brisbane 65 → 55, Adelaide 85 → 75.
+- **Wodonga** (`0022`): 33 days in November, from Hotspotting (snapshot 30 Nov). Lincoln supplied it, and Wodonga's April reading came from Hotspotting too. It was 32 in August, so the score doesn't change.
+- **The other six regional locations stay at August.**
+  - HtAG, their August source, now charges for days on market.
+  - PRD's next Tamworth report is due in early 2027.
+  - Domain's free suburb pages measure something else (12-month average, 3-bed houses). Against August they jump both ways, so they'd move scores for no market reason.
+- Rows were added, not changed: the August readings stay as history.
+
 ## December 2026 - BTC signal review
 
 ### Useful links on `/btc` (14 Dec)
