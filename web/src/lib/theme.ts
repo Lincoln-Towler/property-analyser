@@ -4,6 +4,8 @@
 
 export const COLORS = {
   accent: '#7aa6f0', // the one accent: links and the main chart series
+  avg: '#ab97e6', // BTC 200-week average line
+  realized: '#de85b0', // BTC realized price line
   primary: '#f2f5f7',
   surface: '#171a1e',
   tile: '#24272a',
@@ -13,6 +15,18 @@ export const COLORS = {
   good: '#47c280',
   warn: '#e0a847',
   bad: '#e96660',
+} as const;
+
+/** The status colours as hex, for charts, which can't use Tailwind classes. They
+ *  mirror globals.css, and tests/design.test.ts keeps the two in step. */
+export const STATUS_HEX = {
+  danger: '#e96660',
+  reduce: '#e08850',
+  caution: '#e0a847',
+  'light-buy': '#c8bc55',
+  buy: '#8fc060',
+  go: '#47c280',
+  'max-buy': '#3fd0a6',
 } as const;
 
 export const TOOLTIP_STYLE = {

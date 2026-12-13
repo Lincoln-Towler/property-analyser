@@ -2,6 +2,18 @@
 
 ## December 2026 - BTC signal review
 
+### `/btc` chart and "Why" redesign (14 Dec)
+- **Bigger, coloured chart:** full width and taller (400px on a computer, 304px on a phone).
+  - Each band of the ladder is tinted with the signal it gives at today's flags, from red (Sell) to green (Strong buy). The band that set the score is tinted more strongly.
+  - Level lines take their band's colour. The labels are spread apart, so close levels ($57K, $55K and $54K; $42K and $40K) no longer overlap, on a phone too.
+- **The averages show their values:** the 200-week average (lavender) and realized price (pink) have their own colours, with today's values in the legend and a dot where each line ends. The 200-week average is also labelled on the chart. The key-level markers use the same colours.
+- **"Why" card:** full width, with two small graphics.
+  - The first shows where the price sits in its band, and the range the band holds in. Support and resistance sit under it.
+  - The second shows how the score is made: band score, what the flags took off, and the score.
+- **A wrong note fixed:** since the 13 Dec reading, "Why" had said the signal "reads Strong buy at every price". That note was meant only for when the flags swamp the price and every band gives the same signal. It now shows only then.
+- **Two colour tokens added** (`avg`, `realized`), both readable as text on a card and a tile. Measurements are in `web/DESIGN.md`.
+- Display only: no scores, data or workflows changed. Lincoln chose this design from a mockup and asked for no meter on this page.
+
 ### Backtest and fixes (11–12 Dec, see [[Handoff 2026-12-12 (BTC review)]])
 
 **How the backtest was done**

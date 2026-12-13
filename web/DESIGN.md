@@ -49,13 +49,20 @@ from `src/lib/theme.ts`, which a test keeps in sync.
 | tertiary | white at 48% | captions and units |
 | ink | `#0b0e13` | text on a solid status fill |
 | accent | `#7aa6f0` | links, chart lines, focus ring |
+| avg | `#ab97e6` | the BTC 200-week average line and its value |
+| realized | `#de85b0` | the BTC realized price line and its value |
 
 Each step from canvas to raised adds 0.052 OKLab lightness, so every step
 looks the same size.
 
 The status colours run from sell to maximum buy: danger `#e96660`, reduce
 `#e08850`, caution `#e0a847`, light-buy `#c8bc55`, buy `#8fc060`, go
-`#47c280`, max-buy `#3fd0a6`.
+`#47c280`, max-buy `#3fd0a6`. Charts read them as hex from `STATUS_HEX` in
+`lib/theme.ts`.
+
+avg and realized were added in December 2026 so the BTC chart's three lines
+can be told apart. They share the accent's OKLCH lightness (0.72), so no line
+shouts over another.
 
 ### Measured contrast
 
@@ -65,6 +72,8 @@ The status colours run from sell to maximum buy: danger `#e96660`, reduce
   background of an open row. It was lightened in OKLCH (L 0.64 → 0.67, same hue
   and chroma) to 4.67:1.
 - Secondary and tertiary text are at least 4.5:1 on a tile.
+- The chart-line colours work as text too: accent 7.10:1 on a card and 6.11:1
+  on a tile, avg 6.90:1 and 5.93:1, realized 6.72:1 and 5.78:1.
 - On raised (popups): primary is 11.44:1 and secondary 5.90:1, but tertiary is
   only 4.18:1. So popups use secondary text.
 - **Tone alone can't mark a control.** A tile is only 1.16:1 against a card,
@@ -100,6 +109,14 @@ The system font stack (SF Pro on Apple devices). Sizes in use:
   bands either side. The needle sweeps up from zero with a small overshoot,
   then the band lights up. It's pure CSS, off for reduced motion, and adds no
   JavaScript.
+- **`BtcWhy.tsx`:** the two graphics in the BTC "Why" card, plain HTML bars
+  with no JavaScript. One shows the price in the band that set the score,
+  inside the range the band holds in. The other shows the band score, what the
+  flags took off (faded red) or added (faded green), and the score. A row
+  under each bar repeats its numbers, with a small square in the bar's colour
+  as its key. A status colour may fill a bar like this, because it is a mark
+  in a graphic with no text on it (`signalBarClass`); it is not a second
+  verdict.
 - **`InfoTip.tsx`:** a tap-to-read explanation, built on Base UI's Popover. The
   trigger has a dotted underline, and the popup sits on raised with secondary
   text and a width capped to fit a phone. It closes on Escape or an outside
@@ -107,6 +124,21 @@ The system font stack (SF Pro on Apple devices). Sizes in use:
 - **Charts (Recharts):** no axis lines, a faint grid (white at 7%), the line in
   accent or primary, and target or signal zones filled at 8% with their names
   in the gutter.
+- **The BTC chart** is the richest chart on the site:
+  - Each band of the ladder is tinted at 8% in the signal it gives with today's
+    flags, and the band that set the score at 18%. A key under the chart names
+    the colours. There's no grid, because the tints and level lines already
+    mark the prices.
+  - Level lines take their band's colour: dotted, or dashed and stronger for
+    the score's band. Their labels sit in the right-hand gutter, spread at
+    least 12.5px apart (`spreadLabels`), with a short leader where a label had
+    to move.
+  - Three lines: price in accent (solid), the 200-week average in avg
+    (dashed) and the realized price in realized (dotted). The legend above the
+    chart gives today's value of each, and a dot marks where each line ends.
+    The 200-week average is also labelled at its end, with a halo in the
+    card's colour so it reads where the price line passes behind it.
+  - 400px tall on a computer and 304px on a phone.
 - **Nav:** the only see-through surface, canvas at 80% with blur, so content
   can be seen scrolling under it.
 

@@ -3,7 +3,8 @@
 
 import type { BtcContextFlag, BtcFlagChange, BtcKeyLevel } from './btc';
 import type { BtcIndicatorKey } from './btc-indicators';
-import { fmtUsd } from './format';
+import { fmtUsd, sentenceCase } from './format';
+import { STATUS_HEX } from './theme';
 
 /** get_btc_signal() caps the flags' combined effect at ±this many points
  *  (migration 0010). Keep in step with the SQL and btc_build_request.js. */
@@ -41,12 +42,12 @@ export function bandMoves(levels: BtcKeyLevel[], bandLevel: number | null): Band
   };
 }
 
-/** The price range the band holds in: '$43,875–$51,250', or one side at either end of the ladder. */
+/** The price range the band holds in, after the word 'Holds': '$43,875–$51,250', or 'above $48,750' / 'below $43,050' at either end of the ladder. */
 export function bandHoldText(moves: BandMoves): string | null {
   const { downBelow, upAt } = moves;
   if (downBelow !== null && upAt !== null) return `${fmtUsd(downBelow)}–${fmtUsd(upAt)}`;
-  if (downBelow !== null) return `Above ${fmtUsd(downBelow)}`;
-  if (upAt !== null) return `Below ${fmtUsd(upAt)}`;
+  if (downBelow !== null) return `above ${fmtUsd(downBelow)}`;
+  if (upAt !== null) return `below ${fmtUsd(upAt)}`;
   return null;
 }
 
@@ -105,6 +106,20 @@ export function scoreCeiling(levels: BtcKeyLevel[], rawModifier: number): { scor
   if (!levels.length) return null;
   const score = effectiveScore(Math.max(...levels.map((l) => l.base_score)), rawModifier);
   return { score, signal: btcSignalForScore(score) };
+}
+
+/**
+ * The signal every price gives with today's flags, when the highest and lowest
+ * band scores both land on it, so the flags decide and the price doesn't. Null
+ * while the price still matters. (Matching the best possible signal isn't enough:
+ * at Strong buy the price can still rise into Caution.)
+ */
+export function signalAtEveryPrice(levels: BtcKeyLevel[], rawModifier: number): string | null {
+  if (!levels.length) return null;
+  const bases = levels.map((l) => l.base_score);
+  const best = btcSignalForScore(effectiveScore(Math.max(...bases), rawModifier));
+  const worst = btcSignalForScore(effectiveScore(Math.min(...bases), rawModifier));
+  return best === worst ? best : null;
 }
 
 export interface FlagGroup {
@@ -218,17 +233,17 @@ export const CATEGORY_LABEL: Record<string, string> = {
   OTHER: 'Other',
 };
 
-// Each signal's colour, as a solid fill (with ink on it) and as text. Spelled out
-// in full so Tailwind generates every class.
-const SIGNAL_TONES: Record<string, { fill: string; text: string }> = {
-  SELL: { fill: 'bg-danger text-ink', text: 'text-danger' },
-  CAUTION: { fill: 'bg-reduce text-ink', text: 'text-reduce' },
-  HOLD: { fill: 'bg-caution text-ink', text: 'text-caution' },
-  'LIGHT BUY': { fill: 'bg-light-buy text-ink', text: 'text-light-buy' },
-  BUY: { fill: 'bg-buy text-ink', text: 'text-buy' },
-  'STRONG BUY': { fill: 'bg-go text-ink', text: 'text-go' },
+// Each signal's colour, as a solid fill (with ink on it), as a bar in a graphic,
+// as text, and as hex for charts. Spelled out in full so Tailwind generates every class.
+const SIGNAL_TONES: Record<string, { fill: string; bar: string; text: string; hex: string }> = {
+  SELL: { fill: 'bg-danger text-ink', bar: 'bg-danger', text: 'text-danger', hex: STATUS_HEX.danger },
+  CAUTION: { fill: 'bg-reduce text-ink', bar: 'bg-reduce', text: 'text-reduce', hex: STATUS_HEX.reduce },
+  HOLD: { fill: 'bg-caution text-ink', bar: 'bg-caution', text: 'text-caution', hex: STATUS_HEX.caution },
+  'LIGHT BUY': { fill: 'bg-light-buy text-ink', bar: 'bg-light-buy', text: 'text-light-buy', hex: STATUS_HEX['light-buy'] },
+  BUY: { fill: 'bg-buy text-ink', bar: 'bg-buy', text: 'text-buy', hex: STATUS_HEX.buy },
+  'STRONG BUY': { fill: 'bg-go text-ink', bar: 'bg-go', text: 'text-go', hex: STATUS_HEX.go },
 };
-const MAX_BUY_TONE = { fill: 'bg-max-buy text-ink', text: 'text-max-buy' };
+const MAX_BUY_TONE = { fill: 'bg-max-buy text-ink', bar: 'bg-max-buy', text: 'text-max-buy', hex: STATUS_HEX['max-buy'] };
 
 /** Accepts both the stored level labels ('LIGHT_BUY') and get_btc_signal() text ('CAUTION / REDUCE'). */
 function signalTone(signal: string) {
@@ -243,4 +258,149 @@ export function levelSignalClass(signal: string): string {
 /** The signal's colour as text, for everything that isn't the verdict. */
 export function signalTextClass(signal: string): string {
   return signalTone(signal).text;
+}
+
+/** The signal's colour as hex, for chart marks. */
+export function signalHex(signal: string): string {
+  return signalTone(signal).hex;
+}
+
+/** The signal's colour as a bar's background: a mark inside a graphic, never a block with text on it. */
+export function signalBarClass(signal: string): string {
+  return signalTone(signal).bar;
+}
+
+/** A score or modifier with its sign and one decimal: '+0.5', '−1.8', '0.0'. */
+export function signed(n: number): string {
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}`;
+}
+
+/** Red when flags take points off, green when they add them. */
+export function modifierTone(n: number): string {
+  return n < 0 ? 'text-danger' : n > 0 ? 'text-go' : 'text-tertiary';
+}
+
+/**
+ * How far to shift a label (a translateX percent of its own width) that sits
+ * over a mark `pos` percent across a bar: centred (−50) in the middle, easing
+ * to 0 at the left end and −100 at the right, so it never hangs off the bar.
+ */
+export function edgeShift(pos: number): number {
+  if (pos < 10) return -5 * Math.max(0, pos);
+  if (pos > 90) return -50 - 5 * (Math.min(100, pos) - 90);
+  return -50;
+}
+
+/** The signal's short name: 'CAUTION / REDUCE' → 'Caution', 'STRONG_BUY' → 'Strong buy'. */
+export function signalName(signal: string): string {
+  return sentenceCase(signal.replace(/_/g, ' ').split(' / ')[0]);
+}
+
+export interface LevelZone {
+  /** Where the band starts; null for the stretch below the lowest level. */
+  from: number | null;
+  /** The next level up, where the band ends; null above the top level. */
+  to: number | null;
+  /** What a price in this band scores with today's flags, and that score's signal and colour. */
+  score: number;
+  signal: string;
+  color: string;
+}
+
+/**
+ * Every band of the ladder with what it scores at today's flags, for the chart's
+ * background tints. Below the lowest level the deepest band's score applies, and
+ * above the top level the top band's, as in get_btc_signal().
+ */
+export function levelZones(levels: BtcKeyLevel[], rawModifier: number): LevelZone[] {
+  const byLevel = new Map<number, BtcKeyLevel>();
+  for (const l of levels) if (!byLevel.has(l.level_usd)) byLevel.set(l.level_usd, l);
+  const asc = [...byLevel.values()].sort((a, b) => a.level_usd - b.level_usd);
+  if (!asc.length) return [];
+  const zone = (level: BtcKeyLevel, from: number | null, to: number | null): LevelZone => {
+    const score = effectiveScore(level.base_score, rawModifier);
+    const signal = btcSignalForScore(score);
+    return { from, to, score, signal, color: signalHex(signal) };
+  };
+  return [zone(asc[0], null, asc[0].level_usd), ...asc.map((l, i) => zone(l, l.level_usd, asc[i + 1]?.level_usd ?? null))];
+}
+
+/**
+ * Spreads labels so none overlaps: each ends up at least `gap` px from its
+ * neighbours, in the same order, and as close to its own spot as that allows (a
+ * crowd centres on the middle of its labels), within [min, max]. `ys` are pixel
+ * positions down the chart; the result lines up with them.
+ */
+export function spreadLabels(ys: number[], gap: number, min: number, max: number): number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y || a.i - b.i);
+  type Cluster = { items: typeof order; top: number };
+  const place = (c: Cluster) => {
+    const span = (c.items.length - 1) * gap;
+    const mean = c.items.reduce((s, o) => s + o.y, 0) / c.items.length;
+    c.top = Math.max(min, Math.min(mean - span / 2, max - span));
+  };
+  const clusters: Cluster[] = order.map((o) => ({ items: [o], top: o.y }));
+  clusters.forEach(place);
+  for (let k = 1; k < clusters.length; ) {
+    const prev = clusters[k - 1];
+    if (prev.top + prev.items.length * gap > clusters[k].top + 1e-9) {
+      prev.items.push(...clusters[k].items);
+      clusters.splice(k, 1);
+      place(prev);
+      k = Math.max(1, k - 1); // the grown crowd may now reach the one above it
+    } else {
+      k++;
+    }
+  }
+  const out = new Array<number>(ys.length);
+  for (const c of clusters) c.items.forEach((o, j) => (out[o.i] = c.top + j * gap));
+  return out;
+}
+
+export interface BandBarLayout {
+  /** Percent positions across the bar, 0 at the left: the range the band holds in,
+   *  the band itself, and the price. */
+  hold: [number, number];
+  band: [number, number];
+  price: number;
+}
+
+/**
+ * The bar in "Why" that shows where the price sits in the band that set the
+ * score, inside the wider range the band holds in (the buffer either side). Null
+ * when the price is below every level. At the top of the ladder, with no level
+ * above, the band runs off the right-hand end.
+ */
+export function bandBarLayout(moves: BandMoves, price: number): BandBarLayout | null {
+  const { floor, ceiling, downBelow, upAt } = moves;
+  if (floor === null || downBelow === null) return null;
+  const lowEnd = Math.min(downBelow, price);
+  const highEnd = Math.max(upAt ?? Math.max(floor, price) * 1.08, price);
+  const pad = (highEnd - lowEnd) * 0.08;
+  const lo = lowEnd - pad;
+  const hi = highEnd + pad;
+  const pct = (v: number) => Math.round(((v - lo) / (hi - lo)) * 1000) / 10;
+  return {
+    hold: [pct(downBelow), upAt === null ? 100 : pct(upAt)],
+    band: [pct(floor), ceiling === null ? 100 : pct(ceiling)],
+    price: pct(price),
+  };
+}
+
+export interface ScoreBarLayout {
+  /** Percent positions on the 1–10 scale. */
+  score: number;
+  base: number;
+  /** The stretch the flags moved the score, lower end first; null when they didn't. */
+  flags: [number, number] | null;
+  /** True when the flags took points off. */
+  flagsDown: boolean;
+}
+
+/** The bar in "Why" that shows the band score, what the flags did to it, and the score. */
+export function scoreBarLayout(base: number, score: number): ScoreBarLayout {
+  const pos = (s: number) => Math.round(((Math.min(10, Math.max(1, s)) - 1) / 9) * 1000) / 10;
+  const b = pos(base);
+  const s = pos(score);
+  return { score: s, base: b, flags: b === s ? null : [Math.min(b, s), Math.max(b, s)], flagsDown: s < b };
 }

@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { COLORS, SIGNAL_BANDS } from '../src/lib/theme';
+import { COLORS, SIGNAL_BANDS, STATUS_HEX } from '../src/lib/theme';
 
 const src = path.join(__dirname, '../src');
 const css = fs.readFileSync(path.join(src, 'app/globals.css'), 'utf8');
@@ -76,6 +76,14 @@ describe('text contrast', () => {
     }
     expect(contrast(hex(token('accent')), surface)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('keeps the extra chart-line colours readable as text on a card and a tile', () => {
+    // /btc prints the 200-week average and realized price in their line colours.
+    for (const name of ['avg', 'realized']) {
+      expect(contrast(hex(token(name)), surface), name).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex(token(name)), tile), name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });
 
 describe('charts use the same tokens', () => {
@@ -87,6 +95,9 @@ describe('charts use the same tokens', () => {
     expect(COLORS.good).toBe(token('go'));
     expect(COLORS.warn).toBe(token('caution'));
     expect(COLORS.bad).toBe(token('danger'));
+    expect(COLORS.avg).toBe(token('avg'));
+    expect(COLORS.realized).toBe(token('realized'));
+    for (const [name, value] of Object.entries(STATUS_HEX)) expect(value, name).toBe(token(name));
   });
 
   it('gives each market band a fill and chart colour that agree', () => {

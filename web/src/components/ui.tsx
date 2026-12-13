@@ -59,7 +59,7 @@ export function StatusText({ status }: { status: StatusKind }) {
 }
 
 /** One label/value row. Use inside a <dl>; spacing separates rows, not rules. */
-export function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
       <dt className="shrink-0 text-[13px] text-tertiary">{label}</dt>

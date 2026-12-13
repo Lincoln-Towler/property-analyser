@@ -6,7 +6,6 @@ import {
   BTC_MAX_ACTIVE_FLAGS,
   BTC_MODIFIER_CAP,
   bandMoves,
-  bandHoldText,
   btcSignalForScore,
   buildLadder,
   capModifiers,
@@ -17,8 +16,12 @@ import {
   groupFlags,
   levelDrift,
   levelSignalClass,
+  levelZones,
+  modifierTone,
   scoreCeiling,
+  signalAtEveryPrice,
   signalTextClass,
+  signed,
   stanceClass,
   type FlagGroup,
   type LadderMarker,
@@ -26,18 +29,19 @@ import {
 import { fmtAdelaideTime, fmtDate, fmtDayMonth, fmtUsd, sentenceCase } from '@/lib/format';
 import { COLORS } from '@/lib/theme';
 import { BtcHistoryChart } from '@/components/BtcChart';
+import { BandPosition, ScoreBuild } from '@/components/BtcWhy';
 import { AVG_200W_DASH, LineSwatch, REALIZED_DASH } from '@/components/LineSwatch';
 import { SetupNotice } from '@/components/SetupNotice';
 import { InfoTip } from '@/components/InfoTip';
-import { Card, DataStamp, Row, SectionTitle } from '@/components/ui';
+import { Card, DataStamp, SectionTitle } from '@/components/ui';
 
 export const revalidate = 3600;
 
-const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}`;
-const modifierTone = (n: number) => (n < 0 ? 'text-danger' : n > 0 ? 'text-go' : 'text-tertiary');
 const distance = (pct: number | null) => (pct === null ? '' : `${pct > 0 ? '+' : ''}${pct}%`);
 const bufferPct = Math.round(BTC_BAND_BUFFER * 1000) / 10;
+// The same line styles and colours as the chart
 const INDICATOR_DASH: Record<BtcIndicatorKey, string> = { '200w_avg': AVG_200W_DASH, realized_price: REALIZED_DASH };
+const INDICATOR_COLOR: Record<BtcIndicatorKey, string> = { '200w_avg': COLORS.avg, realized_price: COLORS.realized };
 
 function CategorySummary({ group, maxAbs }: { group: FlagGroup; maxAbs: number }) {
   const width = (v: number) => `${(Math.abs(v) / maxAbs) * 50}%`;
@@ -76,11 +80,11 @@ export default async function BtcPage() {
   const projected = latest?.base_score != null ? effectiveScore(latest.base_score, modifierSum) : null;
   const ceiling = scoreCeiling(levels, modifierSum);
   const maxAbs = Math.max(0.1, ...groups.flatMap((g) => [Math.abs(g.bearishSum), Math.abs(g.bullishSum)]));
-  const priceIsIrrelevant = ceiling !== null && latest !== null && ceiling.signal === latest.signal;
+  // The price stops mattering only when every band gives the same signal
+  const everyPrice = signalAtEveryPrice(levels, modifierSum);
   const readingTime = latest ? fmtAdelaideTime(latest.logged_at) : null;
   // The band that set the score, and the prices that would move it (2.5% buffer)
   const moves = latest ? bandMoves(levels, latest.band_level) : null;
-  const holdText = moves ? bandHoldText(moves) : null;
 
   // Live 200-week average and realized price (Coin Metrics, display only)
   const indicators = daily.length ? await fetchBtcIndicators(daily[0].date) : null;
@@ -113,75 +117,66 @@ export default async function BtcPage() {
         </section>
       )}
 
-      <div className="grid gap-2.5 md:grid-cols-2">
-        {latest && (
-          <Card>
-            <SectionTitle>Why</SectionTitle>
-            <dl>
-              <Row label="Price band">{latest.current_band ?? '—'}</Row>
-              {latest.base_score != null && <Row label="Band score">{latest.base_score.toFixed(1)}</Row>}
-              {holdText && moves && (
-                <Row label="Band holds">
-                  <InfoTip label={holdText} className="text-right">
-                    The band changes only once the price is {bufferPct}% past a level, so a small move across one can&apos;t flip the
-                    signal back and forth.
-                    {moves.downBelow !== null && <> Below {fmtUsd(moves.downBelow)} it drops a band.</>}
-                    {moves.upAt !== null && <> From {fmtUsd(moves.upAt)} it moves up one.</>} Support and resistance are the
-                    nearest levels either side of the price.
-                  </InfoTip>
-                </Row>
-              )}
-              {latest.modifier_total != null && (
-                <Row label="Flags">
-                  {signed(latest.modifier_total)}
-                  {modifierSum !== cappedSum && !flagsChanged ? ` (net ${signed(modifierSum)}, capped at ±${BTC_MODIFIER_CAP})` : ''}
-                </Row>
-              )}
-              <Row label="Resistance">
-                {latest.resistance_level == null ? '—' : fmtUsd(latest.resistance_level)}
-                {latest.pct_to_resistance != null && <span className="text-tertiary"> +{latest.pct_to_resistance}%</span>}
-              </Row>
-              <Row label="Support">
-                {latest.support_level == null ? '—' : fmtUsd(latest.support_level)}
-                {latest.pct_to_support != null && <span className="text-tertiary"> −{latest.pct_to_support}%</span>}
-              </Row>
-            </dl>
-            {flagsChanged && projected !== null && (
-              <p className="mt-2 text-xs text-caution">
-                Flags have changed since this reading. They now net {signed(modifierSum)}
-                {modifierSum !== cappedSum ? `, capped to ${signed(cappedSum)}` : ''}, so the next run at this price scores{' '}
-                {projected.toFixed(1)} ({sentenceCase(btcSignalForScore(projected))}).
-              </p>
-            )}
-            {priceIsIrrelevant && ceiling && (
-              <p className="mt-2 text-xs text-caution">
-                The best possible score right now is {ceiling.score.toFixed(1)}. With flags counting as {signed(cappedSum)}, the signal reads{' '}
-                {sentenceCase(ceiling.signal)} at every price.
-              </p>
-            )}
-            {aboveAverage && indicators?.avg200w != null && (
-              <p className="mt-2 text-xs text-caution">
-                Bitcoin is back above its 200-week average ({fmtUsd(indicators.avg200w)}). These levels were set for buying in a
-                downturn and have no plan for selling yet, so it&apos;s time to design one.
-              </p>
-            )}
-          </Card>
-        )}
-
+      {latest && (
         <Card>
-          <SectionTitle right="Shaded: current band">Price and key levels</SectionTitle>
-          {daily.length > 1 ? (
-            <BtcHistoryChart
-              points={daily.map((d, i) => ({ date: d.date, price: d.price, ...chartAverages?.[i] }))}
-              levels={levels.map((l) => l.level_usd)}
-              support={moves?.floor ?? null}
-              resistance={moves?.ceiling ?? null}
+          <SectionTitle right={latest.current_band ?? undefined}>Why</SectionTitle>
+          <div className="grid gap-x-10 gap-y-7 md:grid-cols-2">
+            {moves && (
+              <BandPosition
+                moves={moves}
+                price={latest.price_usd}
+                signal={latest.signal}
+                support={latest.support_level}
+                resistance={latest.resistance_level}
+              />
+            )}
+            <ScoreBuild
+              base={latest.base_score}
+              modifier={latest.modifier_total}
+              modifierNote={modifierSum !== cappedSum && !flagsChanged ? `(net ${signed(modifierSum)}, capped at ±${BTC_MODIFIER_CAP})` : undefined}
+              score={latest.score}
+              signal={latest.signal}
             />
-          ) : (
-            <p className="text-sm text-tertiary">Not enough readings to chart yet.</p>
+          </div>
+          {((flagsChanged && projected !== null) || everyPrice || aboveAverage) && (
+            <div className="mt-4 space-y-2 text-xs text-caution">
+              {flagsChanged && projected !== null && (
+                <p>
+                  Flags have changed since this reading. They now net {signed(modifierSum)}
+                  {modifierSum !== cappedSum ? `, capped to ${signed(cappedSum)}` : ''}, so the next run at this price scores{' '}
+                  {projected.toFixed(1)} ({sentenceCase(btcSignalForScore(projected))}).
+                </p>
+              )}
+              {everyPrice && ceiling && (
+                <p>
+                  The best possible score right now is {ceiling.score.toFixed(1)}. With flags counting as {signed(cappedSum)}, the signal
+                  reads {sentenceCase(everyPrice)} at every price.
+                </p>
+              )}
+              {aboveAverage && indicators?.avg200w != null && (
+                <p>
+                  Bitcoin is back above its 200-week average ({fmtUsd(indicators.avg200w)}). These levels were set for buying in a
+                  downturn and have no plan for selling yet, so it&apos;s time to design one.
+                </p>
+              )}
+            </div>
           )}
         </Card>
-      </div>
+      )}
+
+      <Card>
+        <SectionTitle right="Shaded by each band’s score now">Price and key levels</SectionTitle>
+        {daily.length > 1 ? (
+          <BtcHistoryChart
+            points={daily.map((d, i) => ({ date: d.date, price: d.price, ...chartAverages?.[i] }))}
+            zones={levelZones(levels, modifierSum)}
+            band={moves ? { floor: moves.floor, ceiling: moves.ceiling } : null}
+            current={indicators ? { avg200w: indicators.avg200w, realized: indicators.realized } : undefined}
+          />
+        ) : (
+          <p className="text-sm text-tertiary">Not enough readings to chart yet.</p>
+        )}
+      </Card>
 
       <Card>
         <SectionTitle right={`Scores include flags at ${signed(cappedSum)}`}>Key levels</SectionTitle>
@@ -204,7 +199,7 @@ export default async function BtcPage() {
                 >
                   <span className="text-sm text-secondary">{fmtUsd(row.marker.value)}</span>
                   <span className="col-span-2 row-start-2 flex min-w-0 items-center gap-1.5 text-[13px] text-secondary sm:col-span-1 sm:col-start-2 sm:row-start-1">
-                    <LineSwatch color={COLORS.secondary} dash={INDICATOR_DASH[row.marker.key]} />
+                    <LineSwatch color={INDICATOR_COLOR[row.marker.key]} dash={INDICATOR_DASH[row.marker.key]} />
                     {/* Named, because Coin Metrics' realized price can differ from Cowen's figure */}
                     {row.marker.label}
                     {row.marker.key === 'realized_price' ? ' (Coin Metrics)' : ''} on {fmtDayMonth(indicators?.asOf)}
