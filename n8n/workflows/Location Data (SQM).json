@@ -22,12 +22,12 @@
         -600,
         300
       ],
-      "id": "103eda2e-0977-4f51-8182-61793f0d1781",
+      "id": "9459f530-f66c-4b2f-82ed-7fb73d80475b",
       "name": "Every Monday 7:15am"
     },
     {
       "parameters": {
-        "jsCode": "// Your locations, and how SQM Research identifies each one.\n// Capital cities use a region code; towns use their postcode.\n// To add a location: copy a line, set the name exactly as it should appear on your\n// site, and change the postcode.\nconst LOCATIONS = [\n  { location: 'Sydney NSW',       sqm: 'region=nsw-Sydney&type=c' },\n  { location: 'Brisbane QLD',     sqm: 'region=qld-Brisbane&type=c' },\n  { location: 'Perth WA',         sqm: 'region=wa-Perth&type=c' },\n  { location: 'Adelaide SA',      sqm: 'region=sa-Adelaide&type=c' },\n  { location: 'Tamworth NSW',     sqm: 'postcode=2340' },\n  { location: 'Newcastle NSW',    sqm: 'postcode=2300' },\n  { location: 'Albany WA',        sqm: 'postcode=6330' },\n  { location: 'Geelong VIC',      sqm: 'postcode=3220' },\n  { location: 'Sale VIC',         sqm: 'postcode=3850' },\n  { location: 'Port-Adelaide SA', sqm: 'postcode=5015' },\n  { location: 'Wodonga VIC',      sqm: 'postcode=3690' },\n];\n\n// Three SQM pages per location: vacancy (monthly), asking rents and asking prices (weekly)\nconst PAGES = ['vacancy-rates', 'weekly-rents', 'asking-property-prices'];\n\nreturn LOCATIONS.flatMap(l => PAGES.map(page => ({\n  json: { location: l.location, page, url: `https://sqmresearch.com.au/property/${page}?${l.sqm}&t=1` },\n})));"
+        "jsCode": "// Your locations, shared by both location workflows.\n// - location: the name exactly as it appears on your site.\n// - sqm: how SQM Research identifies it. Capital cities use a region code; towns use their postcode.\n// - abs: the area the ABS figures cover. Towns use their council area (LGA, 2021 codes).\n//   Capital cities use the ABS's Greater Capital City area (GCCSA), the whole city, like SQM's city figures.\n//   `name` is the ABS's own name for the area; a step skips the area if the ABS answers with a different one.\n// - dewr: the council area's code in DEWR's Small Area Labour Markets file (2025 codes).\n//   DEWR covers council areas only, so capital cities have none.\n// To add a town: copy a line, then change the name, the postcode and both codes.\nconst LOCATIONS = [\n  { location: 'Sydney NSW',       sqm: 'region=nsw-Sydney&type=c',   abs: { type: 'GCCSA', code: '1GSYD', name: 'Greater Sydney' },        dewr: null },\n  { location: 'Brisbane QLD',     sqm: 'region=qld-Brisbane&type=c', abs: { type: 'GCCSA', code: '3GBRI', name: 'Greater Brisbane' },      dewr: null },\n  { location: 'Perth WA',         sqm: 'region=wa-Perth&type=c',     abs: { type: 'GCCSA', code: '5GPER', name: 'Greater Perth' },         dewr: null },\n  { location: 'Adelaide SA',      sqm: 'region=sa-Adelaide&type=c',  abs: { type: 'GCCSA', code: '4GADE', name: 'Greater Adelaide' },      dewr: null },\n  { location: 'Tamworth NSW',     sqm: 'postcode=2340',              abs: { type: 'LGA',   code: '17310', name: 'Tamworth Regional' },     dewr: '17310' },\n  { location: 'Newcastle NSW',    sqm: 'postcode=2300',              abs: { type: 'LGA',   code: '15900', name: 'Newcastle' },             dewr: '15900' },\n  { location: 'Albany WA',        sqm: 'postcode=6330',              abs: { type: 'LGA',   code: '50080', name: 'Albany' },                dewr: '50080' },\n  { location: 'Geelong VIC',      sqm: 'postcode=3220',              abs: { type: 'LGA',   code: '22750', name: 'Greater Geelong' },       dewr: '22750' },\n  { location: 'Sale VIC',         sqm: 'postcode=3850',              abs: { type: 'LGA',   code: '26810', name: 'Wellington' },            dewr: '26810' },\n  { location: 'Port-Adelaide SA', sqm: 'postcode=5015',              abs: { type: 'LGA',   code: '45890', name: 'Port Adelaide Enfield' }, dewr: '45890' },\n  { location: 'Wodonga VIC',      sqm: 'postcode=3690',              abs: { type: 'LGA',   code: '27170', name: 'Wodonga' },               dewr: '27170' },\n];\n\n// The SQM pages to fetch for each location. The list of locations (LOCATIONS) is\n// in n8n/src/code/locations.js, which the builder puts above this script.\n\n// Four SQM pages per location: vacancy (monthly), asking rents and asking prices (weekly),\n// and homes for sale by how long they've been listed (monthly, for the location pages).\nconst PAGES = ['vacancy-rates', 'weekly-rents', 'asking-property-prices', 'total-property-listings'];\n\nreturn LOCATIONS.flatMap(l => PAGES.map(page => ({\n  json: { location: l.location, page, url: `https://sqmresearch.com.au/property/${page}?${l.sqm}&t=1` },\n})));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -35,7 +35,7 @@
         -380,
         300
       ],
-      "id": "9abd134b-6820-4813-b169-76c73c5e0ac4",
+      "id": "28ebdda6-5a7c-4197-9ded-c78828a68a61",
       "name": "Locations"
     },
     {
@@ -61,7 +61,7 @@
         -160,
         300
       ],
-      "id": "22e393c8-a83e-4145-bb57-d871e07b7cc1",
+      "id": "5d72e643-847d-45c3-a5ad-b744a0587d57",
       "name": "Fetch SQM pages",
       "onError": "continueRegularOutput",
       "retryOnFail": true,
@@ -78,7 +78,7 @@
         60,
         300
       ],
-      "id": "4a7632de-1d1e-4d89-8e8d-6c48db086def",
+      "id": "6296a6f0-bcb6-49aa-87f9-bf4dc3991c55",
       "name": "Calculate location metrics"
     },
     {
@@ -107,7 +107,7 @@
         280,
         300
       ],
-      "id": "fd8650cb-16a7-4670-ad94-0f53fa27e4f9",
+      "id": "cceab1c1-4385-44bd-885c-769709cd94de",
       "name": "Save to property_data",
       "credentials": {
         "supabaseApi": {
@@ -118,18 +118,70 @@
     },
     {
       "parameters": {
-        "content": "## Location data from SQM Research\nEvery Monday: fetches vacancy, asking rents and asking prices for each location, works out **vacancy, rental yield, 12-month growth and asking price**, and saves them to `property_data`.\n\n- Days on market and sales volume are left alone (manual entries).\n- To add a location, edit the list in the **Locations** step.\n- A page that fails just skips that location's figure; see `skipped` in the Calculate step.",
-        "height": 260,
-        "width": 460,
+        "jsCode": "// ---- Helpers for the location_facts steps (the same in each of them) ----\n// Ported from supabase/loaders/location_facts.mjs, which loaded Wodonga by hand\n// on 14 Dec 2026. n8n/src/test_location_facts.js checks the two still agree.\n// as_of is the date a figure applies to (supabase/migrations/0023_location_pages_tables.sql):\n// the month's or quarter's last day, 30 June for a financial year, Census night,\n// and for SQM's asking price the weekly reading its 13-week average ends on.\n\nconst FACTS_DAY = 86400000;\nconst CENSUS_NIGHT = { 2011: '2011-08-09', 2016: '2016-08-09', 2021: '2021-08-10' };\nconst MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n\n/** The last day of a month (month is 1-12), as YYYY-MM-DD. */\nfunction monthEnd(year, month) {\n  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);\n}\n\n// ---- SQM ----\n\n/** SQM's pages keep their figures in `var data = [...]`. */\nfunction sqmData(html) {\n  const match = String(html).match(/var data = (\\[.*?\\]);/s);\n  if (!match) throw new Error('SQM page has no data list (layout changed?)');\n  return JSON.parse(match[1]);\n}\n\n/** The weekly feed's own average: one column over the 13 weeks up to `end`,\n *  ignoring blanks, with at least 4 readings. */\nfunction avg13(series, field, end) {\n  const to = end.getTime();\n  const from = to - 13 * 7 * FACTS_DAY;\n  const vals = series\n    .filter(r => { const t = Date.parse(r.date); return t > from && t <= to; })\n    .map(r => Number(r[field]))\n    .filter(v => v > 0);\n  return vals.length >= 4 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;\n}\n\n/** One asking price a month: the 13-week average at the month's last weekly reading. */\nfunction askingPriceRows(prices) {\n  const sorted = prices.slice().sort((a, b) => a.date.localeCompare(b.date));\n  if (!sorted.length) return [];\n  const latest = new Date(sorted.at(-1).date);\n  // Like the weekly feed: 3-bed houses, or all houses for markets too small to price them.\n  const field = avg13(sorted, 'houses_3', latest) ? 'houses_3' : 'houses_all';\n  const lastInMonth = new Map();\n  for (const r of sorted) lastInMonth.set(r.date.slice(0, 7), r.date);\n  const rows = [];\n  for (const date of lastInMonth.values()) {\n    const v = avg13(sorted, field, new Date(date));\n    if (v !== null) rows.push({ metric_name: 'asking_price', detail: field === 'houses_3' ? '3-bed houses' : 'all houses', as_of: date, value: Math.round(v) });\n  }\n  return rows;\n}\n\nconst LISTING_AGES = [\n  ['r30', 'under 30 days'],\n  ['r60', '30 to 60 days'],\n  ['r90', '60 to 90 days'],\n  ['r180', '90 to 180 days'],\n  ['r180p', 'over 180 days'],\n];\n\n/** Homes for sale each month, split by how long they had been listed. */\nfunction listingRows(listings) {\n  const rows = [];\n  for (const r of listings) {\n    const as_of = monthEnd(Number(r.year), Number(r.month));\n    for (const [field, detail] of LISTING_AGES) {\n      const v = Number(r[field]);\n      if (r[field] === null || r[field] === undefined || Number.isNaN(v)) continue;\n      rows.push({ metric_name: 'listings', detail, as_of, value: v });\n    }\n  }\n  return rows;\n}\n\n// ---- ABS Data by Region (council areas, or a capital city's GCCSA) ----\n\nconst ABS_MEASURES = {\n  ERP_P_20: 'population',\n  MIGRATION_4: 'net_internal_migration',\n  MIGRATION_7: 'net_overseas_migration',\n  BUILDING_8: 'residential_approvals_m',\n  BUILDING_9: 'non_residential_approvals_m',\n  EMP_IND_21: 'employed_residents',\n};\n\n/** The ABS Data API's jsondata, as text or already parsed. */\nfunction absRoot(raw) {\n  let root = typeof raw === 'string' ? JSON.parse(raw) : raw;\n  if (root && root.data && root.data.dataSets) root = root.data; // the current format wraps everything in \"data\"\n  if (!root || !root.structure || !root.dataSets) throw new Error('not an ABS data response');\n  return root;\n}\n\n/** The area an ABS response is for: { code, name }. */\nfunction absArea(raw) {\n  const dims = absRoot(raw).structure.dimensions.observation;\n  const area = dims.find(d => !['MEASURE', 'REGIONTYPE', 'FREQUENCY', 'TIME_PERIOD'].includes(d.id));\n  const v = area && area.values.length === 1 ? area.values[0] : null;\n  return v ? { code: v.id, name: v.name } : null;\n}\n\n/** Every measure we keep, for the one area in the response. */\nfunction absRows(raw) {\n  const root = absRoot(raw);\n  const dims = root.structure.dimensions.observation;\n  const pos = id => dims.findIndex(d => d.id === id);\n  const [m, t] = [pos('MEASURE'), pos('TIME_PERIOD')];\n  const rows = [];\n  for (const [key, obs] of Object.entries(root.dataSets[0].observations)) {\n    if (obs[0] === null || Number.isNaN(Number(obs[0]))) continue;\n    const idx = key.split(':').map(Number);\n    const measure = dims[m].values[idx[m]];\n    const year = Number(dims[t].values[idx[t]].id);\n    const value = Number(obs[0]);\n    if (ABS_MEASURES[measure.id]) {\n      const census = measure.id === 'EMP_IND_21';\n      const as_of = census ? CENSUS_NIGHT[year] : `${year}-06-30`;\n      if (as_of) rows.push({ metric_name: ABS_MEASURES[measure.id], detail: '', as_of, value });\n    } else if (/^EMP_IND_\\d+$/.test(measure.id) && CENSUS_NIGHT[year]) {\n      // \"Industry of employment:Health care and social assistance (%)\"\n      const industry = measure.name.replace(/^Industry of employment:\\s*/, '').replace(/\\s*\\(%\\)$/, '');\n      rows.push({ metric_name: 'industry_share', detail: industry, as_of: CENSUS_NIGHT[year], value });\n    }\n  }\n  return rows;\n}\n\n// ---- DEWR Small Area Labour Markets ----\n\nfunction parseCsv(text) {\n  const rows = [];\n  let row = [];\n  let cell = '';\n  let quoted = false;\n  for (let i = 0; i < text.length; i++) {\n    const c = text[i];\n    if (quoted) {\n      if (c === '\"' && text[i + 1] === '\"') { cell += '\"'; i++; }\n      else if (c === '\"') quoted = false;\n      else cell += c;\n    } else if (c === '\"') quoted = true;\n    else if (c === ',') { row.push(cell); cell = ''; }\n    else if (c === '\\n' || c === '\\r') {\n      if (c === '\\r' && text[i + 1] === '\\n') i++;\n      row.push(cell); rows.push(row); row = []; cell = '';\n    } else cell += c;\n  }\n  if (cell || row.length) { row.push(cell); rows.push(row); }\n  return rows;\n}\n\nconst SALM_SERIES = {\n  'Smoothed unemployment rate (%)': 'unemployment_rate',\n  'Smoothed unemployment (persons)': 'unemployed',\n  'Smoothed labour force (persons)': 'labour_force',\n};\n\n/** Every council area's quarterly figures, read once: Map(code -> { name, rows }).\n *  Each quarter is dated its last day; a dash means DEWR has no estimate. */\nfunction salmByCode(csvText) {\n  const rows = parseCsv(String(csvText).replace(/^﻿/, ''));\n  const header = rows.find(r => r[0] === 'Data Item');\n  if (!header) throw new Error('DEWR file has no header row (layout changed?)');\n  const byCode = new Map();\n  for (const r of rows) {\n    const metric = SALM_SERIES[r[0]];\n    if (!metric) continue;\n    if (!byCode.has(r[2])) byCode.set(r[2], { name: r[1], rows: [] });\n    const out = byCode.get(r[2]).rows;\n    for (let i = 3; i < header.length; i++) {\n      const q = header[i].match(/^([A-Z][a-z]{2})-(\\d{2})$/);\n      const raw = (r[i] ?? '').replace(/,/g, '').trim();\n      if (!q || raw === '' || raw === '-') continue;\n      out.push({ metric_name: metric, detail: '', as_of: monthEnd(2000 + Number(q[2]), MONTH_ABBR.indexOf(q[1]) + 1), value: Number(raw) });\n    }\n  }\n  return byCode;\n}\n\n/** Quarterly figures for one council area. */\nfunction salmRows(csvText, code) {\n  const area = salmByCode(csvText).get(code);\n  return area ? area.rows : [];\n}\n\nconst SALM_QUARTERS = { march: 3, june: 6, september: 9, december: 12 };\n\n/** The newest CSV linked from DEWR's \"SALM Smoothed LGA Datafiles\" page. Its\n *  address changes each quarter, so it's read from the page, never pinned.\n *  Returns { url, label, quarterEnd } or null. */\nfunction newestSalmCsv(html, base) {\n  const links = [];\n  const re = /href=\"([^\"]*\\/download\\/[^\"]*?smoothed-lga[^\"]*?-(march|june|september|december)-quarter-(\\d{4})\\/[^\"]*\\/csv)\"/gi;\n  for (const m of String(html).matchAll(re)) {\n    const month = SALM_QUARTERS[m[2].toLowerCase()];\n    const year = Number(m[3]);\n    links.push({\n      url: m[1].startsWith('http') ? m[1] : base + m[1],\n      label: `${m[2][0].toUpperCase()}${m[2].slice(1).toLowerCase()} quarter ${year}`,\n      quarterEnd: monthEnd(year, month),\n    });\n  }\n  links.sort((a, b) => a.quarterEnd.localeCompare(b.quarterEnd));\n  return links.length ? links.at(-1) : null;\n}\n\n// ---- Rows for location_facts ----\n\n/** Adds the location and source to each row, drops any that aren't a dated number,\n *  and keeps one row per (metric_name, detail, as_of): one upsert can't touch a row twice. */\nfunction factRows(location, parts) {\n  const byKey = new Map();\n  let dropped = 0;\n  for (const { rows, source, source_url } of parts) {\n    for (const r of rows) {\n      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.as_of) || !Number.isFinite(r.value)) { dropped++; continue; }\n      const row = { location, metric_name: r.metric_name, detail: r.detail, as_of: r.as_of, value: r.value, source, source_url };\n      byKey.set(`${r.metric_name}|${r.detail}|${r.as_of}`, row);\n    }\n  }\n  return { rows: [...byKey.values()], dropped };\n}\n\n// Builds the long-run SQM history behind each location's page, for location_facts:\n// - asking_price: one a month since 2009, the 13-week average of 3-bed houses\n//   (all houses where 3-bed can't be priced), dated the weekly reading it ends on\n// - listings: homes for sale at each month's end, split by how long they'd been listed\n// It reads the pages the previous step fetched, the same ones the metrics step uses.\n// The whole history goes every week, so SQM's corrections reach the site too.\n// The helpers above this line are in n8n/src/code/location_facts_helpers.js.\n\nconst requests = $('Locations').all(); // what was asked for, in the same order as the pages\nconst pages = {};                      // pages[location][page] = { data, url }\n\n$input.all().forEach((item, i) => {\n  const req = requests[i] && requests[i].json;\n  if (!req) return;\n  try {\n    (pages[req.location] = pages[req.location] || {})[req.page] = { data: sqmData(item.json.data), url: req.url.replace(/&t=1$/, '') };\n  } catch (e) { /* page failed or its layout changed: skip it */ }\n});\n\nconst out = [];\nconst nothing = [];\nconst locations = [...new Set(requests.map(r => r.json.location))];\n\nfor (const location of locations) {\n  const p = pages[location] || {};\n  const parts = [];\n  const missing = [];\n  const prices = p['asking-property-prices'];\n  const listings = p['total-property-listings'];\n  if (prices) parts.push({ rows: askingPriceRows(prices.data), source: 'SQM asking price, 13-wk avg', source_url: prices.url });\n  else missing.push('asking prices');\n  if (listings) parts.push({ rows: listingRows(listings.data), source: 'SQM total listings by days on market', source_url: listings.url });\n  else missing.push('listings');\n\n  const { rows, dropped } = factRows(location, parts);\n  if (dropped) missing.push(`${dropped} unreadable figures`);\n  // One item per location: the next step saves each one as its own request.\n  if (rows.length) out.push({ json: { location, saved: rows.length, missing, rows } });\n  else nothing.push(`${location} (${missing.join('; ')})`);\n}\n\nif (nothing.length) console.log(`Location facts (SQM): nothing to save for ${nothing.join(', ')}`);\nreturn out; // empty when every page failed, so the save step doesn't run"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        520
+      ],
+      "id": "e6b280e4-43f0-4725-adb5-9d61dd59b7f7",
+      "name": "Build location facts (SQM)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://uorrpukzqwyvzbewgudk.supabase.co/rest/v1/location_facts?on_conflict=location,metric_name,detail,as_of",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.rows) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        280,
+        520
+      ],
+      "id": "ee5c216c-b904-4204-80a2-5cfb74abe309",
+      "name": "Save to location_facts",
+      "credentials": {
+        "supabaseApi": {
+          "id": "0NLZ4l4z7Vzt7w2t",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Location data from SQM Research\nEvery Monday: fetches four SQM pages for each location.\n\n**Top row:** works out **vacancy, rental yield, 12-month growth and asking price** and saves them to `property_data` (the location scores).\n\n**Bottom row:** builds the long-run history for each location's page (monthly asking prices since 2009, and homes for sale by how long they've been listed) and saves it to `location_facts`, one request per location.\n\n- Days on market and sales volume are left alone (manual entries).\n- To add a location, edit the list in the **Locations** step (and in *Location Facts (ABS, DEWR)*, which shares it).\n- A page that fails just skips that location's figure; see `skipped` and `missing`.",
+        "height": 380,
+        "width": 520,
         "color": 4
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -640,
-        -10
+        -700,
+        -130
       ],
-      "id": "8d742aee-70d0-4d0c-882d-5d65062f44b4",
+      "id": "008dabac-ccaa-47e6-9cb1-4f3dd75015e6",
       "name": "About this workflow"
     }
   ],
@@ -163,6 +215,11 @@
             "node": "Calculate location metrics",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Build location facts (SQM)",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -172,6 +229,17 @@
         [
           {
             "node": "Save to property_data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build location facts (SQM)": {
+      "main": [
+        [
+          {
+            "node": "Save to location_facts",
             "type": "main",
             "index": 0
           }
