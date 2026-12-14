@@ -27,14 +27,14 @@ On 14 Dec, after sending screenshots of Hotspotting's Wodonga pages, Lincoln ask
 |---|---|---|
 | SQM asking prices, listings by age | yes | yes, whole city |
 | ABS population, migration, approvals, industries | council area | Greater Capital City area: the whole city, the same area as SQM's |
-| DEWR jobs (Small Area Labour Markets) | council area | none |
+| DEWR unemployment (Small Area Labour Markets) | council area | none |
 | Sales records (three tests) | VIC, SA, NSW only | Sydney, Adelaide only |
 
 - DEWR publishes council areas and smaller areas only. Its "Sydney", "Brisbane", "Perth" and "Adelaide" are the city councils, not the cities SQM covers, and adding councils up would be our own estimate. So the capitals' Increasing employment test waits, and says why.
 - The ABS's Labour Force survey does publish jobs for each whole city. It's a different source, so it isn't used here; it could be a later addition.
 - Council areas used: Tamworth Regional (17310), Newcastle (15900), Albany (50080), Greater Geelong (22750), Wellington for Sale (26810), Port Adelaide Enfield (45890), Wodonga (27170). DEWR calls Tamworth "Tamworth"; the codes match.
 
-**Found on DEWR's methodology page:** "Employment should not be derived from SALM". The Increasing employment test does exactly that: people in work = labour force less the unemployed. See the open decisions below.
+**Found on DEWR's methodology page:** "Employment should not be derived from SALM". The Increasing employment test did exactly that: people in work = labour force less the unemployed. So Lincoln switched it on 14 Dec to the draft test, "unemployment lower than a year ago", which uses only what DEWR publishes. The page's "People in work" row became the unemployment rate for the same reason.
 
 ## Phase 1, as built (14 Dec)
 
@@ -54,14 +54,13 @@ Lincoln saw the mockup and asked for EMPIRICAL's names word for word. He then sa
 | Population | a council area of 20,000 people or more | ABS |
 | Infrastructure | a project committed or being built within 35 km | `location_projects` |
 | Rental market | vacancy under 3% and yield over 3.5% | SQM |
-| Increasing employment | more people in work than a year earlier | DEWR |
+| Increasing employment | the unemployment rate lower than in the same quarter a year earlier (switched 14 Dec; the same rate fails) | DEWR |
 | Capital growth | sales over the last 12 months up on the 12 months before | state sales records (not loaded) |
 | Acceleration | the latest quarter's sales up on the same quarter a year earlier | state sales records (not loaded) |
 | Low risk | the worst fall in asking prices since 2009 under 20% | SQM |
 
 - **How it differs from the draft tests below:**
   - Rental market uses Hotspotting's bar, not the score's cut-offs.
-  - Increasing employment counts people in work: DEWR's labour force less the unemployed.
 - **Wodonga's result:** 6 pass, 3 waiting.
 - **Worst fall:** the page reads one price a month (the month's last weekly reading). So it shows 11.7%, February to October 2019, where the weekly survey below has 11.8%, February to November 2019.
 
@@ -207,7 +206,4 @@ Small postcodes are noisy (Port Adelaide has 82 listings, Newcastle 141), so the
 - Should the checklist sit beside the score or become part of it? It's built beside the score, display only. That's Phase 4.
 - Are the thresholds right? The table above shows what's built.
 - ~~Which next: Phase 3 (n8n) or Phase 2 (the other ten by hand)?~~ Phase 3 first, as Lincoln ordered (built 14 Dec). Phase 2 is now only the other ten's projects.
-- **Increasing employment:** DEWR says not to derive employment from its figures, which the test does. Options:
-  - switch to the draft test above, "unemployment lower than a year ago", which uses only what DEWR publishes
-  - keep the test and say on the page that it's our estimate
-  - use the ABS's own jobs figures where they exist (whole cities only)
+- ~~**Increasing employment:** DEWR says not to derive employment from its figures, which the test did.~~ Lincoln chose the draft test, "unemployment lower than a year ago" (14 Dec). The other options were to keep the test and call it our estimate, or to use the ABS's jobs figures (whole cities only).

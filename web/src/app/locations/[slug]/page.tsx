@@ -9,12 +9,12 @@ import {
   askingPriceHistory,
   belowPeak,
   daysSinceChecked,
-  employmentSummary,
   factSeries,
   industryMix,
   listingMonths,
   listingsSummary,
   populationSummary,
+  unemploymentSummary,
   worstFall,
   PROJECT_STATUS_LABELS,
   PROJECT_STATUS_ORDER,
@@ -149,7 +149,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
   const fall = worstFall(prices);
   const peak = belowPeak(prices);
   const people = populationSummary(facts);
-  const jobs = employmentSummary(facts);
+  const jobs = unemploymentSummary(facts);
   const mix = industryMix(facts);
   const unemployment = factSeries(facts, 'unemployment_rate');
   const approvals = approvalsByYear(facts);
@@ -252,7 +252,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
                   {people.yearGrowthPct !== null && <Row label="Growth in the year">{signedPct(people.yearGrowthPct)}</Row>}
                   {people.netOverseas !== null && <Row label="Net arrivals from overseas">{signedWhole(people.netOverseas)}</Row>}
                   {people.netInternal !== null && <Row label="Net arrivals from the rest of Australia">{signedWhole(people.netInternal)}</Row>}
-                  {jobs && <Row label={`People in work, ${fmtMonthLong(jobs.latest.date)}`}>{whole(jobs.latest.value)}</Row>}
+                  {jobs && <Row label={`Unemployment, ${fmtMonthLong(jobs.latest.date)}`}>{jobs.latest.value.toFixed(1)}%</Row>}
                 </dl>
               )}
               {unemployment.length >= 2 && (

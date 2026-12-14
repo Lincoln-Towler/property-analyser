@@ -73,13 +73,13 @@
 - **What:** two n8n workflows now fill `location_facts` for all 11 locations, so nothing is loaded by hand any more. Projects still are: they're checked against their owners.
   - **Location Data (SQM)**, every Monday, also fetches each location's listings page and saves SQM's history: one asking price a month since 2009, and homes for sale by how long they've been listed.
   - **Location Facts (ABS, DEWR)**, new, on the 1st of each month: the ABS's population, migration, building approvals and Census industries, and DEWR's quarterly unemployment and labour force.
-- **Capital cities** get the ABS's figures for the whole city (Greater Sydney, Greater Brisbane, Greater Perth, Greater Adelaide), the same area as SQM's city figures. DEWR covers council areas only, so they have no job figures. Their pages name the city instead of "Council area", and the Increasing employment test says why it waits.
+- **Capital cities** get the ABS's figures for the whole city (Greater Sydney, Greater Brisbane, Greater Perth, Greater Adelaide), the same area as SQM's city figures. DEWR covers council areas only, so they have no unemployment figures. Their pages name the city instead of "Council area", and the Increasing employment test says why it waits.
 - **Port Adelaide** uses the City of Port Adelaide Enfield (45890).
 - **DEWR's file moves every quarter**, so the workflow reads its address from DEWR's page. DEWR's site blocks n8n's usual user agent, so the fetches name themselves.
 - **Monthly, not quarterly:** DEWR and the ABS publish on dates that move (DEWR's next is "December 2026 or January 2027"), so a monthly look picks each release up within a month.
 - **Checked against Wodonga:** a dry run of the workflows' own code against the live sources gave Wodonga's 1,504 rows, identical to the database in every date, value and source. All 11 load: 15,796 rows.
 - **`/audit`** has a line for each feed. The SQM history is late after 21 days; the ABS and DEWR line after 250 days without a new DEWR quarter, since DEWR publishes 3 to 4 months after a quarter ends.
-- **Found while doing it:** DEWR says employment shouldn't be worked out from its figures, and the Increasing employment test does that (labour force less the unemployed). Left for Lincoln to decide.
+- **Increasing employment now asks whether unemployment fell.** It used to count people in work as the labour force less the unemployed, but DEWR says employment shouldn't be worked out from its figures. Lincoln chose the new test on 14 Dec: the unemployment rate lower than in the same quarter a year earlier. The page's "People in work" row now shows the unemployment rate instead. Wodonga still passes (5.6% to 4.3%).
 - **Live once Lincoln imports both workflows** (steps in `n8n/README.md`).
 
 ### A page for each location, with Wodonga in full (14 Dec)

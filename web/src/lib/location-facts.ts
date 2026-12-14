@@ -135,26 +135,15 @@ export function listingsSummary(months: ListingMonth[]) {
   };
 }
 
-/** People in work: DEWR's labour force less the unemployed, each quarter. */
-export function employedSeries(facts: LocationFact[]): DatedValue[] {
-  const unemployed = new Map(factSeries(facts, 'unemployed').map((p) => [p.date, p.value]));
-  return factSeries(facts, 'labour_force')
-    .filter((p) => unemployed.has(p.date))
-    .map((p) => ({ date: p.date, value: p.value - unemployed.get(p.date)! }));
-}
-
-export function employmentSummary(facts: LocationFact[]) {
-  const employed = employedSeries(facts);
-  if (!employed.length) return null;
-  const latest = employed[employed.length - 1];
-  const yearAgo = yearEarlier(employed, latest);
-  const rate = factSeries(facts, 'unemployment_rate').find((p) => p.date === latest.date)?.value ?? null;
-  return {
-    latest,
-    yearAgo,
-    changePct: yearAgo ? ((latest.value - yearAgo.value) / yearAgo.value) * 100 : null,
-    unemploymentRate: rate,
-  };
+/** DEWR's unemployment rate: the latest quarter and the same quarter a year
+ *  earlier. Only what DEWR publishes: its methodology says employment shouldn't
+ *  be worked out from its figures (labour force less the unemployed), so the
+ *  page never shows a number of people in work (Lincoln, 14 Dec 2026). */
+export function unemploymentSummary(facts: LocationFact[]) {
+  const rates = factSeries(facts, 'unemployment_rate');
+  if (!rates.length) return null;
+  const latest = rates[rates.length - 1];
+  return { latest, yearAgo: yearEarlier(rates, latest) };
 }
 
 /** The area the ABS figures cover. Towns are read for their council area;

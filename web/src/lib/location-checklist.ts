@@ -12,9 +12,9 @@ import { areaLabel } from './location-page';
 import {
   absAreaKind,
   askingPriceHistory,
-  employmentSummary,
   industryMix,
   populationSummary,
+  unemploymentSummary,
   worstFall,
   PROJECT_UNDER_WAY,
   type LocationFact,
@@ -136,17 +136,21 @@ function rentalMarket(rows: PropertyPoint[]): Check {
   };
 }
 
+// DEWR publishes unemployment, not jobs, and says employment shouldn't be worked
+// out from its figures. So this asks whether unemployment fell (Lincoln, 14 Dec 2026).
 function employment(facts: LocationFact[]): Check {
-  const base = { letter: 'I', name: 'Increasing employment', rule: 'More people in work than a year earlier' };
-  const e = employmentSummary(facts);
-  if (!e && absAreaKind(facts) === 'city') return { ...base, status: 'waiting', finding: 'DEWR’s local job figures cover council areas, not whole cities', source: 'DEWR' };
-  if (!e || e.changePct === null) return { ...base, status: 'waiting', finding: 'Needs a year of local job figures', source: 'DEWR, not loaded yet' };
-  const rate = e.unemploymentRate !== null ? `; unemployment ${e.unemploymentRate.toFixed(1)}%` : '';
+  const base = { letter: 'I', name: 'Increasing employment', rule: 'Unemployment rate lower than a year earlier' };
+  const u = unemploymentSummary(facts);
+  if (!u && absAreaKind(facts) === 'city') return { ...base, status: 'waiting', finding: 'DEWR’s local unemployment figures cover council areas, not whole cities', source: 'DEWR' };
+  if (!u?.yearAgo) return { ...base, status: 'waiting', finding: 'Needs a year of local unemployment figures', source: 'DEWR, not loaded yet' };
+  // Compared as published, to one decimal place, so the verdict matches what's shown.
+  const [now, then] = [u.latest.value, u.yearAgo.value].map((v) => Math.round(v * 10) / 10);
+  const change = now === then ? 'the same as a year earlier' : `${now < then ? 'down' : 'up'} from ${then.toFixed(1)}% a year earlier`;
   return {
     ...base,
-    status: e.changePct > 0 ? 'pass' : 'fail',
-    finding: `${whole(e.latest.value)} in work, ${upDown(e.changePct)}${rate}`,
-    source: `DEWR, ${fmtMonthLong(e.latest.date)}`,
+    status: now < then ? 'pass' : 'fail',
+    finding: `Unemployment ${now.toFixed(1)}%, ${change}`,
+    source: `DEWR, ${fmtMonthLong(u.latest.date)}`,
   };
 }
 
