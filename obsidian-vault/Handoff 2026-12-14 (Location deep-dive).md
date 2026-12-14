@@ -6,9 +6,38 @@ On 14 Dec, after sending screenshots of Hotspotting's Wodonga pages, Lincoln ask
 - maybe build a page per location with all the extra data
 - start small with Wodonga, then automate with n8n
 
-**Status:** research done, nothing built. Phase 1 below waits on Lincoln's OK.
+**Status:** Phase 1 is built and waiting for Lincoln to merge its PR. The tables and Wodonga's data are already in the database. Phases 2–4 haven't started.
 
-## What exists now
+## Phase 1, as built (14 Dec)
+
+Lincoln saw the mockup and asked for EMPIRICAL's names word for word. He then said "Yes, build it".
+
+- **Pages:** `/locations/[slug]` for all 11, linked from `/locations`. Only Wodonga has the full detail. The others show the score breakdown, the checklist (mostly waiting) and their sources.
+- **Tables:** `location_facts` and `location_projects` (`0023`, applied 14 Dec).
+- **Wodonga's data:**
+  - 1,504 facts from SQM, the ABS and DEWR (`0024`), built by `supabase/loaders/location_facts.mjs`.
+  - Eight projects (`0025`), each checked on its owner's page. Distances are straight lines from the town centre, via OpenStreetMap.
+- **The checklist as built.** The bars follow Hotspotting's where their page states one.
+
+| Test | Passes when | Source |
+|---|---|---|
+| Economy | the biggest industry employs 20% of working residents or less | ABS Census |
+| Market size | 40 or more sales a year | state sales records (not loaded) |
+| Population | a council area of 20,000 people or more | ABS |
+| Infrastructure | a project committed or being built within 35 km | `location_projects` |
+| Rental market | vacancy under 3% and yield over 3.5% | SQM |
+| Increasing employment | more people in work than a year earlier | DEWR |
+| Capital growth | sales over the last 12 months up on the 12 months before | state sales records (not loaded) |
+| Acceleration | the latest quarter's sales up on the same quarter a year earlier | state sales records (not loaded) |
+| Low risk | the worst fall in asking prices since 2009 under 20% | SQM |
+
+- **How it differs from the draft tests below:**
+  - Rental market uses Hotspotting's bar, not the score's cut-offs.
+  - Increasing employment counts people in work: DEWR's labour force less the unemployed.
+- **Wodonga's result:** 6 pass, 3 waiting.
+- **Worst fall:** the page reads one price a month (the month's last weekly reading). So it shows 11.7%, February to October 2019, where the weekly survey below has 11.8%, February to November 2019.
+
+## What existed before Phase 1
 
 - **Location score** (`web/src/lib/scoring/location.ts`): starts at 50, then adds or takes off points for four readings: 12-month growth, rental yield, vacancy and days on market.
   - It measures the market today only. Nothing covers the long-term drivers (people, jobs, investment).
@@ -21,7 +50,9 @@ On 14 Dec, after sending screenshots of Hotspotting's Wodonga pages, Lincoln ask
 
 ## Hotspotting's EMPIRICAL checklist
 
-It's nine pass/fail tests. It's Hotspotting's own model, so don't copy its name, text or results onto the public site.
+It's nine pass/fail tests, Hotspotting's own model.
+- On 14 Dec Lincoln asked for its nine test names word for word on our page ("Market size", not "Market depth"), credited to Hotspotting.
+- Still don't copy its text, results or project database onto the public site.
 
 | Test | Their bar (from the Wodonga page) | Wodonga |
 |---|---|---|
@@ -41,6 +72,7 @@ It's nine pass/fail tests. It's Hotspotting's own model, so don't copy its name,
   - It's really a 10 MW hydrogen plant costing about $65m, per AGIG and ARENA.
   - Construction started in late 2024 and gas was due to flow in 2025.
   - That one entry is two-thirds of the "$15.2bn".
+  - Found later on 14 Dec: AGIG decided in June 2026 not to go ahead, so Hotspotting still lists a cancelled project.
 - **Stale or wrong statuses:**
   - Several projects marked "construction commenced" were due to finish in 2025: the Wodonga TAFE youth foyer, Mars Petcare and the West Wodonga wastewater plant.
   - The mental health hospital is abandoned.
@@ -64,7 +96,7 @@ So use Hotspotting as a lead list and a cross-check, not as the source.
 | Population, migration | ABS `ABS_REGIONAL_LGA2021` v1.7.0: `ERP_P_20` (yearly to 2025), `MIGRATION_4` (internal), `MIGRATION_7` (overseas) | council areas; capitals need the GCCSA version, `ABS_REGIONAL_ASGS2021` | yearly |
 | Economy | the same dataset, `EMP_IND_2`…`EMP_IND_22`: industry shares from the 2011, 2016 and 2021 Censuses | council areas | each Census |
 | Investment | the same dataset, `BUILDING_9`: value of non-residential building approved, year to June. Monthly in `BA_LGA2026` | council areas | yearly / monthly |
-| Jobs | Jobs and Skills Australia, Small Area Labour Markets, "smoothed LGA datafiles (ASGS 2025)", to the September quarter 2026 | council areas | quarterly |
+| Jobs | DEWR, Small Area Labour Markets, "smoothed LGA datafiles (ASGS 2025)", to the June quarter 2026. The old jobsandskills.gov.au address returns 404 | council areas | quarterly |
 | Market size, sales momentum | Valuer-General Victoria, quarterly sales and medians by suburb (data.vic, CC BY 3.0 AU), about 6 months behind. SA and NSW publish similar data | VIC, SA, NSW (8 of 11) | quarterly |
 | Projects | no free national list; Hotspotting's comes from Hubexo, which is paid | by hand | — |
 
@@ -130,7 +162,7 @@ Small postcodes are noisy (Port Adelaide has 82 listings, Newcastle 141), so the
 
 ## Phases
 
-1. **Wodonga pilot:**
+1. **Wodonga pilot** (built 14 Dec, see above):
    - A mockup for Lincoln to choose from.
    - Then the page: it works for all 11 with what we have, with full detail for Wodonga.
    - The projects table with Wodonga's checked list, and Wodonga's ABS facts loaded once.
@@ -138,10 +170,12 @@ Small postcodes are noisy (Port Adelaide has 82 listings, Newcastle 141), so the
 3. **n8n:**
    - Add the listings page to the Monday workflow.
    - Build a new quarterly workflow for the ABS, Small Area Labour Markets and Valuer-General data, with `/audit` watching it.
+   - The loader's logic (`supabase/loaders/location_facts.mjs`) is the starting point. Its DEWR address is pinned to one quarter's file, so the workflow has to find each new one.
 4. **Decide** whether the checklist feeds the score.
 
 ## Open decisions for Lincoln
 
-- OK to start Phase 1?
-- Should the checklist sit beside the score (recommended) or become part of it?
-- Are the draft thresholds right?
+- ~~OK to start Phase 1?~~ Yes (14 Dec), and it's built.
+- Should the checklist sit beside the score or become part of it? It's built beside the score, display only. That's Phase 4.
+- Are the thresholds right? The table above shows what's built.
+- Which next: Phase 3 (n8n) or Phase 2 (the other ten by hand)? Lincoln's order was Wodonga, then n8n. One n8n workflow can load the figures for all 11 at once, which leaves only the projects to do by hand.

@@ -78,6 +78,22 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 - `median_price` is SQM's 13-week average **asking** price for 3-bed houses, not a sold median. Rows before October 2026 are sold medians from other publishers, so the `/locations` trend chart plots SQM rows only (`isAskingPriceReading`).
 - `days_on_market` and `sales_volume` are entered manually, by Lincoln's choice.
 
+**Location pages** (`/locations/[slug]`, e.g. `/locations/wodonga-vic`)
+- One page per location, linked from `/locations`. Each has the score broken into its four readings, the EMPIRICAL checklist, long-run history and checked projects. `locationSlug` turns 'Port-Adelaide SA' into `port-adelaide-sa`.
+- **Two tables** (`0023`), read-only to the public like the rest:
+  - `location_facts`: long-run figures, one row per `(location, metric_name, detail, as_of)`.
+    - Sources: SQM asking prices and listings by age; ABS population, migration, building approvals and Census industry shares; DEWR unemployment.
+    - `as_of` is the end of the period: the month's end, 30 June for a financial year, or Census night.
+    - `detail` splits a series ('3-bed houses', 'under 30 days', an industry name). It's '' when there's nothing to split.
+  - `location_projects`: infrastructure projects, each checked against its owner's own page (`source_url`, `checked_on`). Hotspotting's list is for leads only.
+- **Loading:** `supabase/loaders/location_facts.mjs` prints the upsert SQL for one location and writes nothing itself. `--summary` previews it. It has no dependencies and reads only public sources.
+  - Only Wodonga is loaded (`0024`), once, by hand. Nothing refreshes it yet.
+  - To add a location, give it SQM's postcode and its ABS council code in `LOCATIONS`. Capitals need the ABS's GCCSA dataset instead, which the loader doesn't read yet.
+  - The DEWR file's address is pinned to the June quarter 2026 and changes each quarter.
+- **Supabase returns at most 1,000 rows a request.** Wodonga alone has 1,504 facts, so `getLocationDetail` pages through them. Any new read of `location_facts` must page too.
+- **EMPIRICAL:** the checklist uses Hotspotting's nine test names word for word and in order, credited (Lincoln's request, 14 Dec 2026). Every finding comes from our own data: never copy Hotspotting's text, results or project list. The checklist sits beside the score and doesn't change it.
+- `locationScoreParts` (`scoring/location.ts`) breaks the score into its readings, and `locationScore` is their sum. A test checks it against the old rules at every band edge.
+
 **BTC signal** (separate from the property score)
 - `btc_key_levels` holds the price bands, each with a `base_score`.
 - `btc_context_flags` holds the flags: `score_modifier` ±0.5 each, `is_active`.
@@ -159,3 +175,6 @@ Published figures differ by methodology: Australian household debt-to-GDP spans 
 - **BTC levels drift from the 200-week average.** The average keeps rising, while the levels named after it are fixed prices. `/btc` warns when one is more than 5% off. They were last moved on 12 Dec 2026 (`0020`: "200W MA" at $68.5K, "Begin DCA" at $72K, about 5% above it). If the price stays between $47K and $75K, the warning should return between March and August 2027. Move both then, the same way as `0020`; the projection and steps are in `obsidian-vault/Handoff 2026-12-12 (BTC review).md`. Whether such levels should follow their average automatically is open (raised 12 Dec 2026). The options and the catch are in the same note: averages cross each other, and the ladder needs a fixed order.
 - **The BTC price isn't live.** It's one reading a day at about 6:01am Adelaide, from the n8n morning brief (that workflow isn't in this repo). `/btc` labels it "current price". Logged prices were within 0.07% of CoinGecko on 3 and 4 Nov.
 - **The two-point trend rule is blind on weekly series.** Auction clearance fell 17% over six readings and scored "stable". `getWindowContext` surfaces the contradiction without changing the score.
+- **Location facts are loaded by hand, for Wodonga only.** The other ten pages show the score and a checklist that's mostly waiting. The plan (n8n, then the other ten) is in `obsidian-vault/Handoff 2026-12-14 (Location deep-dive).md`.
+- **Three EMPIRICAL tests wait for sales records:** Market size, Capital growth and Acceleration. VIC, SA and NSW publish sales free; WA and QLD don't, so Perth, Albany and Brisbane can't have those three.
+- **Checked projects go stale.** Each shows the date it was checked, which turns amber after six months. Nothing re-checks them.
