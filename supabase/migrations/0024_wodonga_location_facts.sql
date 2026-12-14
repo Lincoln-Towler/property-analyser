@@ -1,0 +1,65 @@
+-- 0024: Wodonga's long-run figures, loaded into location_facts.
+--
+-- ALREADY APPLIED to production on 2026-12-14, through the Supabase MCP's
+-- execute_sql (so it has no entry in list_migrations). A record only: there is
+-- nothing here to run.
+--
+-- Lincoln agreed to the Wodonga pilot on 14 Dec 2026 ("Yes, build it"). Only
+-- the new location_facts table changed, so nothing needed a backup.
+--
+-- This file is a record, not the data. The rows came from the loader, which
+-- reads each source fresh and prints the SQL:
+--
+--   node supabase/loaders/location_facts.mjs "Wodonga VIC" > wodonga.sql
+--
+-- SQM's history isn't copied into this public repo; the loader fetches it
+-- again from SQM's public pages, the same pages the n8n feed reads. Rerunning
+-- the loader is safe: rows update on (location, metric_name, detail, as_of).
+--
+-- What was loaded (1,504 rows):
+--
+--   Source                                      Series                          Rows  Dates
+--   SQM asking prices, postcode 3690            asking_price (3-bed houses)      211  Jun 2009 to 4 Dec 2026, monthly
+--   SQM total listings, postcode 3690           listings (5 listing ages)       1015  Jan 2010 to Nov 2026, monthly
+--   DEWR Small Area Labour Markets (smoothed)   unemployment_rate, unemployed,   189  Dec 2010 to Jun 2026, quarterly
+--                                               labour_force
+--   ABS Data by Region, City of Wodonga         population                         6  June 2020 to June 2025
+--     (LGA 27170)                               net_internal_migration,           10  2020-21 to 2024-25
+--                                               net_overseas_migration
+--                                               residential_approvals_m,          10  2020-21 to 2024-25
+--                                               non_residential_approvals_m
+--                                               industry_share (18 industries     60  Census 2011, 2016, 2021
+--                                               and "not stated"),
+--                                               employed_residents
+--
+-- Each series' row count and total, as loaded. Rerun this to check nothing
+-- went missing (the totals move only when a source revises its figures):
+--
+--   SELECT metric_name, detail, count(*), sum(value), min(as_of), max(as_of)
+--   FROM location_facts WHERE location = 'Wodonga VIC'
+--   GROUP BY 1, 2 ORDER BY 1, 2;
+--
+--   asking_price | 3-bed houses | 211 | 78206209 | 2009-06-26 | 2026-12-04
+--   employed_residents | | 3 | 55773 | 2011-08-09 | 2021-08-10
+--   industry_share (19 rows of 3 each; Health care and social assistance totals 44.4)
+--   labour_force | | 63 | 1367217 | 2010-12-31 | 2026-06-30
+--   listings | under 30 days | 203 | 21515 | 2010-01-31 | 2026-11-30
+--   listings | 30 to 60 days | 203 | 12478
+--   listings | 60 to 90 days | 203 | 9033
+--   listings | 90 to 180 days | 203 | 16466
+--   listings | over 180 days | 203 | 21472
+--   net_internal_migration | | 5 | 28 | 2021-06-30 | 2025-06-30
+--   net_overseas_migration | | 5 | 883
+--   non_residential_approvals_m | | 5 | 847
+--   population | | 6 | 261953 | 2020-06-30 | 2025-06-30
+--   residential_approvals_m | | 5 | 796
+--   unemployed | | 63 | 69140 | 2010-12-31 | 2026-06-30
+--   unemployment_rate | | 63 | 322.5
+--
+-- The ABS and DEWR figures are published under CC BY 4.0. For the record, the
+-- latest of each:
+--   Population, June 2025: 44,717 (June 2020: 42,666)
+--   Net internal migration 2024-25: +68; net overseas migration: +176
+--   Building approvals 2024-25: residential $152m, non-residential $537m
+--   Largest industry, Census 2021: Health care and social assistance, 16.9%
+--   Unemployment, June 2026: 4.3% (1,030 of a labour force of 23,749)
