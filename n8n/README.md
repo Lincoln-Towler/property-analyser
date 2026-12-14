@@ -31,7 +31,8 @@ Don't hand-edit the JSON in `workflows/`. It's generated.
    python3 build_btc.py            # -> workflows/Cowen Videos - BTC Flag Suggestions.json
    ```
 4. Lincoln imports it in n8n: open the workflow, select all and delete, then
-   **… → Import from File…**, re-select credentials if prompted, then **Save**.
+   **… → Import from File…**, re-select credentials if prompted, then **Save** and
+   **Publish** (top right). In n8n 2, a change only runs on schedule once it's published.
 
 ## The location pages' figures (`location_facts`)
 
@@ -62,8 +63,8 @@ node ../../supabase/loaders/location_facts.mjs "Wodonga VIC" --summary   # the h
 
 ### Importing them (Lincoln)
 
-1. **Location Data (SQM):** open it in n8n, select all and delete, then **… → Import from File…** and pick `n8n/workflows/Location Data (SQM).json`. Check both Supabase steps show the *Supabase account* credential, then **Save**. It stays active.
-2. **Location Facts (ABS, DEWR)** is new: **Create Workflow**, then **… → Import from File…** and pick `n8n/workflows/Location Facts (ABS, DEWR).json`. Check *Save to location_facts* shows the *Supabase account* credential, **Save**, then switch it to **Active**.
+1. **Location Data (SQM):** open it in n8n, select all and delete, then **… → Import from File…** and pick `n8n/workflows/Location Data (SQM).json`. Check both Supabase steps show the *Supabase account* credential, then **Save** and **Publish**. It should now have a second row of steps, *Build location facts (SQM)* → *Save to location_facts*, and its *Locations* step gives 44 items. If those steps are missing, it's an older copy of the file.
+2. **Location Facts (ABS, DEWR)** is new: **Create Workflow**, then **… → Import from File…** and pick `n8n/workflows/Location Facts (ABS, DEWR).json`. Check *Save to location_facts* shows the *Supabase account* credential, then **Save** and **Publish**, which turns its schedule on.
 3. **Load everything now** rather than waiting for the schedules: open each workflow and click **Execute workflow**. The SQM one takes about a minute (44 pages, 1.5 seconds apart), the ABS and DEWR one about 20 seconds.
 4. **Check:** in each run, the *Save to location_facts* step should show 11 items. Then `/locations/sydney-nsw` should show Sydney's asking prices and homes for sale, and `/audit` should list both *Location pages* lines as on schedule. The site refreshes within the hour.
 
