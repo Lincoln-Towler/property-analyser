@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import type { PropertyPoint } from '../src/lib/scoring/engine';
 import { locationScore, locationScoreParts, type LocationMetrics, type ScoredLocation } from '../src/lib/scoring/location';
 import {
+  absAreaKind,
   belowPeak,
   employmentSummary,
   financialYear,
@@ -18,7 +19,7 @@ import {
   type LocationProject,
 } from '../src/lib/location-facts';
 import { checklistSummary, empiricalChecklist, fmtMonthLong, fmtMonthRange } from '../src/lib/location-checklist';
-import { joinNames, locationFromSlug, locationSlug, ordinal, rankText, shortName, verdictSentence } from '../src/lib/location-page';
+import { areaLabel, joinNames, locationFromSlug, locationSlug, ordinal, rankText, shortName, verdictSentence } from '../src/lib/location-page';
 
 // The rules as they were written before the breakdown existed, kept here so the
 // refactor can be checked against them.
@@ -342,6 +343,37 @@ describe('the EMPIRICAL checklist', () => {
     const nothing = empiricalChecklist({ facts: [], projects: [], propertyRows: [] });
     expect(nothing.every((c) => c.status === 'waiting')).toBe(true);
     expect(checklistSummary(nothing)).toBe('All nine are waiting for data.');
+  });
+
+  it('names a capital city’s area, and says why DEWR has nothing for it', () => {
+    const sydney = empiricalChecklist({
+      facts: [{ ...fact('population', '2020-06-30', 5_400_000), source: CITY }, { ...fact('population', '2025-06-30', 5_638_830), source: CITY }],
+      projects: [],
+      propertyRows: [{ ...ROWS[0], location: 'Sydney NSW' }],
+    });
+    expect(sydney.find((c) => c.name === 'Population')).toMatchObject({ status: 'pass', finding: '5,638,830 people in Greater Sydney in June 2025, up 4.4% since 2020' });
+    expect(sydney.find((c) => c.name === 'Increasing employment')).toMatchObject({
+      status: 'waiting',
+      finding: 'DEWR’s local job figures cover council areas, not whole cities',
+    });
+    // a town with no DEWR figures yet is still just waiting for them
+    const town = empiricalChecklist({ facts: [{ ...fact('population', '2025-06-30', 44_717), source: COUNCIL }], projects: [], propertyRows: ROWS });
+    expect(town.find((c) => c.name === 'Increasing employment')!.finding).toBe('Needs a year of local job figures');
+  });
+});
+
+// The ABS datasets n8n's Location Facts workflow names as the source
+const COUNCIL = 'ABS Data by Region (ABS_REGIONAL_LGA2021)';
+const CITY = 'ABS Data by Region (ABS_REGIONAL_ASGS2021)';
+
+describe('the area the ABS and DEWR figures cover', () => {
+  it('is the council area for a town, the whole city for a capital', () => {
+    expect(absAreaKind([{ ...fact('population', '2025-06-30', 44717), source: COUNCIL }])).toBe('council');
+    expect(absAreaKind([{ ...fact('population', '2025-06-30', 5638830), source: CITY }])).toBe('city');
+    expect(absAreaKind([fact('unemployment_rate', '2026-06-30', 4.3)])).toBeNull();
+    expect(areaLabel('Sydney NSW', 'city')).toBe('Greater Sydney');
+    expect(areaLabel('Port-Adelaide SA', 'council')).toBe('Council area');
+    expect(areaLabel('Wodonga VIC', null)).toBe('Council area');
   });
 });
 

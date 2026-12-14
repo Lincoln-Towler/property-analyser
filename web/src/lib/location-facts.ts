@@ -157,6 +157,16 @@ export function employmentSummary(facts: LocationFact[]) {
   };
 }
 
+/** The area the ABS figures cover. Towns are read for their council area;
+ *  capital cities for the ABS's Greater Capital City area, the whole city, as
+ *  SQM's city figures are. Told apart by the dataset the population came from
+ *  (n8n's Location Facts workflow). Null until any are loaded. */
+export function absAreaKind(facts: LocationFact[]): 'council' | 'city' | null {
+  const p = facts.find((f) => f.metric_name === 'population');
+  if (!p) return null;
+  return /ABS_REGIONAL_ASGS2021/.test(p.source) ? 'city' : 'council';
+}
+
 export function populationSummary(facts: LocationFact[]) {
   const people = factSeries(facts, 'population');
   if (!people.length) return null;

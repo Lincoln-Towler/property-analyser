@@ -1,4 +1,4 @@
-import { getSiteData } from '@/lib/data';
+import { getLocationFactsDates, getSiteData } from '@/lib/data';
 import { getBtcData } from '@/lib/btc';
 import { buildFeedHealth } from '@/lib/feed-health';
 import { buildAudit } from '@/lib/scoring/engine';
@@ -28,12 +28,13 @@ export default async function AuditPage() {
 
   const audit = buildAudit(data.series, new Date());
   const propertyAudit = auditPropertyData(data.propertyData);
-  const btc = await getBtcData();
+  const [btc, locationFacts] = await Promise.all([getBtcData(), getLocationFactsDates()]);
   const health = buildFeedHealth({
     series: data.series,
     propertyData: data.propertyData,
     scoreHistory: data.scoreHistory,
     btc,
+    locationFacts,
     now: new Date(),
   });
 
@@ -64,6 +65,14 @@ export default async function AuditPage() {
             </li>
           ))}
         </ul>
+        {locationFacts && (
+          <p className="mt-1 text-xs text-tertiary">
+            The ABS and DEWR line shows DEWR&apos;s newest quarter, which comes out 3 to 4 months after the quarter ends.
+          </p>
+        )}
+        {locationFacts?.error && (
+          <p className="mt-2 text-sm text-danger">Couldn&apos;t read location_facts, so its two lines can&apos;t be checked: {locationFacts.error}</p>
+        )}
         {health.late.length > 0 && (
           <div className="mt-3">
             <h3 className="mb-1 text-[13px] font-semibold text-secondary">Older than expected</h3>

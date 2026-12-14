@@ -8,7 +8,9 @@
 
 import type { PropertyPoint } from './scoring/engine';
 import { latestMetrics } from './scoring/location';
+import { areaLabel } from './location-page';
 import {
+  absAreaKind,
   askingPriceHistory,
   employmentSummary,
   industryMix,
@@ -61,7 +63,8 @@ export interface ChecklistInput {
 }
 
 export function empiricalChecklist({ facts, projects, propertyRows }: ChecklistInput): Check[] {
-  return [economy(facts), marketSize(), population(facts), infrastructure(projects), rentalMarket(propertyRows), employment(facts), capitalGrowth(), acceleration(), lowRisk(facts)];
+  const location = propertyRows[0]?.location ?? '';
+  return [economy(facts), marketSize(), population(facts, location), infrastructure(projects), rentalMarket(propertyRows), employment(facts), capitalGrowth(), acceleration(), lowRisk(facts)];
 }
 
 function economy(facts: LocationFact[]): Check {
@@ -81,15 +84,17 @@ function marketSize(): Check {
   return { letter: 'M', name: 'Market size', rule: '40 or more sales a year', status: 'waiting', finding: NO_SALES, source: SALES_SOURCE };
 }
 
-function population(facts: LocationFact[]): Check {
+function population(facts: LocationFact[], location: string): Check {
   const base = { letter: 'P', name: 'Population', rule: 'Council area of 20,000 people or more' };
   const p = populationSummary(facts);
   if (!p) return { ...base, status: 'waiting', finding: 'Needs the council area’s population', source: 'ABS, not loaded yet' };
   const since = p.first.date === p.latest.date ? '' : `, ${upDown(p.sinceFirstPct)} since ${p.first.date.slice(0, 4)}`;
+  // A capital city is read for the whole city, not a council area, so say which.
+  const where = absAreaKind(facts) === 'city' && location ? ` in ${areaLabel(location, 'city')}` : '';
   return {
     ...base,
     status: p.latest.value >= 20_000 ? 'pass' : 'fail',
-    finding: `${whole(p.latest.value)} people in ${fmtMonthLong(p.latest.date)}${since}`,
+    finding: `${whole(p.latest.value)} people${where} in ${fmtMonthLong(p.latest.date)}${since}`,
     source: `ABS, ${fmtMonthLong(p.latest.date)}`,
   };
 }
@@ -134,6 +139,7 @@ function rentalMarket(rows: PropertyPoint[]): Check {
 function employment(facts: LocationFact[]): Check {
   const base = { letter: 'I', name: 'Increasing employment', rule: 'More people in work than a year earlier' };
   const e = employmentSummary(facts);
+  if (!e && absAreaKind(facts) === 'city') return { ...base, status: 'waiting', finding: 'DEWR’s local job figures cover council areas, not whole cities', source: 'DEWR' };
   if (!e || e.changePct === null) return { ...base, status: 'waiting', finding: 'Needs a year of local job figures', source: 'DEWR, not loaded yet' };
   const rate = e.unemploymentRate !== null ? `; unemployment ${e.unemploymentRate.toFixed(1)}%` : '';
   return {

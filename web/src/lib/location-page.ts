@@ -23,6 +23,12 @@ export function shortName(location: string): string {
   return location.replace(/\s+(NSW|VIC|QLD|SA|WA|TAS|NT|ACT)$/, '');
 }
 
+/** What to call the area the ABS and DEWR figures cover: 'Council area' for a
+ *  town, 'Greater Sydney' for a capital city (the ABS's own name for it). */
+export function areaLabel(location: string, kind: 'council' | 'city' | null): string {
+  return kind === 'city' ? `Greater ${shortName(location)}` : 'Council area';
+}
+
 export function ordinal(n: number): string {
   const tens = n % 100;
   if (tens >= 11 && tens <= 13) return `${n}th`;

@@ -15,6 +15,22 @@ export const MAX_AGE_DAYS: Record<Frequency, number> = { weekly: 14, monthly: 75
  *  needs a manual update rather than a workflow fix. */
 export const MANUAL_INDICATORS = new Set(['household_debt_gdp', 'mortgage_stress_rate']);
 
+/** DEWR publishes each quarter's Small Area Labour Markets 3 to 4 months after
+ *  it ends (June 2026 came out on 9 October), and the next quarter ends 3 months
+ *  later. The monthly workflow can take up to a month to pick a release up. So
+ *  the newest quarter can be about 250 days old before anything is wrong. */
+export const DEWR_MAX_AGE_DAYS = 250;
+
+/** The newest figure from each feed into location_facts (see data.ts). */
+export interface LocationFactsDates {
+  /** SQM's asking-price history, saved by the Monday workflow. */
+  sqm: string | null;
+  /** DEWR's quarterly figures, saved by the monthly ABS and DEWR workflow. */
+  dewr: string | null;
+  /** Set when location_facts couldn't be read, so "no data" isn't mistaken for a stopped feed. */
+  error?: string;
+}
+
 export interface JobHealth {
   name: string;
   schedule: string;
@@ -61,17 +77,26 @@ export function buildFeedHealth(input: {
   propertyData: PropertyPoint[];
   scoreHistory: { score_date: string }[];
   btc: Pick<BtcData, 'latest' | 'videos' | 'changes'> | null;
+  /** Null when Supabase isn't set up; the two location-page feeds are left out. */
+  locationFacts?: LocationFactsDates | null;
   now: Date;
 }): FeedHealth {
-  const { series, propertyData, scoreHistory, btc, now } = input;
+  const { series, propertyData, scoreHistory, btc, locationFacts, now } = input;
   const latestOf = (name: string) => newest((series[name] ?? []).map((p) => p.date));
 
   // The cash rate is saved with the date of each run, so it shows the workflow itself ran
   const jobs: JobHealth[] = [
     job('Economic indicators', 'Daily 7:00am', latestOf('interest_rate'), 9, now),
     job('Location data (SQM)', 'Mondays 7:15am', newest(propertyData.filter((p) => p.metric_name === 'median_price').map((p) => p.date)), 21, now),
-    job('Daily score snapshot', 'Daily', newest(scoreHistory.map((s) => s.score_date)), 2, now),
   ];
+  if (locationFacts) {
+    // The location pages' long-run figures (location_facts). The Monday run saves
+    // a new week of SQM asking prices each time, which shows it's still saving;
+    // the monthly run is only as fresh as DEWR's latest quarter.
+    jobs.push(job('Location pages: SQM history', 'Mondays 7:15am', locationFacts.sqm, 21, now));
+    jobs.push(job('Location pages: ABS and DEWR', '1st of each month', locationFacts.dewr, DEWR_MAX_AGE_DAYS, now));
+  }
+  jobs.push(job('Daily score snapshot', 'Daily', newest(scoreHistory.map((s) => s.score_date)), 2, now));
   if (btc) {
     jobs.push(job('Cowen videos to BTC flags', 'Daily 8:30am', newest(btc.videos.map((v) => v.published_at)), 10, now));
     jobs.push(job('BTC signal', 'Daily', btc.latest?.logged_at ?? null, 2, now));
