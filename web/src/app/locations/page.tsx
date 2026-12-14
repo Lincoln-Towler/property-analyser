@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getSiteData } from '@/lib/data';
 import { calculateRegionalDivergence } from '@/lib/scoring/engine';
 import {
@@ -11,6 +12,7 @@ import { SetupNotice } from '@/components/SetupNotice';
 import { Bar, Card, DataStamp, Notice, PageHeader, SectionTitle, StaleDate } from '@/components/ui';
 import { LOCATION_GOOD, scoreTone } from '@/lib/theme';
 import { fmtDate } from '@/lib/format';
+import { locationSlug } from '@/lib/location-page';
 
 export const revalidate = 3600;
 
@@ -87,7 +89,7 @@ export default async function LocationsPage() {
       <PageHeader title="Locations">
         {scored.length} locations, scored on their latest readings. The score starts at 50 and adjusts for growth, yield, vacancy and days
         on market. Asking price is SQM&apos;s 13-week average for 3-bed houses, not a sold median, and growth is measured on it. Days on
-        market is entered by hand, so it can be older; any reading older than the newest shows its month.
+        market is entered by hand, so it can be older; any reading older than the newest shows its month. Tap a location for its own page.
       </PageHeader>
 
       {divergence && (
@@ -126,7 +128,11 @@ export default async function LocationsPage() {
                 return (
                   <tr key={loc.location} className="transition-colors hover:bg-tile">
                     <td className="rounded-l-lg px-2 py-1.5 text-tertiary">{i + 1}</td>
-                    <td className="whitespace-nowrap px-2 py-1.5">{loc.location}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5">
+                      <Link href={`/locations/${locationSlug(loc.location)}`} className="text-accent hover:text-primary">
+                        {loc.location}
+                      </Link>
+                    </td>
                     <td className="px-2 py-1.5">
                       <div className="flex items-center gap-2">
                         <span className={`w-7 font-medium ${tone.text}`}>{loc.score}</span>

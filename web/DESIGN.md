@@ -117,6 +117,25 @@ The system font stack (SF Pro on Apple devices). Sizes in use:
   as its key. A status colour may fill a bar like this, because it is a mark
   in a graphic with no text on it (`signalBarClass`); it is not a second
   verdict.
+- **Location pages** (`/locations/[slug]`) follow the same pattern. The one
+  solid verdict is the "Market now" block, filled with the score's tone.
+  - **`LocationScoreBuild.tsx`:** one bar from 0 to 100, like `BtcWhy`. The
+    starting 50 is primary at 25%, each reading's points are go, and anything
+    a reading took off is faded danger. A row per reading gives its value, its
+    date when it's old, its points and what the next band up would give
+    ("Over 5% gives +10").
+  - **`EmpiricalChecklist.tsx`:** nine tiles spelling EMPIRICAL. Each letter
+    is coloured by its result (go for pass, danger for fail, tertiary while
+    waiting) with a small mark under it, and screen readers hear "Economy:
+    Pass". The letter carries the colour because a tile's tone alone can't
+    mark anything (see Measured contrast). A row per test gives the finding,
+    the rule and the source. On wider screens the rows run in two columns,
+    read downwards, so the letters stay in order.
+  - **`LocationHistory.tsx`:** the page's charts. Asking prices since 2009,
+    with the worst fall shaded in danger at 8% and named above it.
+    Unemployment. Homes for sale stacked by how long they've been listed:
+    accent shades under 90 days, warn shades over, with the latest counts as
+    the key. Non-residential approvals as labelled bars.
 - **`InfoTip.tsx`:** a tap-to-read explanation, built on Base UI's Popover. The
   trigger has a dotted underline, and the popup sits on raised with secondary
   text and a width capped to fit a phone. It closes on Escape or an outside

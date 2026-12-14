@@ -61,28 +61,84 @@ function present(v: number | undefined): v is number {
   return v !== undefined && !Number.isNaN(v);
 }
 
+/** Every location starts here, and each reading adds or takes points away. */
+export const LOCATION_SCORE_START = 50;
+
+interface ScoreBand {
+  test: (v: number) => boolean;
+  points: number;
+  /** Plain words for the band, as in "over 5% gives +10". */
+  words: string;
+}
+
+// The rules, in the order they're checked: the first band that matches sets the
+// points, and a reading no band matches scores 0. The bands are the source of
+// truth for both locationScore and the breakdown on a location's page.
+const SCORE_RULES: Array<{ metric: ScoredMetric; bands: ScoreBand[] }> = [
+  {
+    metric: 'annual_growth',
+    bands: [
+      { test: (v) => v > 10, points: 15, words: 'over 10%' },
+      { test: (v) => v > 5, points: 10, words: 'over 5%' },
+      { test: (v) => v > 0, points: 5, words: 'any rise' },
+      { test: (v) => v < 0, points: -10, words: 'a fall' },
+    ],
+  },
+  {
+    metric: 'rental_yield',
+    bands: [
+      { test: (v) => v > 4, points: 10, words: 'over 4%' },
+      { test: (v) => v > 3, points: 5, words: 'over 3%' },
+    ],
+  },
+  {
+    metric: 'vacancy_rate',
+    bands: [
+      { test: (v) => v < 1, points: 15, words: 'under 1%' },
+      { test: (v) => v < 2, points: 10, words: 'under 2%' },
+      { test: (v) => v > 3, points: -10, words: 'over 3%' },
+    ],
+  },
+  {
+    metric: 'days_on_market',
+    bands: [
+      { test: (v) => v < 30, points: 10, words: 'under 30' },
+      { test: (v) => v > 60, points: -5, words: 'over 60' },
+    ],
+  },
+];
+
+export type ScoredMetric = 'annual_growth' | 'rental_yield' | 'vacancy_rate' | 'days_on_market';
+
+export interface ScorePart {
+  metric: ScoredMetric;
+  /** The reading used, or undefined when there isn't one (it then scores 0). */
+  reading: MetricReading | undefined;
+  points: number;
+  /** The nearest band that would score more, as in "over 5% gives +10".
+   *  Null when the reading already earns the most this metric can give. */
+  nextStep: string | null;
+}
+
+/** What each reading adds to or takes from the starting 50. */
+export function locationScoreParts(metrics: LocationMetrics): ScorePart[] {
+  return SCORE_RULES.map(({ metric, bands }) => {
+    const reading = metrics[metric];
+    const value = reading?.value;
+    const points = present(value) ? (bands.find((b) => b.test(value))?.points ?? 0) : 0;
+    const better = bands.filter((b) => b.points > points).sort((a, b) => a.points - b.points)[0];
+    const sign = (p: number) => (p > 0 ? `+${p}` : `${p}`);
+    return {
+      metric,
+      reading: present(value) ? reading : undefined,
+      points,
+      nextStep: better ? `${better.words} gives ${sign(better.points)}` : null,
+    };
+  });
+}
+
 export function locationScore(metrics: LocationMetrics): number {
-  let score = 50;
-
-  const growth = metrics.annual_growth?.value;
-  if (present(growth) && growth > 10) score += 15;
-  else if (present(growth) && growth > 5) score += 10;
-  else if (present(growth) && growth > 0) score += 5;
-  else if (present(growth) && growth < 0) score -= 10;
-
-  const rentalYield = metrics.rental_yield?.value;
-  if (present(rentalYield) && rentalYield > 4) score += 10;
-  else if (present(rentalYield) && rentalYield > 3) score += 5;
-
-  const vacancy = metrics.vacancy_rate?.value;
-  if (present(vacancy) && vacancy < 1) score += 15;
-  else if (present(vacancy) && vacancy < 2) score += 10;
-  else if (present(vacancy) && vacancy > 3) score -= 10;
-
-  const daysOnMarket = metrics.days_on_market?.value;
-  if (present(daysOnMarket) && daysOnMarket < 30) score += 10;
-  else if (present(daysOnMarket) && daysOnMarket > 60) score -= 5;
-
+  const score = LOCATION_SCORE_START + locationScoreParts(metrics).reduce((sum, p) => sum + p.points, 0);
   return Math.max(0, Math.min(100, score));
 }
 

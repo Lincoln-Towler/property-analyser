@@ -7,6 +7,7 @@ import { cache } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import type { SeriesMap, PropertyPoint } from './scoring/engine';
 import { prepareSeries, type SeriesAdjustments } from './transforms';
+import type { LocationFact, LocationProject } from './location-facts';
 
 export interface ScoreHistoryRow {
   score_date: string;
@@ -103,5 +104,63 @@ export const getSiteData = cache(async (): Promise<SiteData | null> => {
     adjustments,
     errors,
     fetchedAt: new Date().toISOString(),
+  };
+});
+
+export interface LocationDetail {
+  facts: LocationFact[];
+  projects: LocationProject[];
+  /** As for SiteData: a failed read is recorded, not shown as "no data". */
+  errors: { facts?: string; projects?: string };
+}
+
+/** Supabase returns at most 1,000 rows a request, and one location's facts run
+ *  past that (Wodonga's listings alone are 1,015 rows), so read them in pages. */
+const PAGE = 1000;
+
+/** The slower figures and the checked projects behind one location's page.
+ *  Returns null when Supabase env vars are absent. */
+export const getLocationDetail = cache(async (location: string): Promise<LocationDetail | null> => {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) return null;
+
+  const supabase = createClient(url, anonKey, { auth: { persistSession: false } });
+  const errors: LocationDetail['errors'] = {};
+
+  const facts: LocationFact[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = await supabase
+      .from('location_facts')
+      .select('metric_name, detail, as_of, value, source, source_url')
+      .eq('location', location)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (page.error) {
+      errors.facts = page.error.message;
+      break;
+    }
+    for (const row of page.data ?? []) facts.push({ ...row, value: Number(row.value) });
+    if ((page.data ?? []).length < PAGE) break;
+  }
+
+  const projects = await supabase
+    .from('location_projects')
+    .select('name, category, status, value_m, start_year, finish_year, distance_km, summary, source_name, source_url, checked_on')
+    .eq('location', location)
+    .order('distance_km', { ascending: true });
+  if (projects.error) errors.projects = projects.error.message;
+
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return {
+    facts,
+    projects: (projects.data ?? []).map((p) => ({
+      ...p,
+      value_m: num(p.value_m),
+      distance_km: num(p.distance_km),
+      start_year: num(p.start_year),
+      finish_year: num(p.finish_year),
+    })) as LocationProject[],
+    errors,
   };
 });

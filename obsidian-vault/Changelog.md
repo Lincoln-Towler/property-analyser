@@ -67,6 +67,24 @@
   - Today's signal didn't change.
   - At today's price the drift warning should return around August 2027. The projection is in the handoff note.
 
+## December 2026 - Location pages
+
+### A page for each location, with Wodonga in full (14 Dec)
+- **Where:** tap a location's name on `/locations`. Each of the 11 has its own page, such as `/locations/wodonga-vic`.
+- **On every page:**
+  - **Market now:** the score, its rank (ties share a place) and a sentence on rentals, price growth and homes for sale.
+  - **How the score is made:** the same four readings and rules as before, as a bar and a row each, with what the next band up would give. No score changes.
+  - **Long-term checklist:** Hotspotting's nine EMPIRICAL tests, named word for word at Lincoln's request and run on our own data. It sits beside the score and doesn't change it. Market size, Capital growth and Acceleration wait for state sales records.
+- **Wodonga only, for now:**
+  - asking prices since 2009, with the worst fall (11.7%, February to October 2019)
+  - homes for sale by how long they've been listed
+  - people, jobs, industries and building approvals
+  - eight projects, each checked against its owner
+  - Its checklist: 6 pass, 3 wait for sales records.
+- **Two new tables** (`0023`): `location_facts` holds Wodonga's 1,504 figures from SQM, the ABS and DEWR (`0024`). `location_projects` holds its eight projects (`0025`). Both are read-only to the public.
+- **Projects came from their owners, not from Hotspotting**, whose list was used as leads. Hydrogen Park Murray Valley, which Hotspotting lists at $10bn, was cancelled in June 2026. Two leads were left out: "The Quarter" (no trace of it anywhere) and a Junction Place hotel (trade press only).
+- **Still to do:** the other ten locations' figures and projects, and loading them with n8n. See [[Handoff 2026-12-14 (Location deep-dive)]].
+
 ## November 2026 - Data pipelines, BTC review loop, UI rework
 
 ### Borderless design and the meter (18 Nov)
