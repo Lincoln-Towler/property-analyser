@@ -80,7 +80,7 @@
 - **Checked against Wodonga:** a dry run of the workflows' own code against the live sources gave Wodonga's 1,504 rows, identical to the database in every date, value and source. All 11 load: 15,796 rows.
 - **`/audit`** has a line for each feed. The SQM history is late after 21 days; the ABS and DEWR line after 250 days without a new DEWR quarter, since DEWR publishes 3 to 4 months after a quarter ends.
 - **Increasing employment now asks whether unemployment fell.** It used to count people in work as the labour force less the unemployed, but DEWR says employment shouldn't be worked out from its figures. Lincoln chose the new test on 14 Dec: the unemployment rate lower than in the same quarter a year earlier. The page's "People in work" row now shows the unemployment rate instead. Wodonga still passes (5.6% to 4.3%).
-- **Live once Lincoln imports both workflows** (steps in `n8n/README.md`).
+- **Imported and run on 14 Dec:** all 11 locations loaded, 15,796 rows, the same as the dry run.
 
 ### A page for each location, with Wodonga in full (14 Dec)
 - **Where:** tap a location's name on `/locations`. Each of the 11 has its own page, such as `/locations/wodonga-vic`.

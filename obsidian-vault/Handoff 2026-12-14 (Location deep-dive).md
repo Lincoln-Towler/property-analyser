@@ -8,7 +8,7 @@ On 14 Dec, after sending screenshots of Hotspotting's Wodonga pages, Lincoln ask
 
 **Status:**
 - Phase 1 is merged (PR #37). The tables and Wodonga's data are in the database.
-- Phase 3 (n8n) is built, on its own PR. It loads the figures for all 11 once Lincoln merges it and imports the two workflows (steps in `n8n/README.md`).
+- Phase 3 (n8n) is built (PR #38). Lincoln imported both workflows on 14 Dec and ran them: all 11 locations loaded, 15,796 rows, the same as the dry run. The page changes go live when the PR is merged.
 - Phase 2 is now only the projects for the other ten, by hand. Phase 4 hasn't started.
 
 ## Phase 3, as built (14 Dec)
