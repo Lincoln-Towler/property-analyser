@@ -8,11 +8,13 @@
 
 import type { PropertyPoint } from './scoring/engine';
 import { latestMetrics } from './scoring/location';
+import { areaLabel } from './location-page';
 import {
+  absAreaKind,
   askingPriceHistory,
-  employmentSummary,
   industryMix,
   populationSummary,
+  unemploymentSummary,
   worstFall,
   PROJECT_UNDER_WAY,
   type LocationFact,
@@ -61,7 +63,8 @@ export interface ChecklistInput {
 }
 
 export function empiricalChecklist({ facts, projects, propertyRows }: ChecklistInput): Check[] {
-  return [economy(facts), marketSize(), population(facts), infrastructure(projects), rentalMarket(propertyRows), employment(facts), capitalGrowth(), acceleration(), lowRisk(facts)];
+  const location = propertyRows[0]?.location ?? '';
+  return [economy(facts), marketSize(), population(facts, location), infrastructure(projects), rentalMarket(propertyRows), employment(facts), capitalGrowth(), acceleration(), lowRisk(facts)];
 }
 
 function economy(facts: LocationFact[]): Check {
@@ -81,15 +84,17 @@ function marketSize(): Check {
   return { letter: 'M', name: 'Market size', rule: '40 or more sales a year', status: 'waiting', finding: NO_SALES, source: SALES_SOURCE };
 }
 
-function population(facts: LocationFact[]): Check {
+function population(facts: LocationFact[], location: string): Check {
   const base = { letter: 'P', name: 'Population', rule: 'Council area of 20,000 people or more' };
   const p = populationSummary(facts);
   if (!p) return { ...base, status: 'waiting', finding: 'Needs the council area’s population', source: 'ABS, not loaded yet' };
   const since = p.first.date === p.latest.date ? '' : `, ${upDown(p.sinceFirstPct)} since ${p.first.date.slice(0, 4)}`;
+  // A capital city is read for the whole city, not a council area, so say which.
+  const where = absAreaKind(facts) === 'city' && location ? ` in ${areaLabel(location, 'city')}` : '';
   return {
     ...base,
     status: p.latest.value >= 20_000 ? 'pass' : 'fail',
-    finding: `${whole(p.latest.value)} people in ${fmtMonthLong(p.latest.date)}${since}`,
+    finding: `${whole(p.latest.value)} people${where} in ${fmtMonthLong(p.latest.date)}${since}`,
     source: `ABS, ${fmtMonthLong(p.latest.date)}`,
   };
 }
@@ -131,16 +136,21 @@ function rentalMarket(rows: PropertyPoint[]): Check {
   };
 }
 
+// DEWR publishes unemployment, not jobs, and says employment shouldn't be worked
+// out from its figures. So this asks whether unemployment fell (Lincoln, 14 Dec 2026).
 function employment(facts: LocationFact[]): Check {
-  const base = { letter: 'I', name: 'Increasing employment', rule: 'More people in work than a year earlier' };
-  const e = employmentSummary(facts);
-  if (!e || e.changePct === null) return { ...base, status: 'waiting', finding: 'Needs a year of local job figures', source: 'DEWR, not loaded yet' };
-  const rate = e.unemploymentRate !== null ? `; unemployment ${e.unemploymentRate.toFixed(1)}%` : '';
+  const base = { letter: 'I', name: 'Increasing employment', rule: 'Unemployment rate lower than a year earlier' };
+  const u = unemploymentSummary(facts);
+  if (!u && absAreaKind(facts) === 'city') return { ...base, status: 'waiting', finding: 'DEWR’s local unemployment figures cover council areas, not whole cities', source: 'DEWR' };
+  if (!u?.yearAgo) return { ...base, status: 'waiting', finding: 'Needs a year of local unemployment figures', source: 'DEWR, not loaded yet' };
+  // Compared as published, to one decimal place, so the verdict matches what's shown.
+  const [now, then] = [u.latest.value, u.yearAgo.value].map((v) => Math.round(v * 10) / 10);
+  const change = now === then ? 'the same as a year earlier' : `${now < then ? 'down' : 'up'} from ${then.toFixed(1)}% a year earlier`;
   return {
     ...base,
-    status: e.changePct > 0 ? 'pass' : 'fail',
-    finding: `${whole(e.latest.value)} in work, ${upDown(e.changePct)}${rate}`,
-    source: `DEWR, ${fmtMonthLong(e.latest.date)}`,
+    status: now < then ? 'pass' : 'fail',
+    finding: `Unemployment ${now.toFixed(1)}%, ${change}`,
+    source: `DEWR, ${fmtMonthLong(u.latest.date)}`,
   };
 }
 

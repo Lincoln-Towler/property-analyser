@@ -4,16 +4,17 @@ import { notFound } from 'next/navigation';
 import { getLocationDetail, getSiteData } from '@/lib/data';
 import { scoreAllLocations, locationScoreParts } from '@/lib/scoring/location';
 import {
+  absAreaKind,
   approvalsByYear,
   askingPriceHistory,
   belowPeak,
   daysSinceChecked,
-  employmentSummary,
   factSeries,
   industryMix,
   listingMonths,
   listingsSummary,
   populationSummary,
+  unemploymentSummary,
   worstFall,
   PROJECT_STATUS_LABELS,
   PROJECT_STATUS_ORDER,
@@ -21,7 +22,7 @@ import {
   type LocationProject,
 } from '@/lib/location-facts';
 import { empiricalChecklist, fmtMonthLong, fmtMonthRange } from '@/lib/location-checklist';
-import { locationFromSlug, locationSlug, rankText, verdictSentence } from '@/lib/location-page';
+import { areaLabel, locationFromSlug, locationSlug, rankText, verdictSentence } from '@/lib/location-page';
 import { LocationScoreBuild } from '@/components/LocationScoreBuild';
 import { EmpiricalChecklist } from '@/components/EmpiricalChecklist';
 import { ApprovalsChart, ListingsChart, PriceHistoryChart, UnemploymentChart } from '@/components/LocationHistory';
@@ -148,7 +149,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
   const fall = worstFall(prices);
   const peak = belowPeak(prices);
   const people = populationSummary(facts);
-  const jobs = employmentSummary(facts);
+  const jobs = unemploymentSummary(facts);
   const mix = industryMix(facts);
   const unemployment = factSeries(facts, 'unemployment_rate');
   const approvals = approvalsByYear(facts);
@@ -162,6 +163,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
     .filter((r) => /^SQM/.test(r.source ?? ''))
     .reduce<string | null>((d, r) => (d === null || r.date > d ? r.date : d), null);
   const absSource = factSource(facts, 'population');
+  const area = areaLabel(location, absAreaKind(facts));
   const dewrSource = factSource(facts, 'unemployment_rate');
   const checkedOn = projects.reduce((d, p) => (p.checked_on > d ? p.checked_on : d), '');
 
@@ -241,7 +243,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
 
       {(people || jobs || mix) && (
         <Card>
-          <SectionTitle right="Council area">People and jobs</SectionTitle>
+          <SectionTitle right={area}>People and jobs</SectionTitle>
           <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
             <div>
               {people && (
@@ -250,7 +252,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
                   {people.yearGrowthPct !== null && <Row label="Growth in the year">{signedPct(people.yearGrowthPct)}</Row>}
                   {people.netOverseas !== null && <Row label="Net arrivals from overseas">{signedWhole(people.netOverseas)}</Row>}
                   {people.netInternal !== null && <Row label="Net arrivals from the rest of Australia">{signedWhole(people.netInternal)}</Row>}
-                  {jobs && <Row label={`People in work, ${fmtMonthLong(jobs.latest.date)}`}>{whole(jobs.latest.value)}</Row>}
+                  {jobs && <Row label={`Unemployment, ${fmtMonthLong(jobs.latest.date)}`}>{jobs.latest.value.toFixed(1)}%</Row>}
                 </dl>
               )}
               {unemployment.length >= 2 && (
@@ -292,7 +294,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
               {earlierAverage !== null && (
                 <p className="mt-2 text-[13px] text-secondary">
                   {millions(latestApproval.value)} in {latestApproval.year}, against an average of {millions(Math.round(earlierAverage))} a year
-                  in the {count(earlierApprovals.length)} years before. Council area, ABS.
+                  in the {count(earlierApprovals.length)} years before. {area}, ABS.
                 </p>
               )}
             </div>

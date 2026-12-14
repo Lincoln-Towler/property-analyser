@@ -36,8 +36,9 @@ n8n workflows (Node 22 for the tests, Python 3 for the builders; neither needs d
 
 ```bash
 cd n8n/src
-node test.js && node test_locations.js && node test_btc.js
-python3 build.py && python3 build_locations.py && python3 build_btc.py   # writes n8n/workflows/*.json
+node test.js && node test_locations.js && node test_location_facts.js && node test_btc.js
+python3 build.py && python3 build_locations.py && python3 build_location_facts.py && python3 build_btc.py   # writes n8n/workflows/*.json
+node dry_run_location_facts.js "Wodonga VIC"   # the location_facts feeds against the live sources; writes nothing
 ```
 
 Edit `n8n/src/code/*.js` and `n8n/src/build_*.py`, then rebuild. Never hand-edit `n8n/workflows/*.json`. A rebuild gives every node a fresh random ID, and nothing else changes.
@@ -86,12 +87,16 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
     - `as_of` is the end of the period: the month's end, 30 June for a financial year, or Census night.
     - `detail` splits a series ('3-bed houses', 'under 30 days', an industry name). It's '' when there's nothing to split.
   - `location_projects`: infrastructure projects, each checked against its owner's own page (`source_url`, `checked_on`). Hotspotting's list is for leads only.
-- **Loading:** `supabase/loaders/location_facts.mjs` prints the upsert SQL for one location and writes nothing itself. `--summary` previews it. It has no dependencies and reads only public sources.
-  - Only Wodonga is loaded (`0024`), once, by hand. Nothing refreshes it yet.
-  - To add a location, give it SQM's postcode and its ABS council code in `LOCATIONS`. Capitals need the ABS's GCCSA dataset instead, which the loader doesn't read yet.
-  - The DEWR file's address is pinned to the June quarter 2026 and changes each quarter.
+- **Loading: n8n, for all 11** (`n8n/README.md`, "The location pages' figures").
+  - *Location Data (SQM)* saves SQM's history every Monday; *Location Facts (ABS, DEWR)* saves the ABS and DEWR figures on the 1st of each month. Both send the whole history each run, one save per location.
+  - The locations, with their SQM query, ABS area and DEWR code, are in `n8n/src/code/locations.js`.
+  - **Capitals** are read for the ABS's Greater Capital City area (`ABS_REGIONAL_ASGS2021`), the whole city, like SQM's city figures. DEWR covers council areas only, so capitals have no unemployment figures, and their Increasing employment test says so. The page labels capitals' figures with the city's name (`absAreaKind`, from the ABS dataset in `source`).
+  - DEWR's file address changes each quarter; the workflow reads the newest from DEWR's page. DEWR's site blocks the user agent "axios", so the fetches name themselves.
+  - Lincoln imported both on 14 Dec 2026 and ran them once: all 11 loaded, 15,796 rows. Wodonga's first load was by hand (`0024`).
+  - `supabase/loaders/location_facts.mjs` (Wodonga only, prints SQL, writes nothing) is the hand loader the n8n code was ported from. `test_location_facts.js` checks the two still agree, and `dry_run_location_facts.js` prints the same summary as its `--summary`.
 - **Supabase returns at most 1,000 rows a request.** Wodonga alone has 1,504 facts, so `getLocationDetail` pages through them. Any new read of `location_facts` must page too.
 - **EMPIRICAL:** the checklist uses Hotspotting's nine test names word for word and in order, credited (Lincoln's request, 14 Dec 2026). Every finding comes from our own data: never copy Hotspotting's text, results or project list. The checklist sits beside the score and doesn't change it.
+- **Increasing employment** passes when DEWR's unemployment rate is lower than in the same quarter a year earlier, compared to one decimal place as published. DEWR says employment shouldn't be worked out from its figures (labour force less the unemployed), so the page never shows a number of people in work (Lincoln, 14 Dec 2026).
 - `locationScoreParts` (`scoring/location.ts`) breaks the score into its readings, and `locationScore` is their sum. A test checks it against the old rules at every band edge.
 
 **BTC signal** (separate from the property score)
@@ -179,6 +184,6 @@ Published figures differ by methodology: Australian household debt-to-GDP spans 
 - **BTC levels drift from the 200-week average.** The average keeps rising, while the levels named after it are fixed prices. `/btc` warns when one is more than 5% off. They were last moved on 12 Dec 2026 (`0020`: "200W MA" at $68.5K, "Begin DCA" at $72K, about 5% above it). If the price stays between $47K and $75K, the warning should return between March and August 2027. Move both then, the same way as `0020`; the projection and steps are in `obsidian-vault/Handoff 2026-12-12 (BTC review).md`. Whether such levels should follow their average automatically is open (raised 12 Dec 2026). The options and the catch are in the same note: averages cross each other, and the ladder needs a fixed order.
 - **The BTC price isn't live.** It's one reading a day at about 6:01am Adelaide, from the n8n morning brief (that workflow isn't in this repo). `/btc` labels it "current price". Logged prices were within 0.07% of CoinGecko on 3 and 4 Nov.
 - **The two-point trend rule is blind on weekly series.** Auction clearance fell 17% over six readings and scored "stable". `getWindowContext` surfaces the contradiction without changing the score.
-- **Location facts are loaded by hand, for Wodonga only.** The other ten pages show the score and a checklist that's mostly waiting. The plan (n8n, then the other ten) is in `obsidian-vault/Handoff 2026-12-14 (Location deep-dive).md`.
+- **Only Wodonga has checked projects.** The other ten pages' Infrastructure test waits until their projects are checked against their owners (Phase 2 in the handoff note).
 - **Three EMPIRICAL tests wait for sales records:** Market size, Capital growth and Acceleration. VIC, SA and NSW publish sales free; WA and QLD don't, so Perth, Albany and Brisbane can't have those three.
 - **Checked projects go stale.** Each shows the date it was checked, which turns amber after six months. Nothing re-checks them.

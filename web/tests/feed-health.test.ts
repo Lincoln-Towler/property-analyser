@@ -22,12 +22,14 @@ const scoreHistory = [{ score_date: '2026-11-01' }];
 const log = { logged_at: '2026-11-01T19:31:08+00:00' } as NonNullable<Parameters<typeof buildFeedHealth>[0]['btc']>['latest'];
 const video = { video_id: 'a', title: 'A', published_at: '2026-11-01T10:00:00+00:00', url: null, summary: null, stance: null, key_levels: null, status: 'analysed', attempts: 1 };
 const btc = { latest: log, videos: [video], changes: [] };
-const base = { series, propertyData, scoreHistory, btc, now: NOW };
+// location_facts: the Monday run's newest SQM week, and DEWR's newest quarter (out in October)
+const locationFacts = { sqm: '2026-10-30', dewr: '2026-06-30' };
+const base = { series, propertyData, scoreHistory, btc, locationFacts, now: NOW };
 
 describe('buildFeedHealth', () => {
   it('is healthy when every feed is on schedule, allowing for publication lag', () => {
     const h = buildFeedHealth(base);
-    expect(h.jobs.map((j) => j.ok)).toEqual([true, true, true, true, true]);
+    expect(h.jobs.map((j) => j.ok)).toEqual([true, true, true, true, true, true, true]);
     expect(h.late).toEqual([]);
     expect(h.healthy).toBe(true);
   });
@@ -78,7 +80,36 @@ describe('buildFeedHealth', () => {
 
   it('still works when the BTC data is unavailable', () => {
     const h = buildFeedHealth({ ...base, btc: null });
-    expect(h.jobs).toHaveLength(3);
+    expect(h.jobs).toHaveLength(5);
+    expect(h.healthy).toBe(true);
+  });
+
+  it('flags the location pages\' SQM history when the Monday run stops saving it', () => {
+    const h = buildFeedHealth({ ...base, locationFacts: { ...locationFacts, sqm: '2026-10-09' } });
+    expect(h.jobs.find((j) => j.name === 'Location pages: SQM history')).toMatchObject({ ok: false, ageDays: 24 });
+    expect(h.jobs.find((j) => j.name === 'Location data (SQM)')?.ok).toBe(true);
+    expect(h.healthy).toBe(false);
+  });
+
+  it('allows for DEWR publishing months after a quarter ends, then flags the monthly feed', () => {
+    // March's quarter still newest in early November: DEWR's June release is late, not the feed
+    const waiting = buildFeedHealth({ ...base, locationFacts: { ...locationFacts, dewr: '2026-03-31' } });
+    expect(waiting.jobs.find((j) => j.name === 'Location pages: ABS and DEWR')).toMatchObject({ ok: true, ageDays: 216 });
+
+    const stopped = buildFeedHealth({ ...base, locationFacts: { ...locationFacts, dewr: '2025-12-31' } });
+    expect(stopped.jobs.find((j) => j.name === 'Location pages: ABS and DEWR')?.ok).toBe(false);
+    expect(stopped.healthy).toBe(false);
+  });
+
+  it('counts location_facts with nothing in it, or unreadable, as late', () => {
+    const h = buildFeedHealth({ ...base, locationFacts: { sqm: null, dewr: null, error: 'permission denied' } });
+    expect(h.jobs.filter((j) => j.name.startsWith('Location pages')).map((j) => j.ok)).toEqual([false, false]);
+    expect(h.healthy).toBe(false);
+  });
+
+  it('leaves the location-page feeds out when they can\'t be read at all', () => {
+    const h = buildFeedHealth({ ...base, locationFacts: null });
+    expect(h.jobs.some((j) => j.name.startsWith('Location pages'))).toBe(false);
     expect(h.healthy).toBe(true);
   });
 });

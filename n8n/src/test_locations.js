@@ -4,10 +4,13 @@ const path = require('path');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const read = f => fs.readFileSync(path.join(__dirname, 'code', f), 'utf8');
 
+// The builder puts the shared list of locations above the Locations step.
+const withLocations = f => (f === 'locations_list.js' ? read('locations.js') + '\n\n' : '') + read(f);
+
 async function runNode(file, inputItems, nodeOutputs = {}) {
   const $input = { first: () => inputItems[0], all: () => inputItems };
   const $ = name => ({ all: () => nodeOutputs[name] });
-  return new AsyncFunction('$input', '$', read(file))($input, $);
+  return new AsyncFunction('$input', '$', withLocations(file))($input, $);
 }
 
 let failures = 0;
@@ -37,9 +40,10 @@ const rentsSmall = weekly('2026-10-22', 70, () => ({ houses_all: 480, houses_3: 
 (async () => {
   // Locations node
   const reqs = await runNode('locations_list.js', [{ json: {} }]);
-  check('locations: 11 places x 3 pages = 33 requests', reqs.length === 33, reqs.length);
+  check('locations: 11 places x 4 pages = 44 requests', reqs.length === 44, reqs.length);
   check('locations: city URL format', reqs[0].json.url === 'https://sqmresearch.com.au/property/vacancy-rates?region=nsw-Sydney&type=c&t=1', reqs[0].json.url);
   check('locations: postcode URL format', reqs.some(r => r.json.url === 'https://sqmresearch.com.au/property/asking-property-prices?postcode=3690&t=1'));
+  check('locations: listings page for the location pages', reqs.some(r => r.json.url === 'https://sqmresearch.com.au/property/total-property-listings?region=sa-Adelaide&type=c&t=1'));
 
   // Build fetched pages, in the same order as the requests
   const fetched = reqs.map(r => {
@@ -47,6 +51,7 @@ const rentsSmall = weekly('2026-10-22', 70, () => ({ houses_all: 480, houses_3: 
     if (location === 'Sale VIC') return { json: { data: page(p === 'vacancy-rates' ? vacancyNormal : p === 'weekly-rents' ? rentsSmall : pricesSmall) } };
     if (location === 'Geelong VIC' && p === 'vacancy-rates') return { json: { error: { message: 'timeout' } } }; // one failed page
     if (location === 'Albany WA') return { json: { data: '<html>Access denied</html>' } };                       // whole location blocked
+    if (p === 'total-property-listings') return { json: { data: page([{ year: 2026, month: 11, r30: 1, r60: 1, r90: 1, r180: 1, r180p: 1 }]) } }; // not read by this step
     return { json: { data: page(p === 'vacancy-rates' ? vacancyNormal : p === 'weekly-rents' ? rentsNormal : pricesNormal) } };
   });
 

@@ -5,20 +5,21 @@ import { describe, it, expect } from 'vitest';
 import type { PropertyPoint } from '../src/lib/scoring/engine';
 import { locationScore, locationScoreParts, type LocationMetrics, type ScoredLocation } from '../src/lib/scoring/location';
 import {
+  absAreaKind,
   belowPeak,
-  employmentSummary,
   financialYear,
   industryMix,
   lastPerMonth,
   listingMonths,
   listingsSummary,
   populationSummary,
+  unemploymentSummary,
   worstFall,
   type LocationFact,
   type LocationProject,
 } from '../src/lib/location-facts';
 import { checklistSummary, empiricalChecklist, fmtMonthLong, fmtMonthRange } from '../src/lib/location-checklist';
-import { joinNames, locationFromSlug, locationSlug, ordinal, rankText, shortName, verdictSentence } from '../src/lib/location-page';
+import { areaLabel, joinNames, locationFromSlug, locationSlug, ordinal, rankText, shortName, verdictSentence } from '../src/lib/location-page';
 
 // The rules as they were written before the breakdown existed, kept here so the
 // refactor can be checked against them.
@@ -266,12 +267,12 @@ describe('long-run summaries', () => {
     expect(Math.round(s.over90Pct)).toBe(34);
   });
 
-  it('counts people in work as the labour force less the unemployed', () => {
-    const e = employmentSummary(WODONGA)!;
-    expect(e.latest).toEqual({ date: '2026-06-30', value: 22719 });
-    expect(e.yearAgo).toEqual({ date: '2025-06-30', value: 22483 });
-    expect(e.changePct).toBeCloseTo(1.05, 2);
-    expect(e.unemploymentRate).toBe(4.3);
+  it('compares unemployment with the same quarter a year earlier', () => {
+    const u = unemploymentSummary(WODONGA)!;
+    expect(u.latest).toEqual({ date: '2026-06-30', value: 4.3 });
+    expect(u.yearAgo).toEqual({ date: '2025-06-30', value: 5.6 });
+    expect(unemploymentSummary([fact('unemployment_rate', '2026-06-30', 4.3)])!.yearAgo).toBeNull();
+    expect(unemploymentSummary([fact('labour_force', '2026-06-30', 23749)])).toBeNull();
   });
 
   it('summarises population and migration for the latest year', () => {
@@ -322,7 +323,7 @@ describe('the EMPIRICAL checklist', () => {
       source: 'Project owners, checked December 2026',
     });
     expect(by['Rental market']).toMatchObject({ status: 'pass', finding: 'Vacancy 0.9%, yield 4.2%', source: "SQM, Nov '26 and Dec '26" });
-    expect(by['Increasing employment']).toMatchObject({ status: 'pass', finding: '22,719 in work, up 1.0%; unemployment 4.3%', source: 'DEWR, June 2026' });
+    expect(by['Increasing employment']).toMatchObject({ status: 'pass', finding: 'Unemployment 4.3%, down from 5.6% a year earlier', source: 'DEWR, June 2026' });
     expect(by['Low risk']).toMatchObject({ status: 'pass', finding: 'Fell 11.8%, October 2017 to August 2018', source: 'SQM, since 2017' });
     expect(fmtMonthRange('2019-02-28', '2019-10-31')).toBe('February to October 2019');
     for (const name of ['Market size', 'Capital growth', 'Acceleration']) expect(by[name].status).toBe('waiting');
@@ -342,6 +343,52 @@ describe('the EMPIRICAL checklist', () => {
     const nothing = empiricalChecklist({ facts: [], projects: [], propertyRows: [] });
     expect(nothing.every((c) => c.status === 'waiting')).toBe(true);
     expect(checklistSummary(nothing)).toBe('All nine are waiting for data.');
+  });
+
+  it('names a capital city’s area, and says why DEWR has nothing for it', () => {
+    const sydney = empiricalChecklist({
+      facts: [{ ...fact('population', '2020-06-30', 5_400_000), source: CITY }, { ...fact('population', '2025-06-30', 5_638_830), source: CITY }],
+      projects: [],
+      propertyRows: [{ ...ROWS[0], location: 'Sydney NSW' }],
+    });
+    expect(sydney.find((c) => c.name === 'Population')).toMatchObject({ status: 'pass', finding: '5,638,830 people in Greater Sydney in June 2025, up 4.4% since 2020' });
+    expect(sydney.find((c) => c.name === 'Increasing employment')).toMatchObject({
+      status: 'waiting',
+      finding: 'DEWR’s local unemployment figures cover council areas, not whole cities',
+    });
+    // a town with no DEWR figures yet is still just waiting for them
+    const town = empiricalChecklist({ facts: [{ ...fact('population', '2025-06-30', 44_717), source: COUNCIL }], projects: [], propertyRows: ROWS });
+    expect(town.find((c) => c.name === 'Increasing employment')!.finding).toBe('Needs a year of local unemployment figures');
+  });
+
+  it('passes Increasing employment only when unemployment fell', () => {
+    const check = (then: number, now: number) =>
+      empiricalChecklist({ facts: [fact('unemployment_rate', '2025-06-30', then), fact('unemployment_rate', '2026-06-30', now)], projects: [], propertyRows: [] }).find(
+        (c) => c.name === 'Increasing employment',
+      )!;
+    expect(check(5.6, 4.3)).toMatchObject({ status: 'pass', finding: 'Unemployment 4.3%, down from 5.6% a year earlier' });
+    expect(check(4.3, 4.9)).toMatchObject({ status: 'fail', finding: 'Unemployment 4.9%, up from 4.3% a year earlier' });
+    expect(check(4.3, 4.3)).toMatchObject({ status: 'fail', finding: 'Unemployment 4.3%, the same as a year earlier' });
+    // compared as published, to one decimal place
+    expect(check(4.31, 4.29)).toMatchObject({ status: 'fail', finding: 'Unemployment 4.3%, the same as a year earlier' });
+    // a quarter with no match a year earlier waits
+    const noYearAgo = empiricalChecklist({ facts: [fact('unemployment_rate', '2026-06-30', 4.3)], projects: [], propertyRows: [] });
+    expect(noYearAgo.find((c) => c.name === 'Increasing employment')).toMatchObject({ status: 'waiting', finding: 'Needs a year of local unemployment figures' });
+  });
+});
+
+// The ABS datasets n8n's Location Facts workflow names as the source
+const COUNCIL = 'ABS Data by Region (ABS_REGIONAL_LGA2021)';
+const CITY = 'ABS Data by Region (ABS_REGIONAL_ASGS2021)';
+
+describe('the area the ABS and DEWR figures cover', () => {
+  it('is the council area for a town, the whole city for a capital', () => {
+    expect(absAreaKind([{ ...fact('population', '2025-06-30', 44717), source: COUNCIL }])).toBe('council');
+    expect(absAreaKind([{ ...fact('population', '2025-06-30', 5638830), source: CITY }])).toBe('city');
+    expect(absAreaKind([fact('unemployment_rate', '2026-06-30', 4.3)])).toBeNull();
+    expect(areaLabel('Sydney NSW', 'city')).toBe('Greater Sydney');
+    expect(areaLabel('Port-Adelaide SA', 'council')).toBe('Council area');
+    expect(areaLabel('Wodonga VIC', null)).toBe('Council area');
   });
 });
 

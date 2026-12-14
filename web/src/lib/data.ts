@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { SeriesMap, PropertyPoint } from './scoring/engine';
 import { prepareSeries, type SeriesAdjustments } from './transforms';
 import type { LocationFact, LocationProject } from './location-facts';
+import type { LocationFactsDates } from './feed-health';
 
 export interface ScoreHistoryRow {
   score_date: string;
@@ -162,5 +163,25 @@ export const getLocationDetail = cache(async (location: string): Promise<Locatio
       finish_year: num(p.finish_year),
     })) as LocationProject[],
     errors,
+  };
+});
+
+/** The newest figure from each feed into location_facts, for /audit: SQM's
+ *  asking-price history (Mondays) and DEWR's labour figures (monthly). One row
+ *  each, so the 1,000-row limit doesn't apply. Null when Supabase isn't set up. */
+export const getLocationFactsDates = cache(async (): Promise<LocationFactsDates | null> => {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) return null;
+
+  const supabase = createClient(url, anonKey, { auth: { persistSession: false } });
+  const newest = (metric: string) =>
+    supabase.from('location_facts').select('as_of').eq('metric_name', metric).order('as_of', { ascending: false }).limit(1);
+  const [sqm, dewr] = await Promise.all([newest('asking_price'), newest('unemployment_rate')]);
+  const error = sqm.error?.message ?? dewr.error?.message;
+  return {
+    sqm: sqm.data?.[0]?.as_of ?? null,
+    dewr: dewr.data?.[0]?.as_of ?? null,
+    ...(error ? { error } : {}),
   };
 });

@@ -10,7 +10,9 @@
 //   node supabase/loaders/location_facts.mjs "Wodonga VIC" > wodonga.sql
 //   node supabase/loaders/location_facts.mjs "Wodonga VIC" --summary
 //
-// Phase 3 of the location deep-dive moves this into n8n.
+// n8n now loads all 11 locations (n8n/README.md, "The location pages' figures"),
+// with code ported from this file. This stays as the hand loader that put
+// Wodonga in (0024): n8n/src/test_location_facts.js checks the two still agree.
 // The as_of rules are in supabase/migrations/0023_location_pages_tables.sql.
 
 const LOCATIONS = {

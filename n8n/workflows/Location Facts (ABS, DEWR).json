@@ -1,0 +1,310 @@
+{
+  "name": "Location Facts (ABS, DEWR)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 1,
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -820,
+        300
+      ],
+      "id": "6266773a-c132-4ad3-ade7-83f33098b055",
+      "name": "1st of each month 7:30am"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Your locations, shared by both location workflows.\n// - location: the name exactly as it appears on your site.\n// - sqm: how SQM Research identifies it. Capital cities use a region code; towns use their postcode.\n// - abs: the area the ABS figures cover. Towns use their council area (LGA, 2021 codes).\n//   Capital cities use the ABS's Greater Capital City area (GCCSA), the whole city, like SQM's city figures.\n//   `name` is the ABS's own name for the area; a step skips the area if the ABS answers with a different one.\n// - dewr: the council area's code in DEWR's Small Area Labour Markets file (2025 codes).\n//   DEWR covers council areas only, so capital cities have none.\n// To add a town: copy a line, then change the name, the postcode and both codes.\nconst LOCATIONS = [\n  { location: 'Sydney NSW',       sqm: 'region=nsw-Sydney&type=c',   abs: { type: 'GCCSA', code: '1GSYD', name: 'Greater Sydney' },        dewr: null },\n  { location: 'Brisbane QLD',     sqm: 'region=qld-Brisbane&type=c', abs: { type: 'GCCSA', code: '3GBRI', name: 'Greater Brisbane' },      dewr: null },\n  { location: 'Perth WA',         sqm: 'region=wa-Perth&type=c',     abs: { type: 'GCCSA', code: '5GPER', name: 'Greater Perth' },         dewr: null },\n  { location: 'Adelaide SA',      sqm: 'region=sa-Adelaide&type=c',  abs: { type: 'GCCSA', code: '4GADE', name: 'Greater Adelaide' },      dewr: null },\n  { location: 'Tamworth NSW',     sqm: 'postcode=2340',              abs: { type: 'LGA',   code: '17310', name: 'Tamworth Regional' },     dewr: '17310' },\n  { location: 'Newcastle NSW',    sqm: 'postcode=2300',              abs: { type: 'LGA',   code: '15900', name: 'Newcastle' },             dewr: '15900' },\n  { location: 'Albany WA',        sqm: 'postcode=6330',              abs: { type: 'LGA',   code: '50080', name: 'Albany' },                dewr: '50080' },\n  { location: 'Geelong VIC',      sqm: 'postcode=3220',              abs: { type: 'LGA',   code: '22750', name: 'Greater Geelong' },       dewr: '22750' },\n  { location: 'Sale VIC',         sqm: 'postcode=3850',              abs: { type: 'LGA',   code: '26810', name: 'Wellington' },            dewr: '26810' },\n  { location: 'Port-Adelaide SA', sqm: 'postcode=5015',              abs: { type: 'LGA',   code: '45890', name: 'Port Adelaide Enfield' }, dewr: '45890' },\n  { location: 'Wodonga VIC',      sqm: 'postcode=3690',              abs: { type: 'LGA',   code: '27170', name: 'Wodonga' },               dewr: '27170' },\n];\n\n// One ABS request per location. The list of locations (LOCATIONS) is in\n// n8n/src/code/locations.js, which the builder puts above this script.\n// No version in the address, so the ABS's newest release is the one read.\n// Towns: the council area (ABS_REGIONAL_LGA2021).\n// Capital cities: the whole Greater Capital City area (ABS_REGIONAL_ASGS2021).\n\nconst ABS = 'https://data.api.abs.gov.au/rest/data/ABS,';\nconst QUERY = '.A?format=jsondata&dimensionAtObservation=AllDimensions';\n\nreturn LOCATIONS.map(l => ({\n  json: {\n    location: l.location,\n    abs: l.abs,\n    dewr: l.dewr,\n    url: l.abs.type === 'GCCSA'\n      ? `${ABS}ABS_REGIONAL_ASGS2021/.GCCSA.${l.abs.code}${QUERY}`\n      : `${ABS}ABS_REGIONAL_LGA2021/.LGA2021.${l.abs.code}${QUERY}`,\n  },\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -600,
+        300
+      ],
+      "id": "543673db-7099-45e3-a36c-dc671132b348",
+      "name": "Areas"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (property-analyser feed)"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -380,
+        300
+      ],
+      "id": "83717315-1c26-41ca-bc3c-40955b68706d",
+      "name": "Fetch ABS figures",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "url": "https://www.dewr.gov.au/employment-research/resources/salm-smoothed-lga-datafiles-asgs-2025",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (property-analyser feed)"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -160,
+        300
+      ],
+      "id": "ce6bc9b6-36fe-4b71-a8a9-3643a31edf6f",
+      "name": "Fetch DEWR page",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---- Helpers for the location_facts steps (the same in each of them) ----\n// Ported from supabase/loaders/location_facts.mjs, which loaded Wodonga by hand\n// on 14 Dec 2026. n8n/src/test_location_facts.js checks the two still agree.\n// as_of is the date a figure applies to (supabase/migrations/0023_location_pages_tables.sql):\n// the month's or quarter's last day, 30 June for a financial year, Census night,\n// and for SQM's asking price the weekly reading its 13-week average ends on.\n\nconst FACTS_DAY = 86400000;\nconst CENSUS_NIGHT = { 2011: '2011-08-09', 2016: '2016-08-09', 2021: '2021-08-10' };\nconst MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n\n/** The last day of a month (month is 1-12), as YYYY-MM-DD. */\nfunction monthEnd(year, month) {\n  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);\n}\n\n// ---- SQM ----\n\n/** SQM's pages keep their figures in `var data = [...]`. */\nfunction sqmData(html) {\n  const match = String(html).match(/var data = (\\[.*?\\]);/s);\n  if (!match) throw new Error('SQM page has no data list (layout changed?)');\n  return JSON.parse(match[1]);\n}\n\n/** The weekly feed's own average: one column over the 13 weeks up to `end`,\n *  ignoring blanks, with at least 4 readings. */\nfunction avg13(series, field, end) {\n  const to = end.getTime();\n  const from = to - 13 * 7 * FACTS_DAY;\n  const vals = series\n    .filter(r => { const t = Date.parse(r.date); return t > from && t <= to; })\n    .map(r => Number(r[field]))\n    .filter(v => v > 0);\n  return vals.length >= 4 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;\n}\n\n/** One asking price a month: the 13-week average at the month's last weekly reading. */\nfunction askingPriceRows(prices) {\n  const sorted = prices.slice().sort((a, b) => a.date.localeCompare(b.date));\n  if (!sorted.length) return [];\n  const latest = new Date(sorted.at(-1).date);\n  // Like the weekly feed: 3-bed houses, or all houses for markets too small to price them.\n  const field = avg13(sorted, 'houses_3', latest) ? 'houses_3' : 'houses_all';\n  const lastInMonth = new Map();\n  for (const r of sorted) lastInMonth.set(r.date.slice(0, 7), r.date);\n  const rows = [];\n  for (const date of lastInMonth.values()) {\n    const v = avg13(sorted, field, new Date(date));\n    if (v !== null) rows.push({ metric_name: 'asking_price', detail: field === 'houses_3' ? '3-bed houses' : 'all houses', as_of: date, value: Math.round(v) });\n  }\n  return rows;\n}\n\nconst LISTING_AGES = [\n  ['r30', 'under 30 days'],\n  ['r60', '30 to 60 days'],\n  ['r90', '60 to 90 days'],\n  ['r180', '90 to 180 days'],\n  ['r180p', 'over 180 days'],\n];\n\n/** Homes for sale each month, split by how long they had been listed. */\nfunction listingRows(listings) {\n  const rows = [];\n  for (const r of listings) {\n    const as_of = monthEnd(Number(r.year), Number(r.month));\n    for (const [field, detail] of LISTING_AGES) {\n      const v = Number(r[field]);\n      if (r[field] === null || r[field] === undefined || Number.isNaN(v)) continue;\n      rows.push({ metric_name: 'listings', detail, as_of, value: v });\n    }\n  }\n  return rows;\n}\n\n// ---- ABS Data by Region (council areas, or a capital city's GCCSA) ----\n\nconst ABS_MEASURES = {\n  ERP_P_20: 'population',\n  MIGRATION_4: 'net_internal_migration',\n  MIGRATION_7: 'net_overseas_migration',\n  BUILDING_8: 'residential_approvals_m',\n  BUILDING_9: 'non_residential_approvals_m',\n  EMP_IND_21: 'employed_residents',\n};\n\n/** The ABS Data API's jsondata, as text or already parsed. */\nfunction absRoot(raw) {\n  let root = typeof raw === 'string' ? JSON.parse(raw) : raw;\n  if (root && root.data && root.data.dataSets) root = root.data; // the current format wraps everything in \"data\"\n  if (!root || !root.structure || !root.dataSets) throw new Error('not an ABS data response');\n  return root;\n}\n\n/** The area an ABS response is for: { code, name }. */\nfunction absArea(raw) {\n  const dims = absRoot(raw).structure.dimensions.observation;\n  const area = dims.find(d => !['MEASURE', 'REGIONTYPE', 'FREQUENCY', 'TIME_PERIOD'].includes(d.id));\n  const v = area && area.values.length === 1 ? area.values[0] : null;\n  return v ? { code: v.id, name: v.name } : null;\n}\n\n/** Every measure we keep, for the one area in the response. */\nfunction absRows(raw) {\n  const root = absRoot(raw);\n  const dims = root.structure.dimensions.observation;\n  const pos = id => dims.findIndex(d => d.id === id);\n  const [m, t] = [pos('MEASURE'), pos('TIME_PERIOD')];\n  const rows = [];\n  for (const [key, obs] of Object.entries(root.dataSets[0].observations)) {\n    if (obs[0] === null || Number.isNaN(Number(obs[0]))) continue;\n    const idx = key.split(':').map(Number);\n    const measure = dims[m].values[idx[m]];\n    const year = Number(dims[t].values[idx[t]].id);\n    const value = Number(obs[0]);\n    if (ABS_MEASURES[measure.id]) {\n      const census = measure.id === 'EMP_IND_21';\n      const as_of = census ? CENSUS_NIGHT[year] : `${year}-06-30`;\n      if (as_of) rows.push({ metric_name: ABS_MEASURES[measure.id], detail: '', as_of, value });\n    } else if (/^EMP_IND_\\d+$/.test(measure.id) && CENSUS_NIGHT[year]) {\n      // \"Industry of employment:Health care and social assistance (%)\"\n      const industry = measure.name.replace(/^Industry of employment:\\s*/, '').replace(/\\s*\\(%\\)$/, '');\n      rows.push({ metric_name: 'industry_share', detail: industry, as_of: CENSUS_NIGHT[year], value });\n    }\n  }\n  return rows;\n}\n\n// ---- DEWR Small Area Labour Markets ----\n\nfunction parseCsv(text) {\n  const rows = [];\n  let row = [];\n  let cell = '';\n  let quoted = false;\n  for (let i = 0; i < text.length; i++) {\n    const c = text[i];\n    if (quoted) {\n      if (c === '\"' && text[i + 1] === '\"') { cell += '\"'; i++; }\n      else if (c === '\"') quoted = false;\n      else cell += c;\n    } else if (c === '\"') quoted = true;\n    else if (c === ',') { row.push(cell); cell = ''; }\n    else if (c === '\\n' || c === '\\r') {\n      if (c === '\\r' && text[i + 1] === '\\n') i++;\n      row.push(cell); rows.push(row); row = []; cell = '';\n    } else cell += c;\n  }\n  if (cell || row.length) { row.push(cell); rows.push(row); }\n  return rows;\n}\n\nconst SALM_SERIES = {\n  'Smoothed unemployment rate (%)': 'unemployment_rate',\n  'Smoothed unemployment (persons)': 'unemployed',\n  'Smoothed labour force (persons)': 'labour_force',\n};\n\n/** Every council area's quarterly figures, read once: Map(code -> { name, rows }).\n *  Each quarter is dated its last day; a dash means DEWR has no estimate. */\nfunction salmByCode(csvText) {\n  const rows = parseCsv(String(csvText).replace(/^﻿/, ''));\n  const header = rows.find(r => r[0] === 'Data Item');\n  if (!header) throw new Error('DEWR file has no header row (layout changed?)');\n  const byCode = new Map();\n  for (const r of rows) {\n    const metric = SALM_SERIES[r[0]];\n    if (!metric) continue;\n    if (!byCode.has(r[2])) byCode.set(r[2], { name: r[1], rows: [] });\n    const out = byCode.get(r[2]).rows;\n    for (let i = 3; i < header.length; i++) {\n      const q = header[i].match(/^([A-Z][a-z]{2})-(\\d{2})$/);\n      const raw = (r[i] ?? '').replace(/,/g, '').trim();\n      if (!q || raw === '' || raw === '-') continue;\n      out.push({ metric_name: metric, detail: '', as_of: monthEnd(2000 + Number(q[2]), MONTH_ABBR.indexOf(q[1]) + 1), value: Number(raw) });\n    }\n  }\n  return byCode;\n}\n\n/** Quarterly figures for one council area. */\nfunction salmRows(csvText, code) {\n  const area = salmByCode(csvText).get(code);\n  return area ? area.rows : [];\n}\n\nconst SALM_QUARTERS = { march: 3, june: 6, september: 9, december: 12 };\n\n/** The newest CSV linked from DEWR's \"SALM Smoothed LGA Datafiles\" page. Its\n *  address changes each quarter, so it's read from the page, never pinned.\n *  Returns { url, label, quarterEnd } or null. */\nfunction newestSalmCsv(html, base) {\n  const links = [];\n  const re = /href=\"([^\"]*\\/download\\/[^\"]*?smoothed-lga[^\"]*?-(march|june|september|december)-quarter-(\\d{4})\\/[^\"]*\\/csv)\"/gi;\n  for (const m of String(html).matchAll(re)) {\n    const month = SALM_QUARTERS[m[2].toLowerCase()];\n    const year = Number(m[3]);\n    links.push({\n      url: m[1].startsWith('http') ? m[1] : base + m[1],\n      label: `${m[2][0].toUpperCase()}${m[2].slice(1).toLowerCase()} quarter ${year}`,\n      quarterEnd: monthEnd(year, month),\n    });\n  }\n  links.sort((a, b) => a.quarterEnd.localeCompare(b.quarterEnd));\n  return links.length ? links.at(-1) : null;\n}\n\n// ---- Rows for location_facts ----\n\n/** Adds the location and source to each row, drops any that aren't a dated number,\n *  and keeps one row per (metric_name, detail, as_of): one upsert can't touch a row twice. */\nfunction factRows(location, parts) {\n  const byKey = new Map();\n  let dropped = 0;\n  for (const { rows, source, source_url } of parts) {\n    for (const r of rows) {\n      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.as_of) || !Number.isFinite(r.value)) { dropped++; continue; }\n      const row = { location, metric_name: r.metric_name, detail: r.detail, as_of: r.as_of, value: r.value, source, source_url };\n      byKey.set(`${r.metric_name}|${r.detail}|${r.as_of}`, row);\n    }\n  }\n  return { rows: [...byKey.values()], dropped };\n}\n\n// Finds the newest Small Area Labour Markets file on DEWR's page. Its address\n// changes every quarter (e.g. ...-june-quarter-2026/43878/.../csv), so it's\n// read from the page each time instead of being pinned.\n// The helpers above this line are in n8n/src/code/location_facts_helpers.js.\n\nconst html = String(($input.first().json || {}).data || '');\nconst file = newestSalmCsv(html, 'https://www.dewr.gov.au');\nif (!file) return [{ json: { url: '', problem: 'No SALM CSV link on DEWR’s page (it failed, or its layout changed)' } }];\nreturn [{ json: file }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        300
+      ],
+      "id": "ebf82f1e-91cb-4646-937d-a4922ff1f4c3",
+      "name": "Find newest DEWR file"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (property-analyser feed)"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        280,
+        300
+      ],
+      "id": "d613b6ac-3a1d-4789-aabc-71d8026dc248",
+      "name": "Fetch DEWR file",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---- Helpers for the location_facts steps (the same in each of them) ----\n// Ported from supabase/loaders/location_facts.mjs, which loaded Wodonga by hand\n// on 14 Dec 2026. n8n/src/test_location_facts.js checks the two still agree.\n// as_of is the date a figure applies to (supabase/migrations/0023_location_pages_tables.sql):\n// the month's or quarter's last day, 30 June for a financial year, Census night,\n// and for SQM's asking price the weekly reading its 13-week average ends on.\n\nconst FACTS_DAY = 86400000;\nconst CENSUS_NIGHT = { 2011: '2011-08-09', 2016: '2016-08-09', 2021: '2021-08-10' };\nconst MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n\n/** The last day of a month (month is 1-12), as YYYY-MM-DD. */\nfunction monthEnd(year, month) {\n  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);\n}\n\n// ---- SQM ----\n\n/** SQM's pages keep their figures in `var data = [...]`. */\nfunction sqmData(html) {\n  const match = String(html).match(/var data = (\\[.*?\\]);/s);\n  if (!match) throw new Error('SQM page has no data list (layout changed?)');\n  return JSON.parse(match[1]);\n}\n\n/** The weekly feed's own average: one column over the 13 weeks up to `end`,\n *  ignoring blanks, with at least 4 readings. */\nfunction avg13(series, field, end) {\n  const to = end.getTime();\n  const from = to - 13 * 7 * FACTS_DAY;\n  const vals = series\n    .filter(r => { const t = Date.parse(r.date); return t > from && t <= to; })\n    .map(r => Number(r[field]))\n    .filter(v => v > 0);\n  return vals.length >= 4 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;\n}\n\n/** One asking price a month: the 13-week average at the month's last weekly reading. */\nfunction askingPriceRows(prices) {\n  const sorted = prices.slice().sort((a, b) => a.date.localeCompare(b.date));\n  if (!sorted.length) return [];\n  const latest = new Date(sorted.at(-1).date);\n  // Like the weekly feed: 3-bed houses, or all houses for markets too small to price them.\n  const field = avg13(sorted, 'houses_3', latest) ? 'houses_3' : 'houses_all';\n  const lastInMonth = new Map();\n  for (const r of sorted) lastInMonth.set(r.date.slice(0, 7), r.date);\n  const rows = [];\n  for (const date of lastInMonth.values()) {\n    const v = avg13(sorted, field, new Date(date));\n    if (v !== null) rows.push({ metric_name: 'asking_price', detail: field === 'houses_3' ? '3-bed houses' : 'all houses', as_of: date, value: Math.round(v) });\n  }\n  return rows;\n}\n\nconst LISTING_AGES = [\n  ['r30', 'under 30 days'],\n  ['r60', '30 to 60 days'],\n  ['r90', '60 to 90 days'],\n  ['r180', '90 to 180 days'],\n  ['r180p', 'over 180 days'],\n];\n\n/** Homes for sale each month, split by how long they had been listed. */\nfunction listingRows(listings) {\n  const rows = [];\n  for (const r of listings) {\n    const as_of = monthEnd(Number(r.year), Number(r.month));\n    for (const [field, detail] of LISTING_AGES) {\n      const v = Number(r[field]);\n      if (r[field] === null || r[field] === undefined || Number.isNaN(v)) continue;\n      rows.push({ metric_name: 'listings', detail, as_of, value: v });\n    }\n  }\n  return rows;\n}\n\n// ---- ABS Data by Region (council areas, or a capital city's GCCSA) ----\n\nconst ABS_MEASURES = {\n  ERP_P_20: 'population',\n  MIGRATION_4: 'net_internal_migration',\n  MIGRATION_7: 'net_overseas_migration',\n  BUILDING_8: 'residential_approvals_m',\n  BUILDING_9: 'non_residential_approvals_m',\n  EMP_IND_21: 'employed_residents',\n};\n\n/** The ABS Data API's jsondata, as text or already parsed. */\nfunction absRoot(raw) {\n  let root = typeof raw === 'string' ? JSON.parse(raw) : raw;\n  if (root && root.data && root.data.dataSets) root = root.data; // the current format wraps everything in \"data\"\n  if (!root || !root.structure || !root.dataSets) throw new Error('not an ABS data response');\n  return root;\n}\n\n/** The area an ABS response is for: { code, name }. */\nfunction absArea(raw) {\n  const dims = absRoot(raw).structure.dimensions.observation;\n  const area = dims.find(d => !['MEASURE', 'REGIONTYPE', 'FREQUENCY', 'TIME_PERIOD'].includes(d.id));\n  const v = area && area.values.length === 1 ? area.values[0] : null;\n  return v ? { code: v.id, name: v.name } : null;\n}\n\n/** Every measure we keep, for the one area in the response. */\nfunction absRows(raw) {\n  const root = absRoot(raw);\n  const dims = root.structure.dimensions.observation;\n  const pos = id => dims.findIndex(d => d.id === id);\n  const [m, t] = [pos('MEASURE'), pos('TIME_PERIOD')];\n  const rows = [];\n  for (const [key, obs] of Object.entries(root.dataSets[0].observations)) {\n    if (obs[0] === null || Number.isNaN(Number(obs[0]))) continue;\n    const idx = key.split(':').map(Number);\n    const measure = dims[m].values[idx[m]];\n    const year = Number(dims[t].values[idx[t]].id);\n    const value = Number(obs[0]);\n    if (ABS_MEASURES[measure.id]) {\n      const census = measure.id === 'EMP_IND_21';\n      const as_of = census ? CENSUS_NIGHT[year] : `${year}-06-30`;\n      if (as_of) rows.push({ metric_name: ABS_MEASURES[measure.id], detail: '', as_of, value });\n    } else if (/^EMP_IND_\\d+$/.test(measure.id) && CENSUS_NIGHT[year]) {\n      // \"Industry of employment:Health care and social assistance (%)\"\n      const industry = measure.name.replace(/^Industry of employment:\\s*/, '').replace(/\\s*\\(%\\)$/, '');\n      rows.push({ metric_name: 'industry_share', detail: industry, as_of: CENSUS_NIGHT[year], value });\n    }\n  }\n  return rows;\n}\n\n// ---- DEWR Small Area Labour Markets ----\n\nfunction parseCsv(text) {\n  const rows = [];\n  let row = [];\n  let cell = '';\n  let quoted = false;\n  for (let i = 0; i < text.length; i++) {\n    const c = text[i];\n    if (quoted) {\n      if (c === '\"' && text[i + 1] === '\"') { cell += '\"'; i++; }\n      else if (c === '\"') quoted = false;\n      else cell += c;\n    } else if (c === '\"') quoted = true;\n    else if (c === ',') { row.push(cell); cell = ''; }\n    else if (c === '\\n' || c === '\\r') {\n      if (c === '\\r' && text[i + 1] === '\\n') i++;\n      row.push(cell); rows.push(row); row = []; cell = '';\n    } else cell += c;\n  }\n  if (cell || row.length) { row.push(cell); rows.push(row); }\n  return rows;\n}\n\nconst SALM_SERIES = {\n  'Smoothed unemployment rate (%)': 'unemployment_rate',\n  'Smoothed unemployment (persons)': 'unemployed',\n  'Smoothed labour force (persons)': 'labour_force',\n};\n\n/** Every council area's quarterly figures, read once: Map(code -> { name, rows }).\n *  Each quarter is dated its last day; a dash means DEWR has no estimate. */\nfunction salmByCode(csvText) {\n  const rows = parseCsv(String(csvText).replace(/^﻿/, ''));\n  const header = rows.find(r => r[0] === 'Data Item');\n  if (!header) throw new Error('DEWR file has no header row (layout changed?)');\n  const byCode = new Map();\n  for (const r of rows) {\n    const metric = SALM_SERIES[r[0]];\n    if (!metric) continue;\n    if (!byCode.has(r[2])) byCode.set(r[2], { name: r[1], rows: [] });\n    const out = byCode.get(r[2]).rows;\n    for (let i = 3; i < header.length; i++) {\n      const q = header[i].match(/^([A-Z][a-z]{2})-(\\d{2})$/);\n      const raw = (r[i] ?? '').replace(/,/g, '').trim();\n      if (!q || raw === '' || raw === '-') continue;\n      out.push({ metric_name: metric, detail: '', as_of: monthEnd(2000 + Number(q[2]), MONTH_ABBR.indexOf(q[1]) + 1), value: Number(raw) });\n    }\n  }\n  return byCode;\n}\n\n/** Quarterly figures for one council area. */\nfunction salmRows(csvText, code) {\n  const area = salmByCode(csvText).get(code);\n  return area ? area.rows : [];\n}\n\nconst SALM_QUARTERS = { march: 3, june: 6, september: 9, december: 12 };\n\n/** The newest CSV linked from DEWR's \"SALM Smoothed LGA Datafiles\" page. Its\n *  address changes each quarter, so it's read from the page, never pinned.\n *  Returns { url, label, quarterEnd } or null. */\nfunction newestSalmCsv(html, base) {\n  const links = [];\n  const re = /href=\"([^\"]*\\/download\\/[^\"]*?smoothed-lga[^\"]*?-(march|june|september|december)-quarter-(\\d{4})\\/[^\"]*\\/csv)\"/gi;\n  for (const m of String(html).matchAll(re)) {\n    const month = SALM_QUARTERS[m[2].toLowerCase()];\n    const year = Number(m[3]);\n    links.push({\n      url: m[1].startsWith('http') ? m[1] : base + m[1],\n      label: `${m[2][0].toUpperCase()}${m[2].slice(1).toLowerCase()} quarter ${year}`,\n      quarterEnd: monthEnd(year, month),\n    });\n  }\n  links.sort((a, b) => a.quarterEnd.localeCompare(b.quarterEnd));\n  return links.length ? links.at(-1) : null;\n}\n\n// ---- Rows for location_facts ----\n\n/** Adds the location and source to each row, drops any that aren't a dated number,\n *  and keeps one row per (metric_name, detail, as_of): one upsert can't touch a row twice. */\nfunction factRows(location, parts) {\n  const byKey = new Map();\n  let dropped = 0;\n  for (const { rows, source, source_url } of parts) {\n    for (const r of rows) {\n      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.as_of) || !Number.isFinite(r.value)) { dropped++; continue; }\n      const row = { location, metric_name: r.metric_name, detail: r.detail, as_of: r.as_of, value: r.value, source, source_url };\n      byKey.set(`${r.metric_name}|${r.detail}|${r.as_of}`, row);\n    }\n  }\n  return { rows: [...byKey.values()], dropped };\n}\n\n// Builds the slower figures behind each location's page, for location_facts:\n// - ABS: population, net migration, building approvals, and the Census industry mix\n//   (council areas for towns, the Greater Capital City area for capital cities)\n// - DEWR's Small Area Labour Markets: unemployment rate, unemployed and labour force,\n//   each quarter (council areas only, so capital cities have none)\n// Every year and quarter goes each time: both publishers revise earlier figures,\n// and DEWR asks users to take its latest release for every period.\n// The helpers above this line are in n8n/src/code/location_facts_helpers.js.\n\nconst areas = $('Areas').all();                      // one per location\nconst absPages = $('Fetch ABS figures').all();       // the ABS's answers, in the same order\nconst dewrFile = $('Find newest DEWR file').first().json;\nconst download = $input.first().json || {};          // the CSV, or the download's error\nconst csv = String(download.data || '');\n\nconst DEWR_PAGE = 'https://www.dewr.gov.au/employment-research/resources/salm-smoothed-lga-datafiles-asgs-2025';\nconst absSource = a => a.type === 'GCCSA'\n  ? { source: 'ABS Data by Region (ABS_REGIONAL_ASGS2021)', source_url: `https://dbr.abs.gov.au/region.html?lyr=gccsa&rgn=${a.code}` }\n  : { source: 'ABS Data by Region (ABS_REGIONAL_LGA2021)', source_url: `https://dbr.abs.gov.au/region.html?lyr=lga&rgn=${a.code}` };\n\nlet salm = null;\nlet salmProblem = dewrFile.problem || (download.error ? `DEWR file didn't download (${download.error.message || 'error'})` : '');\nif (!salmProblem) {\n  try { salm = salmByCode(csv); }\n  catch (e) { salmProblem = `DEWR file unreadable: ${e.message}`; }\n}\n\nconst out = [];\nconst nothing = [];\n\nareas.forEach((item, i) => {\n  const { location, abs, dewr } = item.json;\n  const parts = [];\n  const missing = [];\n\n  // ABS\n  const page = absPages[i] && absPages[i].json;\n  try {\n    if (!page || page.error) throw new Error('request failed');\n    const found = absArea(page.data);\n    if (!found || found.code !== abs.code || found.name !== abs.name) {\n      throw new Error(`answered for ${found ? `${found.name} (${found.code})` : 'no area'}, expected ${abs.name} (${abs.code})`);\n    }\n    parts.push({ rows: absRows(page.data), ...absSource(abs) });\n  } catch (e) {\n    missing.push(`ABS: ${e.message}`);\n  }\n\n  // DEWR (council areas only)\n  if (dewr) {\n    const area = salm && salm.get(dewr);\n    if (area && area.rows.length) parts.push({ rows: area.rows, source: 'DEWR Small Area Labour Markets, smoothed', source_url: DEWR_PAGE });\n    else missing.push(`DEWR: ${salmProblem || `no figures for code ${dewr}`}`);\n  }\n\n  const { rows, dropped } = factRows(location, parts);\n  if (dropped) missing.push(`${dropped} unreadable figures`);\n  // One item per location: the next step saves each one as its own request.\n  if (rows.length) out.push({ json: { location, saved: rows.length, dewrFile: dewrFile.label || null, missing, rows } });\n  else nothing.push(`${location} (${missing.join('; ')})`);\n});\n\nif (nothing.length) console.log(`Location facts (ABS, DEWR): nothing to save for ${nothing.join(', ')}`);\nreturn out; // empty when every source failed, so the save step doesn't run"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "id": "799dd222-aec3-47a9-904b-185cc7e121be",
+      "name": "Build location facts"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://uorrpukzqwyvzbewgudk.supabase.co/rest/v1/location_facts?on_conflict=location,metric_name,detail,as_of",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.rows) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        720,
+        300
+      ],
+      "id": "f9664b3f-e0b3-4b29-bc3c-20057adc435f",
+      "name": "Save to location_facts",
+      "credentials": {
+        "supabaseApi": {
+          "id": "0NLZ4l4z7Vzt7w2t",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Location facts from the ABS and DEWR\nOn the 1st of each month: the slower figures behind each location's page, saved to `location_facts` (one request per location).\n\n- **ABS:** population, net migration, building approvals and the Census industry mix. Towns use their council area; capital cities use the whole city (Greater Capital City area).\n- **DEWR:** unemployment, each quarter, for council areas only. Its file moves every quarter, so *Find newest DEWR file* reads the address from DEWR's page.\n- The whole history goes each time: both publishers revise earlier figures.\n- If one source fails, the rest still save; see `missing` in *Build location facts*.\n- The locations are listed in the **Areas** step (the same list as *Location Data (SQM)*).",
+        "height": 400,
+        "width": 560,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -860,
+        -150
+      ],
+      "id": "e5fc8e0e-327e-4682-a997-c508bfff6181",
+      "name": "About this workflow"
+    }
+  ],
+  "connections": {
+    "1st of each month 7:30am": {
+      "main": [
+        [
+          {
+            "node": "Areas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Areas": {
+      "main": [
+        [
+          {
+            "node": "Fetch ABS figures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch ABS figures": {
+      "main": [
+        [
+          {
+            "node": "Fetch DEWR page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch DEWR page": {
+      "main": [
+        [
+          {
+            "node": "Find newest DEWR file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find newest DEWR file": {
+      "main": [
+        [
+          {
+            "node": "Fetch DEWR file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch DEWR file": {
+      "main": [
+        [
+          {
+            "node": "Build location facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build location facts": {
+      "main": [
+        [
+          {
+            "node": "Save to location_facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
