@@ -6,7 +6,35 @@ On 14 Dec, after sending screenshots of Hotspotting's Wodonga pages, Lincoln ask
 - maybe build a page per location with all the extra data
 - start small with Wodonga, then automate with n8n
 
-**Status:** Phase 1 is built and waiting for Lincoln to merge its PR. The tables and Wodonga's data are already in the database. Phases 2–4 haven't started.
+**Status:**
+- Phase 1 is merged (PR #37). The tables and Wodonga's data are in the database.
+- Phase 3 (n8n) is built, on its own PR. It loads the figures for all 11 once Lincoln merges it and imports the two workflows (steps in `n8n/README.md`).
+- Phase 2 is now only the projects for the other ten, by hand. Phase 4 hasn't started.
+
+## Phase 3, as built (14 Dec)
+
+- **Two workflows fill `location_facts` for all 11:**
+  - *Location Data (SQM)* (Mondays) now also saves SQM's history: monthly asking prices since 2009, and listings by age.
+  - *Location Facts (ABS, DEWR)* (new, 1st of each month) saves the ABS and DEWR figures.
+- **Monthly, not quarterly**, as first planned: DEWR and the ABS publish on dates that move, so a monthly look catches each release within a month.
+- **DEWR's file** is found on its page each run, never pinned. DEWR's site blocks the user agent "axios", which n8n uses, so the fetches send their own.
+- **Checked:** a dry run of the workflows' code against the live sources matched Wodonga's 1,504 rows in the database exactly. All 11 load: 15,796 rows.
+- **`/audit`** watches both: the SQM history is late after 21 days, the ABS and DEWR line after 250 days without a new DEWR quarter.
+
+**What each location can have**
+
+| | Towns (7) | Capital cities (4) |
+|---|---|---|
+| SQM asking prices, listings by age | yes | yes, whole city |
+| ABS population, migration, approvals, industries | council area | Greater Capital City area: the whole city, the same area as SQM's |
+| DEWR jobs (Small Area Labour Markets) | council area | none |
+| Sales records (three tests) | VIC, SA, NSW only | Sydney, Adelaide only |
+
+- DEWR publishes council areas and smaller areas only. Its "Sydney", "Brisbane", "Perth" and "Adelaide" are the city councils, not the cities SQM covers, and adding councils up would be our own estimate. So the capitals' Increasing employment test waits, and says why.
+- The ABS's Labour Force survey does publish jobs for each whole city. It's a different source, so it isn't used here; it could be a later addition.
+- Council areas used: Tamworth Regional (17310), Newcastle (15900), Albany (50080), Greater Geelong (22750), Wellington for Sale (26810), Port Adelaide Enfield (45890), Wodonga (27170). DEWR calls Tamworth "Tamworth"; the codes match.
+
+**Found on DEWR's methodology page:** "Employment should not be derived from SALM". The Increasing employment test does exactly that: people in work = labour force less the unemployed. See the open decisions below.
 
 ## Phase 1, as built (14 Dec)
 
@@ -178,4 +206,8 @@ Small postcodes are noisy (Port Adelaide has 82 listings, Newcastle 141), so the
 - ~~OK to start Phase 1?~~ Yes (14 Dec), and it's built.
 - Should the checklist sit beside the score or become part of it? It's built beside the score, display only. That's Phase 4.
 - Are the thresholds right? The table above shows what's built.
-- Which next: Phase 3 (n8n) or Phase 2 (the other ten by hand)? Lincoln's order was Wodonga, then n8n. One n8n workflow can load the figures for all 11 at once, which leaves only the projects to do by hand.
+- ~~Which next: Phase 3 (n8n) or Phase 2 (the other ten by hand)?~~ Phase 3 first, as Lincoln ordered (built 14 Dec). Phase 2 is now only the other ten's projects.
+- **Increasing employment:** DEWR says not to derive employment from its figures, which the test does. Options:
+  - switch to the draft test above, "unemployment lower than a year ago", which uses only what DEWR publishes
+  - keep the test and say on the page that it's our estimate
+  - use the ABS's own jobs figures where they exist (whole cities only)
