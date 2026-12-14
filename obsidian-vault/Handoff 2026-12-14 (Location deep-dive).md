@@ -8,8 +8,19 @@ On 14 Dec, after sending screenshots of Hotspotting's Wodonga pages, Lincoln ask
 
 **Status:**
 - Phase 1 is merged (PR #37). The tables and Wodonga's data are in the database.
-- Phase 3 (n8n) is built (PR #38). Lincoln imported both workflows on 14 Dec and ran them: all 11 locations loaded, 15,796 rows, the same as the dry run. The page changes go live when the PR is merged.
-- Phase 2 is now only the projects for the other ten, by hand. Phase 4 hasn't started.
+- Phase 3 (n8n) is merged (PR #38). Lincoln imported both workflows on 14 Dec and ran them: all 11 locations loaded, 15,796 rows, the same as the dry run.
+- Phase 2 is done: the other ten's projects were checked and loaded on 14 Dec (`0026`, 42 projects). All 11 pages now pass Infrastructure. Phase 4 hasn't started.
+
+## Phase 2, as built (14 Dec)
+
+- **42 projects for the other ten** (`0026`, applied 14 Dec), on top of Wodonga's eight: 50 in all.
+- **Each was checked on its owner's page or a government page**, and links there. Leads came from searches and state budget papers. Hotspotting was never a source.
+- **Capitals list only their largest projects** within 35 km: Sydney 5, Brisbane 4, Perth 3, Adelaide 4.
+- **Port Adelaide and Adelaide overlap.** Port Adelaide's list holds the projects around the Port. The city-wide ones are on Adelaide's list, and the Osborne submarine yard is on both.
+- **Values only where the owner publishes one figure for the whole project.** Sydney Metro West is published as a range ($27–29b), so it has none. The page's total says "where a value is published".
+- **Distances** are straight lines from the centre OpenStreetMap gives for the place: to the site where it's mapped, otherwise the suburb's centre. Roads use their nearest point, railways the nearest new or rebuilt station.
+- **Left out:** projects whose site or status couldn't be confirmed, and two more than 35 km away (Western Sydney Airport, the Hills of Gold wind farm). The list is in `0026`'s header.
+- **Nothing re-checks them.** Each project shows the date it was checked, which turns amber after six months, in mid-June 2027.
 
 ## Phase 3, as built (14 Dec)
 
@@ -193,7 +204,7 @@ Small postcodes are noisy (Port Adelaide has 82 listings, Newcastle 141), so the
    - A mockup for Lincoln to choose from.
    - Then the page: it works for all 11 with what we have, with full detail for Wodonga.
    - The projects table with Wodonga's checked list, and Wodonga's ABS facts loaded once.
-2. **The other 10 locations:** projects by hand, plus the ABS and SQM figures.
+2. **The other 10 locations:** projects by hand, plus the ABS and SQM figures. Done 14 Dec: the figures by n8n (Phase 3), the projects by hand (`0026`).
 3. **n8n:**
    - Add the listings page to the Monday workflow.
    - Build a new quarterly workflow for the ABS, Small Area Labour Markets and Valuer-General data, with `/audit` watching it.
@@ -205,5 +216,5 @@ Small postcodes are noisy (Port Adelaide has 82 listings, Newcastle 141), so the
 - ~~OK to start Phase 1?~~ Yes (14 Dec), and it's built.
 - Should the checklist sit beside the score or become part of it? It's built beside the score, display only. That's Phase 4.
 - Are the thresholds right? The table above shows what's built.
-- ~~Which next: Phase 3 (n8n) or Phase 2 (the other ten by hand)?~~ Phase 3 first, as Lincoln ordered (built 14 Dec). Phase 2 is now only the other ten's projects.
+- ~~Which next: Phase 3 (n8n) or Phase 2 (the other ten by hand)?~~ Phase 3 first, as Lincoln ordered (built 14 Dec). Phase 2, the other ten's projects, followed the same day (`0026`).
 - ~~**Increasing employment:** DEWR says not to derive employment from its figures, which the test did.~~ Lincoln chose the draft test, "unemployment lower than a year ago" (14 Dec). The other options were to keep the test and call it our estimate, or to use the ABS's jobs figures (whole cities only).

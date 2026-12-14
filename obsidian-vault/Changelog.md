@@ -69,6 +69,16 @@
 
 ## December 2026 - Location pages
 
+### Projects for the other ten (14 Dec)
+- **What:** every location page now lists checked infrastructure projects: 42 for the other ten (`0026`), on top of Wodonga's eight.
+- **Each one was checked on its owner's page or a government page**, and links there. Leads came from searches and state budget papers, never from Hotspotting.
+- **Capital cities list only their largest projects** within 35 km, such as Sydney Metro West, Cross River Rail, Perth's new Women and Babies Hospital and Adelaide's T2D.
+- **Port Adelaide's list holds the projects around the Port.** The city-wide ones are on Adelaide's list, and the Osborne submarine yard is on both.
+- **A value shows only where the owner publishes one figure for the whole project.** Sydney Metro West's cost is published as a range ($27–29b), so it has none, and the page's total says "where a value is published".
+- **All ten now pass Infrastructure**, each with at least one project committed or being built within 35 km. The checklist sits beside the score, so no score changes.
+- **Left out:** projects whose site or status couldn't be confirmed, and two that are more than 35 km away (Western Sydney Airport, the Hills of Gold wind farm). The list is in `0026`'s header.
+- **No deploy needed:** the rows went straight into the database (applied 14 Dec), and the pages pick them up when their cache refreshes.
+
 ### n8n loads the figures for all 11 (14 Dec)
 - **What:** two n8n workflows now fill `location_facts` for all 11 locations, so nothing is loaded by hand any more. Projects still are: they're checked against their owners.
   - **Location Data (SQM)**, every Monday, also fetches each location's listings page and saves SQM's history: one asking price a month since 2009, and homes for sale by how long they've been listed.

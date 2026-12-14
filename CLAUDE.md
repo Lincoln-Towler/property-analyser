@@ -87,6 +87,9 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
     - `as_of` is the end of the period: the month's end, 30 June for a financial year, or Census night.
     - `detail` splits a series ('3-bed houses', 'under 30 days', an industry name). It's '' when there's nothing to split.
   - `location_projects`: infrastructure projects, each checked against its owner's own page (`source_url`, `checked_on`). Hotspotting's list is for leads only.
+    - All 11 have them: 50 projects, entered by hand (`0025` Wodonga, `0026` the other ten, 14 Dec 2026). How they were chosen and measured is in `0026`'s header.
+    - Capitals list only their largest projects within 35 km. Port Adelaide's list holds the projects around the Port; Adelaide's holds the city-wide ones, and the Osborne yard is on both.
+    - `value_m` is empty unless the owner publishes one figure for the whole project, so the page's total says "where a value is published".
 - **Loading: n8n, for all 11** (`n8n/README.md`, "The location pages' figures").
   - *Location Data (SQM)* saves SQM's history every Monday; *Location Facts (ABS, DEWR)* saves the ABS and DEWR figures on the 1st of each month. Both send the whole history each run, one save per location.
   - The locations, with their SQM query, ABS area and DEWR code, are in `n8n/src/code/locations.js`.
@@ -184,6 +187,5 @@ Published figures differ by methodology: Australian household debt-to-GDP spans 
 - **BTC levels drift from the 200-week average.** The average keeps rising, while the levels named after it are fixed prices. `/btc` warns when one is more than 5% off. They were last moved on 12 Dec 2026 (`0020`: "200W MA" at $68.5K, "Begin DCA" at $72K, about 5% above it). If the price stays between $47K and $75K, the warning should return between March and August 2027. Move both then, the same way as `0020`; the projection and steps are in `obsidian-vault/Handoff 2026-12-12 (BTC review).md`. Whether such levels should follow their average automatically is open (raised 12 Dec 2026). The options and the catch are in the same note: averages cross each other, and the ladder needs a fixed order.
 - **The BTC price isn't live.** It's one reading a day at about 6:01am Adelaide, from the n8n morning brief (that workflow isn't in this repo). `/btc` labels it "current price". Logged prices were within 0.07% of CoinGecko on 3 and 4 Nov.
 - **The two-point trend rule is blind on weekly series.** Auction clearance fell 17% over six readings and scored "stable". `getWindowContext` surfaces the contradiction without changing the score.
-- **Only Wodonga has checked projects.** The other ten pages' Infrastructure test waits until their projects are checked against their owners (Phase 2 in the handoff note).
 - **Three EMPIRICAL tests wait for sales records:** Market size, Capital growth and Acceleration. VIC, SA and NSW publish sales free; WA and QLD don't, so Perth, Albany and Brisbane can't have those three.
 - **Checked projects go stale.** Each shows the date it was checked, which turns amber after six months. Nothing re-checks them.
