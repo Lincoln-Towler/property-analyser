@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildFeedHealth } from '../src/lib/feed-health';
+import { buildFeedHealth, MAX_AGE_DAYS } from '../src/lib/feed-health';
+import { INDICATORS_CONFIG } from '../src/lib/scoring/config';
 import type { SeriesMap } from '../src/lib/scoring/engine';
 
 const NOW = new Date('2026-11-02T12:00:00Z');
@@ -25,6 +26,12 @@ const btc = { latest: log, videos: [video], changes: [] };
 // location_facts: the Monday run's newest SQM week, and DEWR's newest quarter (out in October)
 const locationFacts = { sqm: '2026-10-30', dewr: '2026-06-30' };
 const base = { series, propertyData, scoreHistory, btc, locationFacts, now: NOW };
+
+/** Is this indicator late `days` after `date`, when its newest reading is dated `reading`? */
+function isLate(indicator: string, reading: string, date: string, days = 0): boolean {
+  const now = new Date(Date.parse(`${date}T12:00:00Z`) + days * 86_400_000);
+  return buildFeedHealth({ ...base, now, series: { ...series, [indicator]: [pt(reading)] } }).late.some((l) => l.indicator === indicator);
+}
 
 describe('buildFeedHealth', () => {
   it('is healthy when every feed is on schedule, allowing for publication lag', () => {
@@ -62,6 +69,31 @@ describe('buildFeedHealth', () => {
     const { wage_growth: _gone, ...rest } = series;
     const h = buildFeedHealth({ ...base, series: rest });
     expect(h.late.find((l) => l.indicator === 'wage_growth')?.ageDays).toBeNull();
+  });
+
+  it('has a limit for every indicator it checks', () => {
+    const checked = Object.entries(INDICATORS_CONFIG).filter(([, c]) => c.expected_frequency).map(([name]) => name);
+    expect(Object.keys(MAX_AGE_DAYS).sort()).toEqual(checked.sort());
+  });
+
+  // The longest normal wait for each feed: its newest reading, and the day the next one came out (or is due)
+  it.each([
+    ['unemployment_rate', '2026-07-01', '2026-09-24'],
+    ['building_approvals', '2026-10-01', '2027-01-11'],
+    ['credit_growth', '2026-03-01', '2026-06-03'],
+    ['rental_vacancy_rate', '2025-07-01', '2025-09-16'],
+    ['wage_growth', '2026-09-01', '2027-02-23'],
+    ['auction_clearance_rate', '2024-09-28', '2024-10-12'], // no report on the long weekend
+    ['auction_clearance_rate', '2025-12-13', '2026-02-07'], // none over summer
+  ])('%s: the %s reading is on schedule until the next on %s, then late if that never arrives', (indicator, reading, nextOut) => {
+    expect(isLate(indicator, reading, nextOut, 1)).toBe(false); // the daily run saves it the next morning
+    expect(isLate(indicator, reading, nextOut, 28)).toBe(true);
+  });
+
+  it('only gives the auction report the long limit for its last one before summer', () => {
+    expect(isLate('auction_clearance_rate', '2026-12-12', '2027-01-20')).toBe(false);
+    expect(isLate('auction_clearance_rate', '2026-12-05', '2026-12-28')).toBe(true); // stopped before the break
+    expect(isLate('auction_clearance_rate', '2027-02-06', '2027-03-01')).toBe(true);
   });
 
   it('reports failed videos and flag changes that did not apply', () => {

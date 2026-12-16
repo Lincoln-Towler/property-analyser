@@ -1,5 +1,19 @@
 # Changelog
 
+## December 2026 - Audit page
+
+### "Needs a look" only when something is wrong (16 Dec)
+- **Why:** `/audit` said the unemployment, building approvals and credit growth feeds "may have stopped" when they hadn't. October was the newest figure out for all three. It was the same false alarm seen on 18 November.
+- **Cause:** every monthly figure shared one limit of 75 days, counted from the 1st of its month. The next figure can take longer than that to come out: up to 85 days for unemployment, 94 for credit growth and 102 for building approvals.
+- **Fix:** each indicator has its own limit, which is its longest normal wait plus at least a week.
+  - Unemployment 95 days, credit growth 105, building approvals 110, rental vacancy 90.
+  - The waits come from ABS and RBA release dates since January 2023 and the dates of 15 SQM releases.
+- **Auctions had the same problem.** With the old 14-day limit, the warning would have come back as early as 27 December.
+  - The weekly report skips the odd weekend (Easter 2022, early October 2024, early August 2025), so its limit is now 21 days.
+  - It also stops from mid-December to early February, so the last one before the break gets 65 days.
+- A feed that really stops is still flagged, within about a month of the release it missed. Tests cover both sides.
+- Display only: no scores, data or workflows changed.
+
 ## December 2026 - Days on market refresh
 
 ### Capitals and Wodonga updated (14 Dec)

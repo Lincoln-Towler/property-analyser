@@ -118,6 +118,7 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 
 **Automation health**
 - `lib/feed-health.ts` powers the panel at the top of `/audit`. Nobody checks the feeds by hand, and they once died unnoticed for months, so the site has to say when one stops.
+- **Each indicator has its own age limit** (`MAX_AGE_DAYS`): its longest normal wait for the next release, plus at least a week. A monthly figure is dated the 1st, and the next can take 77 to 102 days to come out, so one shared limit raised false alarms. The weekly auction report skips the odd weekend, and stops from mid-December to early February. If a feed is flagged, check the publisher's release dates before changing a limit or a workflow.
 
 ## Rules
 
