@@ -2,14 +2,40 @@
 // feeds by hand any more, and they once died unnoticed for months, so the site
 // has to say when one stops. Display only: nothing here touches the score.
 
-import { INDICATORS_CONFIG, type Frequency } from './scoring/config';
+import { INDICATORS_CONFIG } from './scoring/config';
 import type { PropertyPoint, SeriesMap } from './scoring/engine';
 import type { BtcData } from './btc';
 
-/** How old a reading can get before its feed counts as late. Monthly and
- *  quarterly values are dated the first day of the period and published weeks
- *  later, so these limits include that lag. */
-export const MAX_AGE_DAYS: Record<Frequency, number> = { weekly: 14, monthly: 75, quarterly: 200 };
+/** How old each indicator's newest reading can get before its feed counts as
+ *  late. Monthly and quarterly readings are dated the first day of the period
+ *  and published weeks later, so a healthy feed's newest one is often 70 to 100
+ *  days old. A single 75-day limit for the monthly ones called them stopped
+ *  most months, when the next figure just wasn't out yet.
+ *
+ *  Each comment gives the longest normal wait for the next reading, from the
+ *  publishers' release dates. The limit is at least a week more. */
+export const MAX_AGE_DAYS: Record<string, number> = {
+  interest_rate: 14, // 1 day: saved on every run
+  auction_clearance_rate: 21, // 14 days: the odd weekend has no report (summer is below)
+  rental_vacancy_rate: 90, // 77 days
+  unemployment_rate: 95, // 85 days
+  credit_growth: 105, // 94 days
+  building_approvals: 110, // 102 days: November's waits until January
+  wage_growth: 200, // 175 days
+  // Entered by hand, so these only decide when the reminder shows
+  mortgage_stress_rate: 75,
+  household_debt_gdp: 200,
+};
+
+/** The weekly auction report stops for summer. Archived copies show its last one
+ *  dated 13 to 18 December (2021, 2023, 2024 and 2025), and a new one up within
+ *  56 days (by 12 February 2022 and 7 February 2026). */
+export const AUCTION_SUMMER_MAX_AGE_DAYS = 65;
+
+function maxAgeDays(indicator: string, latest: string): number {
+  const lastBeforeSummer = indicator === 'auction_clearance_rate' && latest.slice(5) >= '12-10';
+  return lastBeforeSummer ? AUCTION_SUMMER_MAX_AGE_DAYS : MAX_AGE_DAYS[indicator];
+}
 
 /** Scored indicators with no feed. They're entered by hand, so a late one
  *  needs a manual update rather than a workflow fix. */
@@ -107,7 +133,7 @@ export function buildFeedHealth(input: {
     if (!config.expected_frequency) continue;
     const latest = latestOf(indicator);
     const ageDays = ageInDays(latest, now);
-    if (ageDays === null || ageDays > MAX_AGE_DAYS[config.expected_frequency]) {
+    if (latest === null || ageDays === null || ageDays > maxAgeDays(indicator, latest)) {
       late.push({ indicator, displayName: config.display_name, latest, ageDays, manual: MANUAL_INDICATORS.has(indicator) });
     }
   }
