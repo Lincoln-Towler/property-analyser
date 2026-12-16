@@ -17,13 +17,13 @@
 -- this project's own warning (110) and danger (120) thresholds, so mixing
 -- sources inside one series will move the score for no real-world reason.
 --
--- SERIES IDENTIFIED (Aug 2026): the existing 2025-06-30 = 113.7 row comes
--- from ABS 5232.0. Aggregators reporting the ABS-derived series quote
--- 113.6 for Jun-2025 and 113.2 for Sep-2025 — i.e. the 113.x family, NOT
--- the IMF FSI family (108-112) and NOT CEIC (119-120). Take the figures
--- from the ABS release itself rather than an aggregator; the 0.1 gap
--- between 113.6 and your 113.7 is a revision or rounding difference and
--- shows why second-hand values should not be mixed in.
+-- SERIES IDENTIFIED (Dec 2026, correcting the Aug 2026 note that said ABS
+-- 5232.0): household_debt_gdp is the Bank for International Settlements (BIS)
+-- series "Credit from All sectors to Households & NPISHs at Market value,
+-- Percentage of GDP, Adjusted for breaks", key Q.AU.H.A.M.770.A. Trading
+-- Economics republishes it. It is NOT the IMF FSI family (108-112) and NOT
+-- CEIC (119-120). The BIS revises recent quarters by 0.1 or 0.2 with each
+-- release, so refresh those when adding a new one (migration 0027 did).
 --
 -- ⚠️ AND NOTE WHAT A BACKFILL WILL AND WILL NOT FIX.
 -- History makes the chart real and gives context. It will NOT unfreeze the
@@ -36,10 +36,14 @@
 -- deliberately not made here.
 --
 -- WHERE TO GET THE NUMBERS
---   household_debt_gdp   ABS 5232.0 Australian National Accounts: Finance
---                        and Wealth (quarterly), or RBA Chart Pack
---   mortgage_stress_rate the survey you originally used (Roy Morgan /
---                        Digital Finance Analytics publish differing series)
+--   household_debt_gdp   BIS total credit: each March, June, September and
+--                        December, 5 to 6 months after the quarter ends. Free,
+--                        no key, with the header
+--                        Accept: application/vnd.sdmx.data+csv;version=1.0.0
+--                        https://stats.bis.org/api/v1/data/WS_TC/Q.AU.H.A.M.770.A/all?startPeriod=2025
+--   mortgage_stress_rate Roy Morgan's share of mortgage holders "At Risk":
+--                        monthly, 3 to 6 weeks after the month ends
+--                        (Digital Finance Analytics publishes a different series)
 --   credit_growth        RBA D1 Growth in Financial Aggregates (monthly)
 --   wage_growth          ABS 6345.0 Wage Price Index (quarterly)
 --
@@ -52,13 +56,10 @@
 
 INSERT INTO public.economic_indicators (date, indicator_name, value, source)
 VALUES
-    -- date        indicator             value   source (be specific — it shows on /audit)
-    ('2024-09-30', 'household_debt_gdp',  000.0, 'ABS 5232.0 Sep-2024'),
-    ('2024-12-31', 'household_debt_gdp',  000.0, 'ABS 5232.0 Dec-2024'),
-    ('2025-03-31', 'household_debt_gdp',  000.0, 'ABS 5232.0 Mar-2025'),
-    ('2025-09-30', 'household_debt_gdp',  000.0, 'ABS 5232.0 Sep-2025'),
-    ('2025-12-31', 'household_debt_gdp',  000.0, 'ABS 5232.0 Dec-2025'),
-    ('2026-03-31', 'household_debt_gdp',  000.0, 'ABS 5232.0 Mar-2026')
+    -- Date each reading the 1st of its month, or of its quarter's last month.
+    -- date        indicator               value   source (be specific — it shows on /audit)
+    ('2026-09-01', 'household_debt_gdp',    000.0, 'BIS total credit, households, Q3 2026 (Mar 2027 release)'),
+    ('2026-11-01', 'mortgage_stress_rate',  000.0, 'Roy Morgan Mortgage Stress Nov 2026')
 ON CONFLICT (date, indicator_name)
 DO UPDATE SET value = EXCLUDED.value, source = EXCLUDED.source;
 

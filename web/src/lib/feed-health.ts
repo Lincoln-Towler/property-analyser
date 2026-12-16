@@ -22,9 +22,9 @@ export const MAX_AGE_DAYS: Record<string, number> = {
   credit_growth: 105, // 94 days
   building_approvals: 110, // 102 days: November's waits until January
   wage_growth: 200, // 175 days
-  // Entered by hand, so these only decide when the reminder shows
-  mortgage_stress_rate: 75,
-  household_debt_gdp: 200,
+  // Entered by hand, so for these it's when the reminder shows
+  mortgage_stress_rate: 110, // 99 days
+  household_debt_gdp: 300, // 287 days: the BIS publishes a quarter 5 to 6 months after it ends
 };
 
 /** The weekly auction report stops for summer. Archived copies show its last one
