@@ -65,6 +65,7 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 
 **Web data path**
 - `web/src/lib/data.ts` makes one query per table per ISR window (`revalidate = 3600`).
+- **Use `supabaseClient` (`lib/supabase.ts`) for all database access, never `createClient`.** It retries a read when Supabase can't be reached. Without that, one timeout (Cloudflare's 522) fails a whole Vercel deploy.
 - `lib/transforms.ts` then drops implausible values and annualises building approvals, since the feed delivers monthly *original*, not seasonally adjusted, readings.
 - `/api/snapshot` runs on Vercel Cron at 21:00 UTC (`web/vercel.json`) and upserts the day's score into `market_score_history`.
 
