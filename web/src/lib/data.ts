@@ -4,7 +4,7 @@
 
 import 'server-only';
 import { cache } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { supabaseClient } from './supabase';
 import type { SeriesMap, PropertyPoint } from './scoring/engine';
 import { prepareSeries, type SeriesAdjustments } from './transforms';
 import type { LocationFact, LocationProject } from './location-facts';
@@ -43,7 +43,7 @@ export const getSiteData = cache(async (): Promise<SiteData | null> => {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return null;
 
-  const supabase = createClient(url, anonKey, { auth: { persistSession: false } });
+  const supabase = supabaseClient(url, anonKey);
 
   const [indicators, property, history] = await Promise.all([
     supabase
@@ -126,7 +126,7 @@ export const getLocationDetail = cache(async (location: string): Promise<Locatio
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return null;
 
-  const supabase = createClient(url, anonKey, { auth: { persistSession: false } });
+  const supabase = supabaseClient(url, anonKey);
   const errors: LocationDetail['errors'] = {};
 
   const facts: LocationFact[] = [];
@@ -174,7 +174,7 @@ export const getLocationFactsDates = cache(async (): Promise<LocationFactsDates 
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return null;
 
-  const supabase = createClient(url, anonKey, { auth: { persistSession: false } });
+  const supabase = supabaseClient(url, anonKey);
   const newest = (metric: string) =>
     supabase.from('location_facts').select('as_of').eq('metric_name', metric).order('as_of', { ascending: false }).limit(1);
   const [sqm, dewr] = await Promise.all([newest('asking_price'), newest('unemployment_rate')]);

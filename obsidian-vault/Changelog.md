@@ -1,5 +1,13 @@
 # Changelog
 
+## December 2026 - Deploys
+
+### One timed-out database read no longer fails a deploy (16 Dec)
+- **What happened:** two of that day's six Vercel deploys failed, including the live one for the household debt update. The site stayed up on its previous version.
+- **Why:** each time, one read from Supabase timed out (error 522) and the site gave up on the first try. The library that reads the database does retry, but not after that error.
+- **Fix:** `web/src/lib/supabase.ts` makes it retry after a 522 as well, up to three times. Saves are never repeated.
+- **If Supabase is really down,** the deploy still fails and the old version stays up.
+
 ## December 2026 - Household debt and mortgage stress
 
 ### Both brought up to date (16 Dec)

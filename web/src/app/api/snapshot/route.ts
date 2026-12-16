@@ -4,7 +4,7 @@
 // for cron invocations when the CRON_SECRET env var exists.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { supabaseClient } from '@/lib/supabase';
 import { calculateMarketScoreV3, buildAudit } from '@/lib/scoring/engine';
 import type { SeriesMap, PropertyPoint } from '@/lib/scoring/engine';
 import { generateAutoCommentary } from '@/lib/scoring/commentary';
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'supabase env vars missing' }, { status: 500 });
   }
 
-  const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const supabase = supabaseClient(url, serviceKey);
   const now = new Date();
   const cutoff = new Date(now);
   cutoff.setUTCMonth(cutoff.getUTCMonth() - 24);

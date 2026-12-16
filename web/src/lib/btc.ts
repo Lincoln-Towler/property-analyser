@@ -5,7 +5,7 @@
 
 import 'server-only';
 import { cache } from 'react';
-import { createClient } from '@supabase/supabase-js';
+import { supabaseClient } from './supabase';
 import type { BtcIndicatorKey } from './btc-indicators';
 
 export interface BtcKeyLevel {
@@ -98,7 +98,7 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return null;
 
-  const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const supabase = supabaseClient(url, serviceKey);
 
   const [levels, flags, log, videos, changes] = await Promise.all([
     supabase
