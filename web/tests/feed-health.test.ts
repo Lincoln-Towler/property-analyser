@@ -76,7 +76,7 @@ describe('buildFeedHealth', () => {
     expect(Object.keys(MAX_AGE_DAYS).sort()).toEqual(checked.sort());
   });
 
-  // The longest normal wait for each feed: its newest reading, and the day the next one came out (or is due)
+  // The longest normal wait for each indicator: its newest reading, and the day the next one came out (or is due)
   it.each([
     ['unemployment_rate', '2026-07-01', '2026-09-24'],
     ['building_approvals', '2026-10-01', '2027-01-11'],
@@ -85,6 +85,8 @@ describe('buildFeedHealth', () => {
     ['wage_growth', '2026-09-01', '2027-02-23'],
     ['auction_clearance_rate', '2024-09-28', '2024-10-12'], // no report on the long weekend
     ['auction_clearance_rate', '2025-12-13', '2026-02-07'], // none over summer
+    ['mortgage_stress_rate', '2025-12-01', '2026-03-10'],
+    ['household_debt_gdp', '2026-06-01', '2027-03-15'],
   ])('%s: the %s reading is on schedule until the next on %s, then late if that never arrives', (indicator, reading, nextOut) => {
     expect(isLate(indicator, reading, nextOut, 1)).toBe(false); // the daily run saves it the next morning
     expect(isLate(indicator, reading, nextOut, 28)).toBe(true);

@@ -1,5 +1,18 @@
 # Changelog
 
+## December 2026 - Household debt and mortgage stress
+
+### Both brought up to date (16 Dec)
+- **Why:** these are the two scored indicators entered by hand. Household debt is 18.5% of the market score, and its newest reading was a year old.
+- **Household debt** (`0027`): 114.1% of GDP in March 2026 and 115.2% in June, from the 7 December release by the Bank for International Settlements (BIS).
+  - The BIS had also revised two saved readings: September 2025 from 113.4 to 113.2, and December 2025 from 114.0 to 113.8.
+  - All five readings now carry one BIS label. They had been labelled "ABS" and "BIS via Trading Economics", but it's the same BIS series throughout.
+- **Mortgage stress** (`0027`): 30.9% in October 2026, down from 31.8% in September. Roy Morgan published it on 8 December.
+- **No score change:** 37.2 before and after.
+- **`/audit` reminders:** these two limits were too short as well, so the page would have asked for updates with nothing newer to enter. Mortgage stress goes from 75 days to 110, and household debt from 200 to 300.
+- **Next figures:** Roy Morgan's for November should be out in January, and the BIS's for the September quarter on 15 March 2027.
+- **Backup:** `economic_indicators_backup_20261216`, taken just before the change.
+
 ## December 2026 - Audit page
 
 ### "Needs a look" only when something is wrong (16 Dec)
