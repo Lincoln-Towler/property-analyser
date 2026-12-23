@@ -86,7 +86,9 @@ Added in December 2026. *Economic Indicators* has a ninth row: *Fetch household 
 ### Importing it (Lincoln)
 
 1. Open *Economic Indicators* in n8n, select all and delete, then **… → Import from File…** and pick `n8n/workflows/Economic Indicators.json`. Check *Save household debt* shows the *Supabase account* credential, then **Save** and **Publish**.
-2. Click **Execute workflow**. *Save household debt* should show 8 items. If it shows none, open *Parse household debt*: "BIS request failed" means the BIS's service was down, and tomorrow's run will try again.
+2. Click **Execute workflow**. *Save household debt* should show 8 items. If it shows none, open *Fetch household debt (BIS)*:
+   - An error in its output (a 503 status, for example) means the BIS's service was down. The next morning's run will try again.
+   - If it has the BIS's figures instead, *Parse household debt* turned them down. Its reason, starting "Household debt skipped:", is in the editor's **Logs** panel, not in the step itself. Ask Claude to look.
 3. Household debt on `/indicators` should then have an extra, earlier reading: March 2025, 112.5%. The site refreshes within the hour.
 
 ## Credentials (in n8n only, never in this repo)
