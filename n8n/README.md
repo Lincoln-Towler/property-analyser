@@ -74,6 +74,21 @@ There's no approval step. *Save flag changes* inserts rows into `btc_flag_sugges
 
 The trigger works with any copy of this workflow, so re-importing after a prompt change is tidy-up rather than a fix.
 
+## Household debt (BIS)
+
+Added in December 2026. *Economic Indicators* has a ninth row: *Fetch household debt (BIS)* → *Parse household debt* → *Save household debt*.
+
+- It reads the Bank for International Settlements' total credit to households (`Q.AU.H.A.M.770.A`, % of GDP) from the BIS's data service, as CSV. No key is needed.
+- Each run saves the newest 8 quarters, so the BIS's small revisions come through. A new quarter comes out each March, June, September and December, 5 to 6 months after it ends.
+- The five quarters entered by hand on 16 Dec 2026 (June 2025 to June 2026) take priority over the feed's copies of the same quarters. They're the same figures, so only a later revision to one of those five won't show.
+- If the BIS's service is down, the step saves nothing and the next morning's run tries again. It was down on 23 Dec 2026, when this was built.
+
+### Importing it (Lincoln)
+
+1. Open *Economic Indicators* in n8n, select all and delete, then **… → Import from File…** and pick `n8n/workflows/Economic Indicators.json`. Check *Save household debt* shows the *Supabase account* credential, then **Save** and **Publish**.
+2. Click **Execute workflow**. *Save household debt* should show 8 items. If it shows none, open *Parse household debt*: "BIS request failed" means the BIS's service was down, and tomorrow's run will try again.
+3. Household debt on `/indicators` should then have an extra, earlier reading: March 2025, 112.5%. The site refreshes within the hour.
+
 ## Credentials (in n8n only, never in this repo)
 
 - **Supabase account**: Supabase API credential (service role). Used by every Supabase step and links automatically on import.

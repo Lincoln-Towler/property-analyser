@@ -40,7 +40,7 @@ These tables have never held a row, so they're harmless clutter. The old app use
 
 ## Entering data by hand
 
-The site has no admin page, by decision. For the few values that are still manual (household debt, mortgage stress, days on market, sales volume), use Supabase → **Table Editor** → insert a row. Use the exact snake_case names (such as `mortgage_stress_rate`); typos are rejected by the database.
+The site has no admin page, by decision. For the few values that are still manual (mortgage stress, days on market, sales volume), use Supabase → **Table Editor** → insert a row. Use the exact snake_case names (such as `mortgage_stress_rate`); typos are rejected by the database.
 
 ## Related notes
 

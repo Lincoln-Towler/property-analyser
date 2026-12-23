@@ -36,7 +36,11 @@
 -- deliberately not made here.
 --
 -- WHERE TO GET THE NUMBERS
---   household_debt_gdp   BIS total credit: each March, June, September and
+--   household_debt_gdp   Loaded each morning by the Economic Indicators
+--                        workflow since Dec 2026, so only enter it here if
+--                        that stops working for months: a row here hides the
+--                        feed's later revisions of the same quarter.
+--                        BIS total credit: each March, June, September and
 --                        December, 5 to 6 months after the quarter ends. Free,
 --                        no key, with the header
 --                        Accept: application/vnd.sdmx.data+csv;version=1.0.0
@@ -58,14 +62,13 @@ INSERT INTO public.economic_indicators (date, indicator_name, value, source)
 VALUES
     -- Date each reading the 1st of its month, or of its quarter's last month.
     -- date        indicator               value   source (be specific — it shows on /audit)
-    ('2026-09-01', 'household_debt_gdp',    000.0, 'BIS total credit, households, Q3 2026 (Mar 2027 release)'),
     ('2026-11-01', 'mortgage_stress_rate',  000.0, 'Roy Morgan Mortgage Stress Nov 2026')
 ON CONFLICT (date, indicator_name)
 DO UPDATE SET value = EXCLUDED.value, source = EXCLUDED.source;
 
 -- Check what landed:
 -- SELECT date, value, source FROM economic_indicators_combined
--- WHERE indicator_name = 'household_debt_gdp' ORDER BY date;
+-- WHERE indicator_name = 'mortgage_stress_rate' ORDER BY date;
 --
 -- Then reload /audit — the indicator should drop out of the
 -- "riding on data that can't move" panel once it has 2+ recent readings.

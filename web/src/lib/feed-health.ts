@@ -22,9 +22,9 @@ export const MAX_AGE_DAYS: Record<string, number> = {
   credit_growth: 105, // 94 days
   building_approvals: 110, // 102 days: November's waits until January
   wage_growth: 200, // 175 days
-  // Entered by hand, so for these it's when the reminder shows
-  mortgage_stress_rate: 110, // 99 days
   household_debt_gdp: 300, // 287 days: the BIS publishes a quarter 5 to 6 months after it ends
+  // Entered by hand, so for this one it's when the reminder shows
+  mortgage_stress_rate: 110, // 99 days
 };
 
 /** The weekly auction report stops for summer. Archived copies show its last one
@@ -38,8 +38,9 @@ function maxAgeDays(indicator: string, latest: string): number {
 }
 
 /** Scored indicators with no feed. They're entered by hand, so a late one
- *  needs a manual update rather than a workflow fix. */
-export const MANUAL_INDICATORS = new Set(['household_debt_gdp', 'mortgage_stress_rate']);
+ *  needs a manual update rather than a workflow fix. Household debt has had a
+ *  feed since December 2026, so a late reading of it is a fault like any other. */
+export const MANUAL_INDICATORS = new Set(['mortgage_stress_rate']);
 
 /** DEWR publishes each quarter's Small Area Labour Markets 3 to 4 months after
  *  it ends (June 2026 came out on 9 October), and the next quarter ends 3 months

@@ -733,7 +733,107 @@
     },
     {
       "parameters": {
-        "content": "## Economic indicators (fixed 2 Nov 2026)\nRuns every morning at 7:00. Each row fetches one indicator, reads the number, and saves it to `economic_indicators_history`.\n\n- If a source fails or looks wrong, that row saves nothing and the others keep running.\n- The score audit shows any indicator that has gone stale.",
+        "url": "https://stats.bis.org/api/v1/data/WS_TC/Q.AU.H.A.M.770.A/all?startPeriod=2024-Q1&detail=dataonly",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.sdmx.data+csv;version=1.0.0"
+            },
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (property-analyser feed)"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -848,
+        1536
+      ],
+      "id": "10a4cc36-e05e-423e-9dd5-007d3ccda94b",
+      "name": "Fetch household debt (BIS)",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---- Helpers for the ABS Data API (same in each ABS step) ----\n// Turns an ABS response into a list of { period, value }, oldest first.\nfunction readAbs(raw) {\n  if (!raw || raw.error) throw new Error('ABS request failed');\n  let root = typeof raw.data === 'string' ? JSON.parse(raw.data) : raw;\n  if (root.data && root.data.dataSets) root = root.data; // current ABS format wraps everything in \"data\"\n  const dims = (root.structure || root.structures[0]).dimensions.observation;\n  const timePos = dims.findIndex(d => d.id === 'TIME_PERIOD');\n  const rows = [];\n  for (const [key, obs] of Object.entries(root.dataSets[0].observations)) {\n    const value = Number(obs[0]);\n    if (obs[0] === null || Number.isNaN(value)) continue;\n    rows.push({ period: dims[timePos].values[Number(key.split(':')[timePos])].id, value });\n  }\n  if (!rows.length) throw new Error('ABS returned no figures');\n  return rows.sort((a, b) => a.period.localeCompare(b.period));\n}\n// \"2026-09\" -> \"2026-09-01\"   \"2026-Q2\" -> \"2026-06-01\"\nfunction periodToDate(p) {\n  const q = p.match(/^(\\d{4})-Q([1-4])$/);\n  return q ? `${q[1]}-${String(q[2] * 3).padStart(2, '0')}-01` : `${p.slice(0, 7)}-01`;\n}\n\n// Household debt to GDP: the Bank for International Settlements' (BIS) total\n// credit to households, market value, % of GDP, adjusted for breaks\n// (Q.AU.H.A.M.770.A). Each quarter comes out 5 to 6 months after it ends, and\n// each release revises the last few by 0.1 or 0.2, so every run saves the\n// newest 8 quarters (the site's two years), not just the latest.\nconst SERIES = { FREQ: 'Q', BORROWERS_CTY: 'AU', TC_BORROWERS: 'H', TC_LENDERS: 'A', VALUATION: 'M', UNIT_TYPE: '770', TC_ADJUST: 'A' };\ntry {\n  const raw = $input.first().json;\n  if (!raw || raw.error || typeof raw.data !== 'string') throw new Error('BIS request failed');\n  const [header, ...lines] = raw.data.trim().split(/\\r?\\n/).map(line => line.split(','));\n  const column = name => {\n    const i = header.indexOf(name);\n    if (i < 0) throw new Error('no ' + name + ' column (not the BIS CSV?)');\n    return i;\n  };\n  const period = column('TIME_PERIOD');\n  const obs = column('OBS_VALUE');\n  const key = Object.entries(SERIES).map(([name, wanted]) => [column(name), wanted]);\n  const rows = [];\n  for (const cells of lines) {\n    if (key.some(([i, wanted]) => cells[i] !== wanted)) throw new Error('another series in the reply: ' + cells.slice(0, period).join(','));\n    if (!/^\\d{4}-Q[1-4]$/.test(cells[period]) || cells[obs] === '') continue;\n    const value = Math.round(Number(cells[obs]) * 10) / 10;\n    if (!(value > 80 && value < 160)) throw new Error('unexpected value ' + cells[obs] + ' for ' + cells[period]);\n    rows.push({ value, date: periodToDate(cells[period]) });\n  }\n  if (!rows.length) throw new Error('no figures');\n  rows.sort((a, b) => a.date.localeCompare(b.date));\n  return rows.slice(-8).map(json => ({ json }));\n} catch (e) {\n  console.log('Household debt skipped: ' + e.message);\n  return [];\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -624,
+        1536
+      ],
+      "id": "ea95b6a5-21c5-4d2b-9457-427b1a27c2f2",
+      "name": "Parse household debt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://uorrpukzqwyvzbewgudk.supabase.co/rest/v1/economic_indicators_history?on_conflict=date,indicator_name",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "date",
+              "value": "={{ $json.date }}"
+            },
+            {
+              "name": "indicator_name",
+              "value": "household_debt_gdp"
+            },
+            {
+              "name": "value",
+              "value": "={{ $json.value }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -400,
+        1536
+      ],
+      "id": "abf18d39-4b1a-4c1a-8e93-5da6a1d4d05a",
+      "name": "Save household debt",
+      "credentials": {
+        "supabaseApi": {
+          "id": "0NLZ4l4z7Vzt7w2t",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Economic indicators (fixed 2 Nov 2026)\nRuns every morning at 7:00. Each row fetches one indicator, reads the number, and saves it to `economic_indicators_history`.\n\n- If a source fails or looks wrong, that row saves nothing and the others keep running.\n- Household debt saves its newest 8 quarters each time, so the BIS's revisions come through.\n- The score audit shows any indicator that has gone stale.",
         "height": 220,
         "width": 420,
         "color": 4
@@ -789,6 +889,11 @@
           },
           {
             "node": "Fetch vacancy rate (SQM)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch household debt (BIS)",
             "type": "main",
             "index": 0
           }
@@ -976,6 +1081,28 @@
         [
           {
             "node": "Save vacancy rate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch household debt (BIS)": {
+      "main": [
+        [
+          {
+            "node": "Parse household debt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse household debt": {
+      "main": [
+        [
+          {
+            "node": "Save household debt",
             "type": "main",
             "index": 0
           }

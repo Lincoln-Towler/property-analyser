@@ -17,12 +17,17 @@ ABS = "https://data.api.abs.gov.au/rest/data/ABS,{flow}/{key}?lastNObservations=
 
 FETCH_SETTINGS = {"onError": "continueRegularOutput", "retryOnFail": True, "maxTries": 2, "waitBetweenTries": 5000}
 
-def fetch(old_id, name, url, pos, fmt, never_error=False):
+def fetch(old_id, name, url, pos, fmt, never_error=False, headers=None):
     response = {"responseFormat": fmt}
     if never_error:
         response["neverError"] = True
+    params = {"url": url}
+    if headers:
+        params["sendHeaders"] = True
+        params["headerParameters"] = {"parameters": [{"name": k, "value": v} for k, v in headers.items()]}
+    params["options"] = {"response": {"response": response}}
     return {
-        "parameters": {"url": url, "options": {"response": {"response": response}}},
+        "parameters": params,
         "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.4,
         "position": pos, "id": old_id, "name": name, **FETCH_SETTINGS,
     }
@@ -34,6 +39,15 @@ def parse(old_id, name, js, pos):
 def save(old_id, name, pos):
     node = json.loads(json.dumps(by_id[old_id]))  # keep the working Supabase history upsert as-is
     node.update({"name": name, "position": pos, "onError": "continueRegularOutput"})
+    return node
+
+def save_new(template_id, new_id, name, indicator, pos):
+    """A save step that isn't in the original export: a copy of a working one, for another indicator."""
+    node = save(template_id, name, pos)
+    node["id"] = new_id
+    body = node["parameters"]["bodyParameters"]["parameters"]
+    [field] = [p for p in body if p["name"] == "indicator_name"]
+    field["value"] = indicator
     return node
 
 # (fetch_id, parse_id, save_id, label, fetch_name, url, response format, parse file, abs helpers?)
@@ -89,6 +103,22 @@ for row, branch in enumerate(branches):
     for a, b in zip(names, names[1:]):
         link(a, b)
 
+# Household debt to GDP (added 23 Dec 2026). The BIS's data service answers in CSV
+# when asked to. The URL starts at 2024 and the parser keeps the newest 8 quarters.
+y = len(branches) * 192
+names = ["Fetch household debt (BIS)", "Parse household debt", "Save household debt"]
+nodes += [
+    fetch("10a4cc36-e05e-423e-9dd5-007d3ccda94b", names[0],
+          "https://stats.bis.org/api/v1/data/WS_TC/Q.AU.H.A.M.770.A/all?startPeriod=2024-Q1&detail=dataonly",
+          [-848, y], "text",
+          headers={"Accept": "application/vnd.sdmx.data+csv;version=1.0.0", "User-Agent": "Mozilla/5.0 (property-analyser feed)"}),
+    parse("ea95b6a5-21c5-4d2b-9457-427b1a27c2f2", names[1], code("parse_household_debt.js", True), [-624, y]),
+    save_new("dd62b473-ccf2-4050-aa11-83a92638f055", "abf18d39-4b1a-4c1a-8e93-5da6a1d4d05a", names[2], "household_debt_gdp", [-400, y]),
+]
+starts.append(names[0])
+for a, b in zip(names, names[1:]):
+    link(a, b)
+
 for s in starts:
     link("Schedule Trigger", s)
 
@@ -97,6 +127,7 @@ nodes.append({
         "content": "## Economic indicators (fixed 2 Nov 2026)\n"
                    "Runs every morning at 7:00. Each row fetches one indicator, reads the number, and saves it to `economic_indicators_history`.\n\n"
                    "- If a source fails or looks wrong, that row saves nothing and the others keep running.\n"
+                   "- Household debt saves its newest 8 quarters each time, so the BIS's revisions come through.\n"
                    "- The score audit shows any indicator that has gone stale.",
         "height": 220, "width": 420, "color": 4,
     },
