@@ -55,6 +55,14 @@ const auctionHtml = `<script type="application/ld+json">{"@type":"Article","date
 <table><tr><td>Sydney</td><td>985</td><td>56.5%</td></tr></table><p><strong>Source:</strong> My Housing Market</p>
 <p>The national weekend auction market reported an average clearance rate of 44.8% over the past week which was higher than the 43.4% reported over the previous week but again well below the 69.1% reported over the same week last year.</p>`;
 
+// BIS total credit to households, CSV exactly as the service sent it on 16 Dec 2026
+const bisHeader = 'DATAFLOW,FREQ,BORROWERS_CTY,TC_BORROWERS,TC_LENDERS,VALUATION,UNIT_TYPE,TC_ADJUST,TIME_PERIOD,OBS_VALUE,COLLECTION,UNIT_MULT,UNIT_MEASURE,TITLE_TS,DECIMALS,OBS_STATUS,OBS_PRE_BREAK,OBS_CONF';
+const bisRow = (period, value, series = 'Q,AU,H,A,M,770,A') => `BIS:WS_TC(2.0),${series},${period},${value},,,,,,,,`;
+const bisQuarters = [['2023-Q4', '109.4'], ['2024-Q1', '109.9'], ['2024-Q2', '110.9'], ['2024-Q3', '111.2'], ['2024-Q4', '112'], ['2025-Q1', '112.5'],
+  ['2025-Q2', '113.7'], ['2025-Q3', '113.2'], ['2025-Q4', '113.8'], ['2026-Q1', '114.1'], ['2026-Q2', '115.2']];
+const bisCsv = [bisHeader, ...bisQuarters.map(([p, v]) => bisRow(p, v))].join('\n') + '\n';
+const bisDown = '<html><head><title>Application is not available</title></head><body><h1>Application is not available</h1></body></html>';
+
 (async () => {
   // Cash rate
   check('cash rate: normal page', (await run('parse_cash_rate.js', [{ json: { data: cashHtml } }])).out, [{ json: { value: 4.6, date: adelaideToday } }]);
@@ -95,6 +103,19 @@ const auctionHtml = `<script type="application/ld+json">{"@type":"Article","date
   const reversed = auctionHtml.replace(/(<p>The national[\s\S]*?<\/p>)([\s\S]*?)(<p>The national[\s\S]*?<\/p>)$/, '$3$2$1');
   check('clearance: same answer if report order flips', (await run('parse_clearance.js', [{ json: { data: reversed } }])).out, [{ json: { value: 44.8, date: '2026-10-31' } }]);
   check('clearance: page blocked -> skipped', (await run('parse_clearance.js', [{ json: { data: '<html>Access denied</html>' } }])).out, []);
+
+  // Household debt (BIS)
+  const debtSaved = [['2024-09-01', 111.2], ['2024-12-01', 112], ['2025-03-01', 112.5], ['2025-06-01', 113.7], ['2025-09-01', 113.2],
+    ['2025-12-01', 113.8], ['2026-03-01', 114.1], ['2026-06-01', 115.2]].map(([date, value]) => ({ json: { value, date } }));
+  check('household debt: newest 8 quarters, dated like the hand-entered ones', (await run('parse_household_debt.js', [{ json: { data: bisCsv } }], true)).out, debtSaved);
+  check('household debt: Windows line endings and rows out of order', (await run('parse_household_debt.js', [{ json: { data: [bisHeader, ...bisQuarters.slice().reverse().map(([p, v]) => bisRow(p, v))].join('\r\n') } }], true)).out, debtSaved);
+  check('household debt: fewer than 8 quarters -> saves what there is', (await run('parse_household_debt.js', [{ json: { data: [bisHeader, bisRow('2026-Q1', '114.1'), bisRow('2026-Q2', '115.2')].join('\n') } }], true)).out, debtSaved.slice(-2));
+  const debtDown = await run('parse_household_debt.js', [{ json: { error: { message: '503' } } }], true);
+  check('household debt: service down -> skipped, and the log says so', [debtDown.out, debtDown.logs], [[], ['Household debt skipped: BIS request failed']]);
+  check('household debt: error page instead of CSV -> skipped', (await run('parse_household_debt.js', [{ json: { data: bisDown } }], true)).out, []);
+  check('household debt: another series in the reply -> skipped', (await run('parse_household_debt.js', [{ json: { data: bisCsv + bisRow('2026-Q2', '114.9', 'Q,AU,H,A,M,770,U') } }], true)).out, []);
+  check('household debt: a value far out of range -> skipped', (await run('parse_household_debt.js', [{ json: { data: bisCsv.replace('2026-Q2,115.2', '2026-Q2,1.152') } }], true)).out, []);
+  check('household debt: header only -> skipped', (await run('parse_household_debt.js', [{ json: { data: bisHeader + '\n' } }], true)).out, []);
 
   console.log(failures ? `\n${failures} FAILED` : '\nAll tests passed');
   process.exit(failures ? 1 : 0);

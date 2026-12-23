@@ -59,10 +59,17 @@ describe('buildFeedHealth', () => {
     expect(feed.late[0].manual).toBe(false);
     expect(feed.healthy).toBe(false);
 
-    const manual = buildFeedHealth({ ...base, series: { ...series, household_debt_gdp: [pt('2025-12-01')] } });
-    expect(manual.late.map((l) => l.indicator)).toEqual(['household_debt_gdp']);
+    const manual = buildFeedHealth({ ...base, series: { ...series, mortgage_stress_rate: [pt('2026-06-01')] } });
+    expect(manual.late.map((l) => l.indicator)).toEqual(['mortgage_stress_rate']);
     expect(manual.late[0].manual).toBe(true);
     expect(manual.healthy).toBe(true);
+  });
+
+  it('household debt has a feed now, so a late reading of it is a fault', () => {
+    const h = buildFeedHealth({ ...base, series: { ...series, household_debt_gdp: [pt('2025-12-01')] } });
+    expect(h.late.map((l) => l.indicator)).toEqual(['household_debt_gdp']);
+    expect(h.late[0].manual).toBe(false);
+    expect(h.healthy).toBe(false);
   });
 
   it('counts an indicator with no data at all as late', () => {

@@ -1,5 +1,16 @@
 # Changelog
 
+## December 2026 - Household debt feed
+
+### Household debt loads itself (23 Dec)
+- **Why:** it's 18.5% of the market score, and it was entered by hand. By mid-December its newest reading was a year old.
+- **What:** *Economic Indicators* now reads it each morning from the data service of the Bank for International Settlements (BIS). It's the same series as before. Each run saves the newest 8 quarters, so the BIS's small revisions come through.
+- **`/audit`:** a late household debt reading now counts as a fault, like the other feeds, rather than a reminder to update it by hand.
+- **No score change:** 37.17 with or without the feed's extra quarters. Only one falls inside the site's two-year window: March 2025, 112.5%.
+- **Still by hand:** mortgage stress (Roy Morgan).
+- **Not yet tried live:** the BIS's service was down on 23 Dec, so the new step was tested against its reply from 16 Dec. If it's still down when Lincoln imports, the step saves nothing and tries again the next morning.
+- **Lincoln's step:** import the new *Economic Indicators.json* into n8n, as in `n8n/README.md`.
+
 ## December 2026 - Deploys
 
 ### One timed-out database read no longer fails a deploy (16 Dec)
