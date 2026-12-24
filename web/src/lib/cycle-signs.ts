@@ -59,6 +59,8 @@ export interface CycleSigns {
   landValue: DatedValue[];
   /** ABS national accounts, Table 41: households' land as a % of their land and dwellings, at 30 June, from 1989. */
   landShare: DatedValue[];
+  /** ABS Labour Force, Table 1: the unemployment rate, %, seasonally adjusted, monthly from Feb 1978. */
+  unemployment: DatedValue[];
 }
 
 export type SignKey = keyof CycleSigns;
@@ -74,6 +76,7 @@ export const SOURCE_PAGES = {
   approvals: `${ABS}/industry/building-and-construction/building-approvals-australia/latest-release`,
   activity: `${ABS}/industry/building-and-construction/building-activity-australia/latest-release`,
   asna: `${ABS}/economy/national-accounts/australian-system-national-accounts/latest-release`,
+  labourForce: `${ABS}/labour/employment-and-unemployment/labour-force-australia/latest-release`,
   worldBank: 'https://www.worldbank.org/en/research/commodity-markets',
   xhb: 'https://www.ssga.com/library-content/products/fund-data/etfs/us/navhist-us-en-xhb.xlsx',
   rbaCredit: 'https://www.rba.gov.au/statistics/tables/csv/d1-data.csv',
@@ -98,6 +101,7 @@ export const SERIES_IDS = {
   land: 'A2421132A', // National accounts, Table 10: land, $ billions, current prices
   householdLand: 'A2422080C', // National accounts, Table 41: households' land, $ billions
   householdDwellings: 'A2422069R', // National accounts, Table 41: households' dwellings, $ billions
+  unemployment: 'A84423050A', // Labour Force, Table 1: unemployment rate, persons, seasonally adjusted
 } as const;
 
 /** The files' names, which stay the same from release to release. Anchored to
@@ -108,6 +112,7 @@ export const FILE_PATTERNS = {
   worldBank: /(?:^|\/)CMO-Historical-Data-Monthly\.xlsx$/i, // the Pink Sheet's monthly prices
   nationalBalanceSheet: /(?:^|\/)5204010_National_Balance_Sheet\.xlsx$/i, // National accounts, Table 10
   householdBalanceSheet: /(?:^|\/)5204041_Household_Balance_Sheet\.xlsx$/i, // National accounts, Table 41
+  labourForce: /(?:^|\/)62020001\.xlsx$/i, // Labour Force, Table 1
 } as const;
 
 /** The Pink Sheet's column headings. */
@@ -323,6 +328,14 @@ export function changeOnPrevious(points: DatedValue[]): DatedValue[] {
   });
 }
 
+/** The Sahm rule, each month: the 3-month average unemployment rate less the
+ *  lowest 3-month average of the previous 12 months, in points, to 2 decimal
+ *  places. A monthly series with no gaps; the first reading needs 15 months. */
+export function sahmRule(rates: DatedValue[]): DatedValue[] {
+  const avg = rates.slice(2).map((p, i) => ({ date: p.date, value: (rates[i].value + rates[i + 1].value + p.value) / 3 }));
+  return avg.slice(12).map((p, i) => ({ date: p.date, value: round2(p.value - Math.min(...avg.slice(i, i + 12).map((a) => a.value))) }));
+}
+
 /** A closed history, then the live figures from after it ends. */
 export function continueHistory(history: DatedValue[], live: DatedValue[]): DatedValue[] {
   const end = history[history.length - 1]?.date ?? '';
@@ -500,6 +513,8 @@ export function cycleSignSources(s: CycleSigns): SiteSource[] {
     // year later, so a figure is up to about 547 days old just before it
     { name: 'Cycle signs: ABS national balance sheet', latest: newestOf(s.landValue), limitDays: 575 },
     { name: 'Cycle signs: ABS household balance sheet', latest: newestOf(s.landShare), limitDays: 575 },
+    // The same monthly release as the score's unemployment rate
+    { name: 'Cycle signs: ABS labour force', latest: newestOf(s.unemployment), limitDays: MAX_AGE_DAYS.unemployment_rate },
   ];
 }
 
@@ -559,7 +574,7 @@ function read<T>(source: T | null, parse: (s: T) => DatedValue[]): DatedValue[] 
 /** Every sign, each straight from its publisher. Never throws: a source that
  *  can't be reached or read comes back empty. */
 export async function fetchCycleSigns(now = new Date()): Promise<CycleSigns> {
-  const [approvals, activity, prices, nav, credit, moneyMarket, bonds, national, household, ...treasury] = await Promise.all([
+  const [approvals, activity, prices, nav, credit, moneyMarket, bonds, national, household, labourForce, ...treasury] = await Promise.all([
     linkFrom(SOURCE_PAGES.approvals, FILE_PATTERNS.approvals).then(workbook),
     linkFrom(SOURCE_PAGES.activity, FILE_PATTERNS.activity).then(workbook),
     linkFrom(SOURCE_PAGES.worldBank, FILE_PATTERNS.worldBank).then(workbook),
@@ -569,6 +584,7 @@ export async function fetchCycleSigns(now = new Date()): Promise<CycleSigns> {
     text(SOURCE_PAGES.rbaBonds),
     linkFrom(SOURCE_PAGES.asna, FILE_PATTERNS.nationalBalanceSheet).then(workbook),
     linkFrom(SOURCE_PAGES.asna, FILE_PATTERNS.householdBalanceSheet).then(workbook),
+    linkFrom(SOURCE_PAGES.labourForce, FILE_PATTERNS.labourForce).then(workbook),
     ...liveTreasuryYears(now).map((year) => text(treasuryCsv(year))),
   ]);
   const billsRead = read(moneyMarket, (t) => rbaSeries(t, SERIES_IDS.bills));
@@ -598,5 +614,6 @@ export async function fetchCycleSigns(now = new Date()): Promise<CycleSigns> {
     usCurveDaily,
     landValue: read(national, (b) => absSeries(b, SERIES_IDS.land)),
     landShare: read(household, (b) => shareOf(absSeries(b, SERIES_IDS.householdLand), absSeries(b, SERIES_IDS.householdDwellings))),
+    unemployment: read(labourForce, (b) => absSeries(b, SERIES_IDS.unemployment)),
   };
 }
