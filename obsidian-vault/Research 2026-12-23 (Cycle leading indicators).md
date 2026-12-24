@@ -161,7 +161,7 @@
   - All of that came before the Oct 2007 share peak.
 - **Before past peaks, Australia** [24][26] *(our calc)*. The spread is the 10-year bond yield minus the 90-day bank bill rate.
   - It was negative in Sep 1973–Dec 1974, Jun 1988–Aug 1990 and Sep 2004–Oct 2008, so it was inverted at each of the last three peaks.
-  - But it also inverted in 1977–78, 1980–83, 1985–87, 2000–01, 2011–12 and 2023–24, with no land-cycle peak. In Australia it raises many false alarms.
+  - But it also inverted in 1970–71, 1977–78, 1980–83, 1985–87, 2000–01, 2011–12 and 2023–24, with no land-cycle peak, and for a month or two in other years. In Australia it raises many false alarms. *(1970–71 added on 24 Dec, found while building the page.)*
 - **This cycle** *(our calc)*. Neither curve is inverted.
   - **Australia:** the spread fell from +0.80 points in Feb 2026 to +0.06 in Nov 2026, so the curve is nearly flat.
   - **US 10-year minus 2-year:** fell from +0.68 (Jan 2026 average) to +0.17 on 22 Dec 2026.

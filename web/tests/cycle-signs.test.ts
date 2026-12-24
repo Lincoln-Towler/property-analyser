@@ -4,16 +4,27 @@ import { join } from 'node:path';
 import {
   FILE_PATTERNS,
   LAST_CYCLE_TOPS,
+  TEN_YEAR_HISTORY,
+  US_CURVE_HISTORY,
   absSeries,
+  continueHistory,
+  csvCells,
   cycleSignSources,
+  difference,
   fetchCycleSigns,
   findLink,
   gapBelow,
   highSince,
+  liveTreasuryYears,
   logScale,
+  monthlyAverage,
   monthlyWithExtremes,
   navSeries,
+  pastYear,
+  placeholderZeros,
+  rbaSeries,
   thisCycleTops,
+  treasurySpread,
   worldBankSeries,
   type CycleSigns,
 } from '../src/lib/cycle-signs';
@@ -25,7 +36,24 @@ const book = (sheets: Record<string, Cell[][]>): Workbook => ({ sheetNames: Obje
 const serial = (iso: string) => (Date.parse(iso) - Date.UTC(1899, 11, 30)) / 86_400_000;
 const pts = (...pairs: Array<[string, number]>) => pairs.map(([date, value]) => ({ date, value }));
 
-const EMPTY: CycleSigns = { xhb: [], approvals: [], commenced: [], houses: [], copper: [], gold: [], silver: [], brent: [] };
+const EMPTY: CycleSigns = {
+  xhb: [],
+  approvals: [],
+  commenced: [],
+  houses: [],
+  copper: [],
+  gold: [],
+  silver: [],
+  brent: [],
+  housingCredit: [],
+  investorCredit: [],
+  bills: [],
+  billsLeftOut: [],
+  tenYear: [],
+  auCurve: [],
+  usCurve: [],
+  usCurveDaily: [],
+};
 
 describe('absSeries', () => {
   // An ABS time-series sheet: nine rows of headings, then the series IDs, then data
@@ -135,6 +163,104 @@ describe('findLink', () => {
   });
 });
 
+describe('rbaSeries', () => {
+  // The RBA's layout: a title, rows of headings (some quoted, with commas), then the IDs and data
+  const csv = [
+    '\uFEFFD1 GROWTH IN SELECTED FINANCIAL AGGREGATES',
+    'Title,"Credit; Housing, all",Credit; Investor housing',
+    'Frequency,Monthly,Monthly',
+    '',
+    'Series ID,DGFACH12,DGFACIH12',
+    '30/09/1976,1.6,',
+    '31/08/1977,21.6,',
+    '31/01/1991,19.5,40.2',
+    '30/11/2026,6.4,7.5',
+    '',
+  ].join('\r\n');
+
+  it('reads a series by its ID, dated the 1st of the month', () => {
+    expect(rbaSeries(csv, 'DGFACIH12')).toEqual(pts(['1991-01-01', 40.2], ['2026-11-01', 7.5]));
+    expect(rbaSeries(csv, 'DGFACH12')[0]).toEqual({ date: '1976-09-01', value: 1.6 });
+  });
+
+  it('reads F2.1’s other date style', () => {
+    expect(rbaSeries('Series ID,FCMYGBAG2,FCMYGBAG10\n31-May-2013,,3.324\n30-Jun-2013,2.8,3.555', 'FCMYGBAG10')).toEqual(
+      pts(['2013-05-01', 3.324], ['2013-06-01', 3.555]),
+    );
+  });
+
+  it('is empty when the ID or the layout is missing', () => {
+    expect(rbaSeries(csv, 'FIRMMBAB90')).toEqual([]);
+    expect(rbaSeries('<html>Moved</html>', 'DGFACH12')).toEqual([]);
+  });
+
+  it('splits CSV lines with quoted fields', () => {
+    expect(csvCells('a,"say ""hi"" now","b, c",')).toEqual(['a', 'say "hi" now', 'b, c', '']);
+  });
+});
+
+describe('the US yield curve', () => {
+  // Columns vary by year, so the reader finds them by heading
+  const csv2005 = 'Date,"3 Mo","2 Yr","10 Yr"\n12/30/2005,4.08,4.41,4.39\n12/27/2005,4.0,4.36,4.35\n01/03/2005,2.32,3.10,4.23\n';
+  const csv2026 = 'Date,"1 Mo","1.5 Month","2 Yr","10 Yr","30 Yr"\n12/22/2026,4.34,4.41,4.85,5.02,5.41\n12/21/2026,4.3,,4.8,,5.4\n';
+
+  it('takes the 10-year less the 2-year each day, oldest first', () => {
+    expect(treasurySpread(csv2005)).toEqual(pts(['2005-01-03', 1.13], ['2005-12-27', -0.01], ['2005-12-30', -0.02]));
+    // A day missing either yield is skipped
+    expect(treasurySpread(csv2026)).toEqual(pts(['2026-12-22', 0.17]));
+    expect(treasurySpread('Date,"3 Mo"\n12/22/2026,4.45')).toEqual([]);
+  });
+
+  it('averages each month', () => {
+    expect(monthlyAverage(pts(['2006-01-03', 0.1], ['2006-01-31', -0.05], ['2006-02-01', 0.333]))).toEqual(
+      pts(['2006-01-01', 0.03], ['2006-02-01', 0.33]),
+    );
+  });
+
+  it('reads live only the years after its history', () => {
+    expect(US_CURVE_HISTORY.at(-1)?.date).toBe('2025-12-01');
+    expect(liveTreasuryYears(new Date('2026-12-24T00:00:00Z'))).toEqual([2026]);
+    expect(liveTreasuryYears(new Date('2028-01-02T00:00:00Z'))).toEqual([2026, 2027, 2028]);
+  });
+});
+
+describe('the committed histories', () => {
+  const consecutive = (s: { date: string }[]) =>
+    s.every((p, i) => {
+      if (i === 0) return true;
+      const [y0, m0] = s[i - 1].date.split('-').map(Number);
+      const [y1, m1] = p.date.split('-').map(Number);
+      return y1 * 12 + m1 - (y0 * 12 + m0) === 1 && p.date.endsWith('-01');
+    });
+
+  it('holds the RBA’s 10-year yield from Jul 1969 to May 2013, every month', () => {
+    expect(TEN_YEAR_HISTORY).toHaveLength(527);
+    expect(TEN_YEAR_HISTORY[0]).toEqual({ date: '1969-07-01', value: 5.8 });
+    expect(TEN_YEAR_HISTORY.at(-1)).toEqual({ date: '2013-05-01', value: 3.225 });
+    expect(consecutive(TEN_YEAR_HISTORY)).toBe(true);
+  });
+
+  it('holds the US curve from 1990 to 2025, every month', () => {
+    expect(US_CURVE_HISTORY).toHaveLength(432);
+    expect(US_CURVE_HISTORY[0].date).toBe('1990-01-01');
+    expect(consecutive(US_CURVE_HISTORY)).toBe(true);
+  });
+
+  it('lets the history win where it overlaps the live table', () => {
+    const live = pts(['2013-05-01', 3.324], ['2013-06-01', 3.555]);
+    expect(continueHistory(TEN_YEAR_HISTORY, live).slice(-2)).toEqual(pts(['2013-05-01', 3.225], ['2013-06-01', 3.555]));
+  });
+
+  it('leaves out a zero that is a placeholder, not a rate', () => {
+    const bills = pts(['1969-10-01', 5.6], ['1969-11-01', 0], ['1969-12-01', 5.65], ['2021-01-01', 0.02], ['2021-02-01', 0], ['2021-03-01', 0.01]);
+    expect(placeholderZeros(bills)).toEqual(pts(['1969-11-01', 0]));
+  });
+
+  it('subtracts month by month where both have a reading', () => {
+    expect(difference(pts(['1974-05-01', 8.45], ['1974-06-01', 8.5]), pts(['1974-05-01', 21.75]))).toEqual(pts(['1974-05-01', -13.3]));
+  });
+});
+
 describe('derived figures', () => {
   it('finds the highest point since a date, the earliest if it repeats', () => {
     const s = pts(['2007-06-01', 200], ['2010-01-01', 120], ['2012-01-01', 150], ['2015-01-01', 150], ['2026-11-01', 100]);
@@ -165,6 +291,15 @@ describe('derived figures', () => {
     expect(logScale(pts(['1960-01-01', 35.27], ['2026-02-01', 5020]))).toEqual({ domain: [20, 10000], ticks: [100, 1000, 10000] });
     expect(logScale(pts(['1960-01-01', 0.91], ['2026-01-01', 92.1]))).toEqual({ domain: [0.5, 100], ticks: [1, 10, 100] });
   });
+
+  it('compares the latest reading with the year before it', () => {
+    const credit = pts(['2025-11-01', 6.9], ['2026-04-01', 7.5], ['2026-07-01', 7.5], ['2026-09-01', 7.0], ['2026-11-01', 6.4]);
+    expect(pastYear(credit, 0.2)).toEqual({ dir: 'down', from: { date: '2026-07-01', value: 7.5 } });
+    const bills = pts(['2025-10-01', 3.5], ['2025-11-01', 3.65], ['2026-06-01', 4.46], ['2026-11-01', 4.93]);
+    expect(pastYear(bills, 0.2)).toEqual({ dir: 'up', from: { date: '2025-11-01', value: 3.65 } });
+    expect(pastYear(pts(['2026-01-01', 1], ['2026-11-01', 1.1]), 0.2)).toBeNull();
+    expect(pastYear(pts(['2026-11-01', 1]), 0.2)).toBeNull();
+  });
 });
 
 describe('order of tops', () => {
@@ -180,6 +315,8 @@ describe('order of tops', () => {
       'US builders’ shares',
       'Dwelling approvals',
       'Dwellings commenced',
+      'Housing credit growth',
+      'Investor credit growth',
       'Gold',
       'Silver',
       'Copper',
@@ -193,6 +330,11 @@ describe('order of tops', () => {
     const brent = pts(['2008-07-01', 133.9], ['2026-10-01', 125], ['2026-11-01', 95.3]);
     const oil = thisCycleTops({ ...EMPTY, brent }).find((r) => r.sign === 'Oil (Brent)');
     expect(oil).toMatchObject({ high: { date: '2026-10-01', value: 125 }, gap: '−23.8%' });
+  });
+
+  it('measures credit growth’s fall in points', () => {
+    const housingCredit = pts(['2010-03-01', 8.2], ['2026-07-01', 7.5], ['2026-11-01', 6.4]);
+    expect(thisCycleTops({ ...EMPTY, housingCredit }).find((r) => r.sign === 'Housing credit growth')?.gap).toBe('−1.8 pts');
   });
 });
 
@@ -211,6 +353,10 @@ describe('cycleSignSources', () => {
       { name: 'Cycle signs: ABS building approvals', latest: null, limitDays: MAX_AGE_DAYS.building_approvals },
       { name: 'Cycle signs: ABS building activity', latest: '2026-06-01', limitDays: 250 },
       { name: 'Cycle signs: World Bank prices', latest: '2026-11-01', limitDays: 80 },
+      { name: 'Cycle signs: RBA credit (D1)', latest: null, limitDays: MAX_AGE_DAYS.credit_growth },
+      { name: 'Cycle signs: RBA bank bills (F1.1)', latest: null, limitDays: 75 },
+      { name: 'Cycle signs: RBA bond yields (F2.1)', latest: null, limitDays: 80 },
+      { name: 'Cycle signs: US Treasury yields', latest: null, limitDays: 10 },
     ]);
   });
 });

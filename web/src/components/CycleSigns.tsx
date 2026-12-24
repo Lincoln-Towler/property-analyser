@@ -20,6 +20,7 @@ import {
   highSince,
   logScale,
   monthlyWithExtremes,
+  pastYear,
   thisCycleTops,
   type CycleSigns,
 } from '@/lib/cycle-signs';
@@ -33,6 +34,15 @@ const day = (iso: string) => `${Number(iso.slice(8, 10))} ${month(iso)}`;
 const whole = (v: number) => Math.round(v).toLocaleString('en-AU');
 const usd = (v: number) => (v >= 100 ? `$${whole(v)}` : `$${v.toFixed(2)}`);
 const cents = (v: number) => `$${v.toFixed(2)}`;
+const pct1 = (v: number) => `${v.toFixed(1)}%`;
+const pct2 = (v: number) => `${v.toFixed(2)}%`;
+const signedPts = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}`;
+
+/** "down from 7.5% in Jul 2026": the latest reading against the year before it. */
+function overYear(points: DatedValue[], fmt: (v: number) => string): string {
+  const c = pastYear(points, 0.2);
+  return c ? `${c.dir} from ${fmt(c.from.value)} in ${month(c.from.date)}` : 'little changed over the past year';
+}
 
 /** "25.4% below the Nov 2017 record", or "at its Nov 2017 record" within 2%. */
 function below(high: DatedValue, latest: DatedValue, when: (iso: string) => string, word: 'record' | 'high'): string {
@@ -47,17 +57,17 @@ function peakBetween(points: DatedValue[], from: string, to: string): DatedValue
   return best;
 }
 
-function Source({ href, children, detail }: { href: string; children: ReactNode; detail?: ReactNode }) {
+function Link({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <p className="text-xs leading-relaxed text-tertiary">
-      Source:{' '}
-      <a href={href} target="_blank" rel="noreferrer" className="text-secondary hover:text-accent">
-        {children} <span className="text-accent">↗</span>
-        <span className="sr-only">(opens in a new tab)</span>
-      </a>
-      {detail}
-    </p>
+    <a href={href} target="_blank" rel="noreferrer" className="text-secondary hover:text-accent">
+      {children} <span className="text-accent">↗</span>
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
   );
+}
+
+function Source({ children }: { children: ReactNode }) {
+  return <p className="text-xs leading-relaxed text-tertiary">Source: {children}</p>;
 }
 
 function Stat({ value, when, note, small = false }: { value: string; when: string; note?: string; small?: boolean }) {
@@ -191,7 +201,11 @@ function Approvals({ points }: { points: DatedValue[] }) {
       meaning="Building follows land prices up, and turns down before the bust."
       lastTime="Approvals peaked in Aug 1988, ahead of the 1990 bust, and in Oct 2002, four or five years before the 2008 top. Their other main peaks were May 1994, Nov 2017 (the record) and Mar 2021."
       missing={h && points.length > 1 ? null : unavailable('ABS', 'the approvals spreadsheet')}
-      source={<Source href={SOURCE_PAGES.approvals} detail={`, Table 6 (${SERIES_IDS.approvals})`}>ABS, Building Approvals</Source>}
+      source={
+        <Source>
+          <Link href={SOURCE_PAGES.approvals}>ABS, Building Approvals</Link>, Table 6 ({SERIES_IDS.approvals})
+        </Source>
+      }
     >
       {h && (
         <>
@@ -228,8 +242,8 @@ function Commenced({ all, houses }: { all: DatedValue[]; houses: DatedValue[] })
       lastTime="New houses started peaked in the Jun quarter of 1973 and the Dec quarter of 1988, ahead of the 1974 and 1990 busts, and in the Sep quarter of 2002, four or five years before 2008."
       missing={h && houses.length > 1 ? null : unavailable('ABS', 'the building activity spreadsheet')}
       source={
-        <Source href={SOURCE_PAGES.activity} detail={`, Table 33 (${SERIES_IDS.commenced}, ${SERIES_IDS.houses})`}>
-          ABS, Building Activity
+        <Source>
+          <Link href={SOURCE_PAGES.activity}>ABS, Building Activity</Link>, Table 33 ({SERIES_IDS.commenced}, {SERIES_IDS.houses})
         </Source>
       }
     >
@@ -269,7 +283,11 @@ function Builders({ points }: { points: DatedValue[] }) {
       meaning="Builders’ shares turn early: last time they topped first. This is a US fund, as no free feed of Australian builders’ shares was found."
       lastTime="US home builders’ shares topped in Jul 2005, a year before US house prices. XHB itself began in Feb 2006 at $51.12, after that top, and was 84% lower by Mar 2009."
       missing={h && low ? null : unavailable('State Street', 'the XHB price history')}
-      source={<Source href={SOURCE_PAGES.xhb} detail=" (a spreadsheet)">State Street Global Advisors, XHB daily NAV history</Source>}
+      source={
+        <Source>
+          <Link href={SOURCE_PAGES.xhb}>State Street Global Advisors, XHB daily NAV history</Link> (a spreadsheet)
+        </Source>
+      }
     >
       {h && low && (
         <>
@@ -285,6 +303,172 @@ function Builders({ points }: { points: DatedValue[] }) {
               { date: low.date, value: low.value, label: `Low ${cents(low.value)}, ${month(low.date)}`, side: 'above-right' },
             ]}
             label={`XHB's net asset value since ${month(points[0].date)}: month-end readings, plus its high and low days.`}
+          />
+        </>
+      )}
+    </Sign>
+  );
+}
+
+/** The highest point in each window, ringed and labelled with its value
+ *  (above it, unless the window names another side). */
+function peakMarks(
+  points: DatedValue[],
+  windows: Array<[from: string, to: string, side?: ChartMark['side']]>,
+  fmt: (v: number) => string,
+): ChartMark[] {
+  return windows.flatMap(([from, to, side = 'above']) => {
+    const p = peakBetween(points, from, to);
+    return p ? [{ date: p.date, value: p.value, label: fmt(p.value), side }] : [];
+  });
+}
+
+function Credit({ housing, investor }: { housing: DatedValue[]; investor: DatedValue[] }) {
+  const latest = housing[housing.length - 1];
+  const key: Array<[string, string]> = [[COLORS.accent, `All housing credit, from ${housing[0]?.date.slice(0, 4)}`]];
+  if (investor.length > 1) key.push([COLORS.avg, `Investor housing credit, from ${investor[0].date.slice(0, 4)}`]);
+  return (
+    <Sign
+      title="Housing credit growth"
+      sub="Australia · over 12 months, monthly"
+      meaning="In Anderson’s account, credit and land prices feed each other: they grow together and shrink together."
+      lastTime="Housing credit growth peaked at 23.2% in May 1989, ahead of the 1990 bust, and at 21.9% in Mar 2004, four years before the 2008 top, as building did. Investor credit growth peaked at 31.3% in Feb 2004."
+      missing={latest && housing.length > 1 ? null : unavailable('RBA', 'table D1')}
+      source={
+        <Source>
+          <Link href={SOURCE_PAGES.rbaCredit}>RBA, Growth in Selected Financial Aggregates</Link>, table D1 ({SERIES_IDS.housingCredit},{' '}
+          {SERIES_IDS.investorCredit}), a CSV file
+        </Source>
+      }
+    >
+      {latest && (
+        <>
+          <Stat value={pct1(latest.value)} when={month(latest.date)} note={overYear(housing, pct1)} />
+          <LineKey items={key} />
+          <SignChart
+            lines={[
+              { name: 'All housing credit', points: housing, tone: 'accent' },
+              { name: 'Investor housing credit', points: investor, tone: 'avg' },
+            ]}
+            format="pct"
+            baseline={0}
+            zones={PAST_PEAKS}
+            marks={peakMarks(housing, [['1985-01-01', '1991-12-31', 'above-left'], ['2000-01-01', '2006-12-31']], pct1)}
+            label={`Housing credit growth over 12 months, each month since ${housing[0].date.slice(0, 4)}, with investor credit since ${investor[0]?.date.slice(0, 4) ?? '1991'}. Latest ${pct1(latest.value)} in ${month(latest.date)}.`}
+          />
+        </>
+      )}
+    </Sign>
+  );
+}
+
+function CurveName({ name, unit }: { name: string; unit: string }) {
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-2">
+      <span className="text-sm font-semibold">{name}</span>
+      <span className="text-xs text-tertiary">{unit}</span>
+    </p>
+  );
+}
+
+function Curves({ au, us, usDaily }: { au: DatedValue[]; us: DatedValue[]; usDaily: DatedValue[] }) {
+  const auLast = au[au.length - 1];
+  const usLast = usDaily[usDaily.length - 1];
+  const deepest = au.reduce<DatedValue | null>((lo, p) => (!lo || p.value < lo.value ? p : lo), null);
+  return (
+    <Sign
+      title="The yield curve"
+      sub="long-term less short-term interest rates, in points"
+      meaning="It’s inverted, below zero, when long-term rates fall below short-term ones. Patel says that happens before the downturn, while other signs still look good."
+      lastTime={
+        <>
+          Australia’s curve was inverted from Sep 1973 to Dec 1974, Jun 1988 to Aug 1990 and Sep 2004 to Oct 2008: at each of the last three
+          peaks. But it also inverted with no peak, in 1970–71, 1977–78, 1980–83, 1985–87, 2000–01, 2011–12 and 2023–24, and for a month or two
+          in other years, so here it raises many false alarms. In the US, the 10-year yield first fell below the 2-year on 27 Dec 2005 and was
+          last below it on 5 Jun 2007, months before shares peaked in Oct 2007.
+        </>
+      }
+      missing={au.length > 1 || us.length > 1 ? null : unavailable('The RBA and the US Treasury', 'their interest rate tables')}
+      source={
+        <Source>
+          <Link href={SOURCE_PAGES.rbaBonds}>RBA, table F2.1</Link> for the 10-year yield ({SERIES_IDS.tenYear}; before Jun 2013, the RBA’s{' '}
+          <Link href={SOURCE_PAGES.rbaBondsArchive}>archived F2 table</Link>), <Link href={SOURCE_PAGES.rbaMoneyMarket}>table F1.1</Link> for
+          90-day bills ({SERIES_IDS.bills}), and the <Link href={SOURCE_PAGES.treasury}>US Treasury’s daily par yield curve</Link>
+        </Source>
+      }
+    >
+      <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
+          <CurveName name="Australia" unit="10-year bond less 90-day bills, monthly" />
+          {auLast && au.length > 1 ? (
+            <>
+              <Stat small value={signedPts(auLast.value)} when={month(auLast.date)} note={overYear(au, signedPts)} />
+              <SignChart
+                lines={[{ name: 'Australia', points: au, tone: 'accent' }]}
+                format="pts"
+                fillBelowZero
+                baseline={0}
+                zones={PAST_PEAKS}
+                marks={deepest ? [{ date: deepest.date, value: deepest.value, label: `${signedPts(deepest.value)}, ${month(deepest.date)}`, side: 'right' }] : []}
+                label={`Australia's yield curve each month since ${au[0].date.slice(0, 4)}: the 10-year bond yield less 90-day bills, with inverted spells filled below zero. Latest ${signedPts(auLast.value)} in ${month(auLast.date)}.`}
+              />
+            </>
+          ) : (
+            <p className="text-sm text-tertiary">RBA unavailable.</p>
+          )}
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <CurveName name="United States" unit="10-year less 2-year Treasury, monthly average" />
+          {usLast && us.length > 1 ? (
+            <>
+              {/* The month's average so far, so the figure matches the chart's end */}
+              <Stat small value={signedPts(us[us.length - 1].value)} when={`average to ${day(usLast.date)}`} note={overYear(us, signedPts)} />
+              <SignChart
+                lines={[{ name: 'United States', points: us, tone: 'accent' }]}
+                format="pts"
+                fillBelowZero
+                baseline={0}
+                zones={PAST_PEAKS}
+                label={`The US yield curve each month since ${us[0].date.slice(0, 4)}: the 10-year Treasury yield less the 2-year, monthly averages, with inverted spells filled below zero. Latest ${signedPts(us[us.length - 1].value)}, the average to ${day(usLast.date)}.`}
+              />
+            </>
+          ) : (
+            <p className="text-sm text-tertiary">US Treasury unavailable.</p>
+          )}
+        </div>
+      </div>
+    </Sign>
+  );
+}
+
+function Bills({ points, leftOut }: { points: DatedValue[]; leftOut: DatedValue[] }) {
+  const latest = points[points.length - 1];
+  return (
+    <Sign
+      title="Interest rates"
+      sub="90-day bank bills · monthly average"
+      meaning="Rates tend to rise into a peak: Cashmore finds that every Australian cycle since the war ended with rates rising hard."
+      lastTime="90-day bills reached 21.75% in May 1974, 18.37% in Jun 1989 and 7.90% in Mar 2008, each close to a peak. The chart uses bank bills because the cash rate target, which the site shows elsewhere, only starts in 1990."
+      missing={latest && points.length > 1 ? null : unavailable('RBA', 'table F1.1')}
+      source={
+        <Source>
+          <Link href={SOURCE_PAGES.rbaMoneyMarket}>RBA, Interest Rates and Yields – Money Market</Link>, table F1.1 ({SERIES_IDS.bills}, which
+          the RBA credits to the ASX), a CSV file.
+          {leftOut.length > 0 &&
+            ` Left out: ${leftOut.map((p) => month(p.date)).join(', ')}, which the table shows as 0.00 between two months above 1%, a placeholder rather than a rate.`}
+        </Source>
+      }
+    >
+      {latest && (
+        <>
+          <Stat value={pct2(latest.value)} when={month(latest.date)} note={overYear(points, pct2)} />
+          <SignChart
+            lines={[{ name: '90-day bills', points, tone: 'accent' }]}
+            format="pct2"
+            tickFormat="pct"
+            zones={PAST_PEAKS}
+            marks={peakMarks(points, [['1973-01-01', '1975-12-31', 'above-right'], ['1987-01-01', '1990-12-31'], ['2006-01-01', '2009-12-31']], pct2)}
+            label={`The 90-day bank bill rate each month since ${points[0].date.slice(0, 4)}, with past peaks shaded. Latest ${pct2(latest.value)} in ${month(latest.date)}.`}
           />
         </>
       )}
@@ -314,7 +498,11 @@ function Commodities({ signs }: { signs: CycleSigns }) {
         </>
       }
       missing={any ? null : unavailable('World Bank', 'the Pink Sheet')}
-      source={<Source href={SOURCE_PAGES.worldBank} detail=", monthly prices">World Bank, Commodity Price Data (the Pink Sheet)</Source>}
+      source={
+        <Source>
+          <Link href={SOURCE_PAGES.worldBank}>World Bank, Commodity Price Data (the Pink Sheet)</Link>, monthly prices
+        </Source>
+      }
     >
       <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
         {COMMODITIES.map((c) => {
@@ -377,6 +565,11 @@ export function LateCycleSigns({ signs }: { signs: CycleSigns }) {
         <Approvals points={signs.approvals} />
         <Commenced all={signs.commenced} houses={signs.houses} />
         <Builders points={signs.xhb} />
+      </Group>
+      <Group title="Credit and rates">
+        <Credit housing={signs.housingCredit} investor={signs.investorCredit} />
+        <Curves au={signs.auCurve} us={signs.usCurve} usDaily={signs.usCurveDaily} />
+        <Bills points={signs.bills} leftOut={signs.billsLeftOut} />
       </Group>
       <Group title="Commodities">
         <Commodities signs={signs} />

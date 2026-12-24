@@ -116,7 +116,11 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 
 **Late-cycle signs on `/cycle`** (December 2026)
 - The leading indicators Anderson and Patel watch near a land-cycle peak, under the cycle clock. The research, with a source for every figure, is `obsidian-vault/Research 2026-12-23 (Cycle leading indicators).md`.
-- `lib/cycle-signs.ts` reads each sign straight from its publisher's own file: the ABS (building approvals and activity), the World Bank's Pink Sheet (copper, gold, silver and Brent oil) and State Street (the XHB fund's daily prices). There's no n8n feed and no table: the server fetches each file at most once a day (`next.revalidate`), like `/btc`'s live indicators. `lib/xlsx.ts` is a small .xlsx reader for those files, built on Node's zlib.
+- `lib/cycle-signs.ts` reads each sign straight from its publisher's own file: the ABS (building approvals and activity), the World Bank's Pink Sheet (copper, gold, silver and Brent oil), State Street (the XHB fund's daily prices), the RBA's CSV tables (D1 credit growth, F1.1 bank bills, F2.1 bond yields) and the US Treasury's daily yield CSVs. There's no n8n feed and no table: the server fetches each file at most once a day (`next.revalidate`), like `/btc`'s live indicators. `lib/xlsx.ts` is a small .xlsx reader for those files, built on Node's zlib.
+- **Two committed histories** in `lib/history/` fill in what the live files don't reach back to. Each JSON names its source.
+  - `rba-10-year-1969-2013.json`: the 10-year yield from the RBA's archived F2 table, the same series ID (FCMYGBAG10) that F2.1 continues from Jun 2013. Where they overlap, the history wins (`continueHistory`).
+  - `us-10y-2y-1990-2025.json`: monthly averages of the Treasury's 10-year less 2-year, built once from its yearly CSVs. The site reads live only the years after it (`liveTreasuryYears`), so the list grows by one each January. Extend the history from the same CSVs if that ever gets slow.
+- F1.1 shows bank bills as 0.00 for Nov 1969, between 5.60 and 5.65: a placeholder, not a rate. `placeholderZeros` leaves it out, and the page says so under the chart.
 - The ABS and World Bank files keep their names, but their folders change with each release, so the loader takes the current link from the publisher's page (`FILE_PATTERNS`).
 - **Display only:** nothing in `scoring/` imports it, and a test keeps it that way.
 - A file that can't be read leaves its sign empty, and the page says so. `/audit` checks each file's newest figure (`cycleSignSources`).

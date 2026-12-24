@@ -150,7 +150,11 @@ The system font stack (SF Pro on Apple devices). Sizes in use:
     at 8% and named in the gutter. Turning points are ringed in primary, with
     their labels haloed in the card's colour. A dot and value mark where each
     line ends, and a second line is in avg. Commodity prices use a log axis,
-    in four small charts.
+    in four small charts. The yield curves fill their inverted spells below
+    zero in accent at 35%, stronger than the 8% peak shading because it's
+    the reading itself, and with no status colour, since an inversion is a
+    sign to read, not a verdict. Australia's and the US's sit side by side
+    and stack on a phone.
   - Each sign shows its latest reading as a 28px figure, its publisher as a
     link and "What happened last time" as a tap-to-read hint. A source that
     can't be read says so in place of its chart.
