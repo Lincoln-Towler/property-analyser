@@ -3,7 +3,8 @@
 // (lib/cycle-signs.ts; the research is in obsidian-vault/"Research 2026-12-23
 // (Cycle leading indicators).md"). Display only: none of it reaches the score.
 // Facts, not forecasts: each sign says what its data shows, with a date and a
-// source, and a missing source says so instead of drawing anything.
+// source, and a missing source says so instead of drawing anything. An ABS
+// sign drawn from the saved copy (withSavedCopy) says that too.
 // Server component; the charts inside are client components.
 
 import type { ReactNode } from 'react';
@@ -14,6 +15,7 @@ import { SignChart, type ChartMark } from './SignChart';
 import { Card } from './ui';
 import { COLORS } from '@/lib/theme';
 import {
+  ABS_SAVED_ON,
   LAST_CYCLE_TOPS,
   PAST_PEAKS,
   SERIES_IDS,
@@ -25,6 +27,7 @@ import {
   pastYear,
   sahmRule,
   thisCycleTops,
+  type AbsSign,
   type CycleSigns,
 } from '@/lib/cycle-signs';
 import type { DatedValue } from '@/lib/location-facts';
@@ -108,7 +111,8 @@ function LineKey({ items }: { items: Array<[string, string]> }) {
 }
 
 /** One sign: its name, what it means, the latest reading, the long-run chart
- *  and the source. A source that couldn't be read gets a line saying so. */
+ *  and the source. A source that couldn't be read gets a line saying so, and
+ *  so does a sign drawn from the saved copy of the ABS's figures. */
 function Sign({
   title,
   sub,
@@ -116,6 +120,7 @@ function Sign({
   lastTime,
   missing,
   source,
+  saved = false,
   children,
 }: {
   title: string;
@@ -125,6 +130,8 @@ function Sign({
   /** Set when the source couldn't be read: shown instead of the reading and chart. */
   missing: string | null;
   source: ReactNode;
+  /** Drawn today from the saved copy of the ABS's figures, not its website. */
+  saved?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -138,6 +145,11 @@ function Sign({
       <p className="max-w-3xl text-[13px] leading-relaxed text-secondary">{meaning}</p>
       {missing ? <p className="text-sm text-tertiary">{missing}</p> : children}
       {source}
+      {saved && !missing && (
+        <p className="text-xs leading-relaxed text-tertiary">
+          The ABS website couldn’t be read today, so these are the ABS’s figures as saved on {day(ABS_SAVED_ON)}.
+        </p>
+      )}
     </div>
   );
 }
@@ -198,7 +210,7 @@ function OrderOfTopsCard({ signs }: { signs: CycleSigns }) {
   );
 }
 
-function Approvals({ points }: { points: DatedValue[] }) {
+function Approvals({ points, saved }: { points: DatedValue[]; saved: boolean }) {
   const h = highSince(points, '1900-01-01');
   return (
     <Sign
@@ -207,6 +219,7 @@ function Approvals({ points }: { points: DatedValue[] }) {
       meaning="Building follows land prices up, and turns down before the bust."
       lastTime="Approvals peaked in Aug 1988, ahead of the 1990 bust, and in Oct 2002, four or five years before the 2008 top. Their other main peaks were May 1994, Nov 2017 (the record) and Mar 2021."
       missing={h && points.length > 1 ? null : unavailable('ABS', 'the approvals spreadsheet')}
+      saved={saved}
       source={
         <Source>
           <Link href={SOURCE_PAGES.approvals}>ABS, Building Approvals</Link>, Table 6 ({SERIES_IDS.approvals})
@@ -229,7 +242,7 @@ function Approvals({ points }: { points: DatedValue[] }) {
   );
 }
 
-function Commenced({ all, houses }: { all: DatedValue[]; houses: DatedValue[] }) {
+function Commenced({ all, houses, saved }: { all: DatedValue[]; houses: DatedValue[]; saved: boolean }) {
   const h = highSince(all, '1900-01-01');
   const peaks = [
     ['1970-01-01', '1976-12-31'],
@@ -247,6 +260,7 @@ function Commenced({ all, houses }: { all: DatedValue[]; houses: DatedValue[] })
       meaning="The same cycle, counted as work starts. New houses go back to 1955, so they show the 1970s and 1980s peaks too."
       lastTime="New houses started peaked in the Jun quarter of 1973 and the Dec quarter of 1988, ahead of the 1974 and 1990 busts, and in the Sep quarter of 2002, four or five years before 2008."
       missing={h && houses.length > 1 ? null : unavailable('ABS', 'the building activity spreadsheet')}
+      saved={saved}
       source={
         <Source>
           <Link href={SOURCE_PAGES.activity}>ABS, Building Activity</Link>, Table 33 ({SERIES_IDS.commenced}, {SERIES_IDS.houses})
@@ -550,7 +564,7 @@ function Commodities({ signs }: { signs: CycleSigns }) {
   );
 }
 
-function LandValue({ points }: { points: DatedValue[] }) {
+function LandValue({ points, saved }: { points: DatedValue[]; saved: boolean }) {
   const latest = points[points.length - 1];
   const changes = changeOnPrevious(points);
   const change = changes[changes.length - 1];
@@ -562,6 +576,7 @@ function LandValue({ points }: { points: DatedValue[] }) {
       meaning="This is the heart of Anderson’s theory: land prices peak first and drive everything else. But the figures are yearly and come out about five months later, so they confirm a peak a year or more late."
       lastTime="Land values fell 2.6% in the year to June 2009, to $3,284 billion, a year after the 2008 top. After the 1989 peak they fell in 1991 and 1992, by 0.9% and 1.2%. They also fell in 2011, 2012 and 2019, between peaks, so a fall on its own doesn’t mark the end."
       missing={latest && points.length > 1 ? null : unavailable('ABS', 'Table 10')}
+      saved={saved}
       source={
         <Source>
           <Link href={SOURCE_PAGES.asna}>ABS, Australian System of National Accounts</Link>, Table 10, the national balance sheet ({SERIES_IDS.land}),
@@ -591,7 +606,7 @@ function LandValue({ points }: { points: DatedValue[] }) {
   );
 }
 
-function LandShare({ points }: { points: DatedValue[] }) {
+function LandShare({ points, saved }: { points: DatedValue[]; saved: boolean }) {
   const latest = points[points.length - 1];
   const high = points.reduce<DatedValue | null>((hi, p) => (!hi || p.value > hi.value ? p : hi), null);
   const before = peakBetween(points, '2005-01-01', '2008-12-31');
@@ -607,6 +622,7 @@ function LandShare({ points }: { points: DatedValue[] }) {
       meaning="How much of what homes are worth is the land under them rather than the buildings. It climbs in a land boom, when land prices rise faster than the buildings’ value."
       lastTime="Land’s share rose from 55.1% in 1993 to 68.9% in 2007, then fell to 65.9% by 2009 as land values dropped. It reached 75.0% in 2022, then slipped to 72.8% in 2023."
       missing={latest && points.length > 1 ? null : unavailable('ABS', 'Table 41')}
+      saved={saved}
       source={
         <Source>
           <Link href={SOURCE_PAGES.asna}>ABS, Australian System of National Accounts</Link>, Table 41, the household balance sheet (
@@ -635,7 +651,7 @@ function LandShare({ points }: { points: DatedValue[] }) {
   );
 }
 
-function Sahm({ rates }: { rates: DatedValue[] }) {
+function Sahm({ rates, saved }: { rates: DatedValue[]; saved: boolean }) {
   const readings = sahmRule(rates);
   const latest = readings[readings.length - 1];
   const rate = rates[rates.length - 1];
@@ -659,6 +675,7 @@ function Sahm({ rates }: { rates: DatedValue[] }) {
       meaning="Confirms a downturn once it has started; doesn’t predict one. It’s how far the 3-month average unemployment rate has risen above its lowest in the previous year. A rise of 0.5 points has marked US recessions, the data the rule was built on."
       lastTime="In Australia the reading passed 0.5 in 1982–83, 1990–93, 2001–02, 2009–10 and 2020–21: after the 1989 peak and the 2008 top, and in the recessions and slowdowns between. It also crossed briefly, for a month or three, in 1986, 1987, 2013 and 2014. These figures use today’s revised data; worked out from the figures as first published, they can differ."
       missing={latest && rate ? null : unavailable('ABS', 'Labour Force Table 1')}
+      saved={saved}
       source={
         <Source>
           <Link href={SOURCE_PAGES.labourForce}>ABS, Labour Force, Australia</Link>, Table 1 ({SERIES_IDS.unemployment}, seasonally adjusted), a
@@ -698,7 +715,7 @@ function Sahm({ rates }: { rates: DatedValue[] }) {
   );
 }
 
-export function LateCycleSigns({ signs }: { signs: CycleSigns }) {
+export function LateCycleSigns({ signs, saved = [] }: { signs: CycleSigns; saved?: AbsSign[] }) {
   return (
     <section aria-labelledby="late-cycle-signs" className="space-y-2.5">
       <header className="space-y-1 px-1 pb-1 pt-4">
@@ -716,8 +733,8 @@ export function LateCycleSigns({ signs }: { signs: CycleSigns }) {
       </header>
       <OrderOfTopsCard signs={signs} />
       <Group title="Building">
-        <Approvals points={signs.approvals} />
-        <Commenced all={signs.commenced} houses={signs.houses} />
+        <Approvals points={signs.approvals} saved={saved.includes('approvals')} />
+        <Commenced all={signs.commenced} houses={signs.houses} saved={saved.includes('commenced') || saved.includes('houses')} />
         <Builders points={signs.xhb} />
       </Group>
       <Group title="Credit and rates">
@@ -729,11 +746,11 @@ export function LateCycleSigns({ signs }: { signs: CycleSigns }) {
         <Commodities signs={signs} />
       </Group>
       <Group title="Land">
-        <LandValue points={signs.landValue} />
-        <LandShare points={signs.landShare} />
+        <LandValue points={signs.landValue} saved={saved.includes('landValue')} />
+        <LandShare points={signs.landShare} saved={saved.includes('landShare')} />
       </Group>
       <Group title="Unemployment">
-        <Sahm rates={signs.unemployment} />
+        <Sahm rates={signs.unemployment} saved={saved.includes('unemployment')} />
       </Group>
     </section>
   );

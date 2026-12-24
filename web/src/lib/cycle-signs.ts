@@ -15,6 +15,11 @@
 // RBA's archived 10-year yield before June 2013, and the US Treasury's yield
 // curve before 2026. The site reads everything after them live.
 //
+// history/ also holds a copy of the ABS's figures, saved on 23 Dec 2026, the day
+// before the ABS took its website offline. /cycle draws an ABS sign from it only
+// when the live read comes back empty, and says so under the chart. /audit is
+// still given the live read (withSavedCopy).
+//
 // No server-only import, so the parsing is unit-testable. fetchCycleSigns is
 // only called from server pages.
 
@@ -23,6 +28,7 @@ import type { DatedValue } from './location-facts';
 import { decodeXml, excelDate, readXlsx, type Cell, type Workbook } from './xlsx';
 import RBA_10_YEAR from './history/rba-10-year-1969-2013.json';
 import US_CURVE from './history/us-10y-2y-1990-2025.json';
+import ABS_COPY from './history/abs-saved-copy.json';
 
 export interface CycleSigns {
   /** XHB, State Street's US homebuilders fund: net asset value a unit, daily. */
@@ -364,6 +370,46 @@ export function liveTreasuryYears(now: Date): number[] {
   return years;
 }
 
+// ---------- the saved copy of the ABS figures ----------
+
+/** The signs drawn from the ABS's spreadsheets. */
+export const ABS_SIGNS = ['approvals', 'commenced', 'houses', 'landValue', 'landShare', 'unemployment'] as const;
+export type AbsSign = (typeof ABS_SIGNS)[number];
+
+/** The day the saved copy was downloaded from the ABS (history/, with each file's address). */
+export const ABS_SAVED_ON: string = ABS_COPY.saved;
+
+/** Each ABS sign as the saved copy holds it: what the live read gave before the outage. */
+export const ABS_SAVED: Record<AbsSign, DatedValue[]> = {
+  approvals: historyRows(ABS_COPY.series.approvals.data),
+  commenced: historyRows(ABS_COPY.series.commenced.data),
+  houses: historyRows(ABS_COPY.series.houses.data),
+  landValue: historyRows(ABS_COPY.series.landValue.data),
+  landShare: historyRows(ABS_COPY.series.landShare.data),
+  unemployment: historyRows(ABS_COPY.series.unemployment.data),
+};
+
+/** The signs /cycle draws: today's reading of each, except that an ABS sign
+ *  whose spreadsheet couldn't be read today comes from the saved copy, while
+ *  the copy is no older than /audit allows the live file to be. `saved` names
+ *  the signs drawn from the copy, so the page can say so. /audit is given the
+ *  live read, not this, so it still shows the file as late. */
+export function withSavedCopy(live: CycleSigns, now = new Date()): { signs: CycleSigns; saved: AbsSign[] } {
+  const signs = { ...live };
+  const saved: AbsSign[] = [];
+  for (const key of ABS_SIGNS) {
+    const copy = ABS_SAVED[key];
+    const newest = copy[copy.length - 1]?.date;
+    if (live[key].length || !newest) continue;
+    // Counted the way /audit counts a reading's age (feed-health.ts)
+    const ageDays = Math.floor((now.getTime() - Date.parse(newest)) / 86_400_000);
+    if (ageDays > ABS_LIMIT_DAYS[key]) continue;
+    signs[key] = copy;
+    saved.push(key);
+  }
+  return { signs, saved };
+}
+
 // ---------- what the page shows ----------
 
 /** The highest point on or after `from` (the earliest, if it was reached more
@@ -486,19 +532,33 @@ function newestOf(...series: DatedValue[][]): string | null {
   return ends.length ? ends.sort()[ends.length - 1] : null;
 }
 
+/** How old each ABS sign's newest figure may be before /audit calls its file
+ *  late, by the rule below. The saved copy keeps to the same limits. */
+const ABS_LIMIT_DAYS: Record<AbsSign, number> = {
+  // The same release as the score's building approvals
+  approvals: MAX_AGE_DAYS.building_approvals,
+  // Quarterly, dated by the quarter's last month and out about 3.5 months
+  // after it ends, so 230 days old just before the next one
+  commenced: 250,
+  houses: 250,
+  // Yearly at 30 June (dated the 1st), out around November. The next comes a
+  // year later, so a figure is up to about 547 days old just before it
+  landValue: 575,
+  landShare: 575,
+  // The same monthly release as the score's unemployment rate
+  unemployment: MAX_AGE_DAYS.unemployment_rate,
+};
+
 /** Each source's newest reading, for the health panel on /audit. Each limit is
  *  the longest normal wait for the next release plus a week or more, the rule
  *  MAX_AGE_DAYS follows; where the same release feeds the score, its limit is
- *  reused. */
+ *  reused. The ABS files' limits are in ABS_LIMIT_DAYS, above. */
 export function cycleSignSources(s: CycleSigns): SiteSource[] {
   return [
     // A trading day's figure, out the same evening: 10 days covers US holidays
     { name: 'Cycle signs: State Street (XHB)', latest: newestOf(s.xhb), limitDays: 10 },
-    // The same release as the score's building approvals
-    { name: 'Cycle signs: ABS building approvals', latest: newestOf(s.approvals), limitDays: MAX_AGE_DAYS.building_approvals },
-    // Quarterly, dated by the quarter's last month and out about 3.5 months
-    // after it ends, so 230 days old just before the next one
-    { name: 'Cycle signs: ABS building activity', latest: newestOf(s.commenced, s.houses), limitDays: 250 },
+    { name: 'Cycle signs: ABS building approvals', latest: newestOf(s.approvals), limitDays: ABS_LIMIT_DAYS.approvals },
+    { name: 'Cycle signs: ABS building activity', latest: newestOf(s.commenced, s.houses), limitDays: ABS_LIMIT_DAYS.commenced },
     // Monthly, out in the first days of the month after next: 65 days at most
     { name: 'Cycle signs: World Bank prices', latest: newestOf(s.copper, s.gold, s.silver, s.brent), limitDays: 80 },
     // The same monthly release as the score's credit growth
@@ -509,12 +569,9 @@ export function cycleSignSources(s: CycleSigns): SiteSource[] {
     { name: 'Cycle signs: RBA bond yields (F2.1)', latest: newestOf(s.tenYear), limitDays: 80 },
     // Each trading day, like XHB
     { name: 'Cycle signs: US Treasury yields', latest: newestOf(s.usCurveDaily), limitDays: 10 },
-    // Yearly at 30 June (dated the 1st), out around November. The next comes a
-    // year later, so a figure is up to about 547 days old just before it
-    { name: 'Cycle signs: ABS national balance sheet', latest: newestOf(s.landValue), limitDays: 575 },
-    { name: 'Cycle signs: ABS household balance sheet', latest: newestOf(s.landShare), limitDays: 575 },
-    // The same monthly release as the score's unemployment rate
-    { name: 'Cycle signs: ABS labour force', latest: newestOf(s.unemployment), limitDays: MAX_AGE_DAYS.unemployment_rate },
+    { name: 'Cycle signs: ABS national balance sheet', latest: newestOf(s.landValue), limitDays: ABS_LIMIT_DAYS.landValue },
+    { name: 'Cycle signs: ABS household balance sheet', latest: newestOf(s.landShare), limitDays: ABS_LIMIT_DAYS.landShare },
+    { name: 'Cycle signs: ABS labour force', latest: newestOf(s.unemployment), limitDays: ABS_LIMIT_DAYS.unemployment },
   ];
 }
 
