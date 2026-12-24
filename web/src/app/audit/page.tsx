@@ -1,6 +1,7 @@
 import { getLocationFactsDates, getSiteData } from '@/lib/data';
 import { getBtcData } from '@/lib/btc';
 import { buildFeedHealth } from '@/lib/feed-health';
+import { cycleSignSources, fetchCycleSigns } from '@/lib/cycle-signs';
 import { buildAudit } from '@/lib/scoring/engine';
 import { INDICATORS_CONFIG, STALE_AFTER_DAYS } from '@/lib/scoring/config';
 import { indicatorLabel } from '@/lib/scoring/ui-helpers';
@@ -28,13 +29,14 @@ export default async function AuditPage() {
 
   const audit = buildAudit(data.series, new Date());
   const propertyAudit = auditPropertyData(data.propertyData);
-  const [btc, locationFacts] = await Promise.all([getBtcData(), getLocationFactsDates()]);
+  const [btc, locationFacts, signs] = await Promise.all([getBtcData(), getLocationFactsDates(), fetchCycleSigns()]);
   const health = buildFeedHealth({
     series: data.series,
     propertyData: data.propertyData,
     scoreHistory: data.scoreHistory,
     btc,
     locationFacts,
+    siteSources: cycleSignSources(signs),
     now: new Date(),
   });
 
@@ -70,6 +72,9 @@ export default async function AuditPage() {
             The ABS and DEWR line shows DEWR&apos;s newest quarter, which comes out 3 to 4 months after the quarter ends.
           </p>
         )}
+        <p className="mt-1 text-xs text-tertiary">
+          The cycle signs lines are the publishers&apos; own files, which /cycle reads once a day. Each shows the newest figure in the file.
+        </p>
         {locationFacts?.error && (
           <p className="mt-2 text-sm text-danger">Couldn&apos;t read location_facts, so its two lines can&apos;t be checked: {locationFacts.error}</p>
         )}

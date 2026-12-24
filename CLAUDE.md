@@ -114,6 +114,13 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 - **The `/btc` page** reads these tables server-side with the service role (`lib/btc.ts`), including the latest video summaries and flag changes. Pure view logic lives in `lib/btc-view.ts`.
 - **Live indicators on `/btc`:** the 200-week average and realized price come from Coin Metrics' free community API (`lib/btc-indicators.ts`, no key, cached 6 hours). They're display only and never reach the score. `btc_key_levels.tracks` marks the levels named after one, and the page warns when a 200-week-average level is more than 5% off. The realized price isn't checked: Coin Metrics matched Cowen's ~$54K from April to mid-November 2026, then slid to $51.4K in the December crash while he still quoted ~$54K, so a warning would mostly flag the two sources disagreeing.
 
+**Late-cycle signs on `/cycle`** (December 2026)
+- The leading indicators Anderson and Patel watch near a land-cycle peak, under the cycle clock. The research, with a source for every figure, is `obsidian-vault/Research 2026-12-23 (Cycle leading indicators).md`.
+- `lib/cycle-signs.ts` reads each sign straight from its publisher's own file: the ABS (building approvals and activity), the World Bank's Pink Sheet (copper, gold, silver and Brent oil) and State Street (the XHB fund's daily prices). There's no n8n feed and no table: the server fetches each file at most once a day (`next.revalidate`), like `/btc`'s live indicators. `lib/xlsx.ts` is a small .xlsx reader for those files, built on Node's zlib.
+- The ABS and World Bank files keep their names, but their folders change with each release, so the loader takes the current link from the publisher's page (`FILE_PATTERNS`).
+- **Display only:** nothing in `scoring/` imports it, and a test keeps it that way.
+- A file that can't be read leaves its sign empty, and the page says so. `/audit` checks each file's newest figure (`cycleSignSources`).
+
 **Design system**
 - Read `web/DESIGN.md` before changing the UI. Tokens live in `globals.css` (`@theme`) and are mirrored in `lib/theme.ts` for charts.
 - Shared primitives are in `components/ui.tsx`. Anything with behaviour (popover, menu, dialog) uses Base UI (`@base-ui/react`), styled with the tokens. Import Base UI only in the client components that use it, never from `ui.tsx`: it adds about 40 kB to every page that imports it.

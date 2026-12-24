@@ -1,4 +1,6 @@
 import { andersonState, type CyclePhase } from '@/lib/scoring/anderson';
+import { fetchCycleSigns } from '@/lib/cycle-signs';
+import { LateCycleSigns } from '@/components/CycleSigns';
 import { Markdown } from '@/components/Markdown';
 import { Card, PageHeader, SectionTitle } from '@/components/ui';
 
@@ -13,8 +15,10 @@ function StatusMark({ status }: { status: CyclePhase['status'] }) {
   return <span className="text-tertiary">Upcoming</span>;
 }
 
-export default function CyclePage() {
+export default async function CyclePage() {
   const s = andersonState(new Date());
+  // Display only: the late-cycle signs never reach the score (lib/cycle-signs.ts)
+  const signs = await fetchCycleSigns();
   const pct = (s.cyclePosition / s.cycleLength) * 100;
   const widths = s.phases.map((p) => (p.end - p.start) / s.cycleLength);
 
@@ -103,6 +107,8 @@ export default function CyclePage() {
           ))}
         </ol>
       </Card>
+
+      <LateCycleSigns signs={signs} />
 
       <div className="grid gap-2.5 md:grid-cols-2">
         {(

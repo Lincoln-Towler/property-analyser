@@ -153,4 +153,15 @@ describe('buildFeedHealth', () => {
     expect(h.jobs.some((j) => j.name.startsWith('Location pages'))).toBe(false);
     expect(h.healthy).toBe(true);
   });
+
+  it('checks the publishers\' files behind /cycle by their own limits', () => {
+    const onTime = { name: 'Cycle signs: World Bank prices', latest: '2026-10-01', limitDays: 80 };
+    const h = buildFeedHealth({ ...base, siteSources: [onTime] });
+    expect(h.jobs.at(-1)).toMatchObject({ name: onTime.name, schedule: 'Read daily by the site', ageDays: 32, ok: true });
+    expect(h.healthy).toBe(true);
+    // A file the site couldn't read has no newest figure, which is late
+    const unread = buildFeedHealth({ ...base, siteSources: [onTime, { name: 'Cycle signs: State Street (XHB)', latest: null, limitDays: 10 }] });
+    expect(unread.jobs.at(-1)).toMatchObject({ latest: null, ok: false });
+    expect(unread.healthy).toBe(false);
+  });
 });
