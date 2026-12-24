@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  ABS_SAVED,
+  ABS_SAVED_ON,
+  ABS_SIGNS,
   FILE_PATTERNS,
   LAST_CYCLE_TOPS,
   SOURCE_PAGES,
@@ -29,6 +32,7 @@ import {
   shareOf,
   thisCycleTops,
   treasurySpread,
+  withSavedCopy,
   worldBankSeries,
   type CycleSigns,
 } from '../src/lib/cycle-signs';
@@ -412,6 +416,46 @@ describe('cycleSignSources', () => {
       { name: 'Cycle signs: ABS household balance sheet', latest: null, limitDays: 575 },
       { name: 'Cycle signs: ABS labour force', latest: null, limitDays: MAX_AGE_DAYS.unemployment_rate },
     ]);
+  });
+});
+
+describe('the saved copy of the ABS figures', () => {
+  const at = (iso: string) => new Date(`${iso}T12:00:00Z`);
+
+  it('holds each ABS sign as the live read gave it before the ABS went offline', () => {
+    expect(ABS_SAVED_ON).toBe('2026-12-23');
+    const ends = Object.fromEntries(ABS_SIGNS.map((k) => [k, [ABS_SAVED[k].length, ABS_SAVED[k][ABS_SAVED[k].length - 1]]]));
+    expect(ends).toEqual({
+      approvals: [520, { date: '2026-10-01', value: 17336 }],
+      commenced: [168, { date: '2026-06-01', value: 52201 }],
+      houses: [284, { date: '2026-06-01', value: 32457 }],
+      landValue: [38, { date: '2026-06-01', value: 11396.7 }],
+      landShare: [38, { date: '2026-06-01', value: 74.4 }],
+      unemployment: [586, { date: '2026-11-01', value: 4.8308319 }],
+    });
+    const sahm = sahmRule(ABS_SAVED.unemployment);
+    expect(sahm[sahm.length - 1]).toEqual({ date: '2026-11-01', value: 0.65 });
+  });
+
+  it('fills only an ABS sign that came back empty, and names it', () => {
+    const live = { ...EMPTY, approvals: pts(['2026-11-01', 17000], ['2026-12-01', 17100]) };
+    const { signs, saved } = withSavedCopy(live, at('2026-12-24'));
+    expect(saved).toEqual(['commenced', 'houses', 'landValue', 'landShare', 'unemployment']);
+    expect(signs.approvals).toBe(live.approvals);
+    expect(signs.unemployment).toBe(ABS_SAVED.unemployment);
+    expect(signs.copper).toEqual([]);
+    // The live read it was given is left as it was, for /audit
+    expect(live.unemployment).toEqual([]);
+  });
+
+  it('stops using a series once the copy is older than /audit allows the live file to be', () => {
+    // The copy ends in Oct 2026 for approvals (a 110-day limit), Nov 2026 for the
+    // labour force (95), and Jun 2026 for building activity (250) and the balance sheets (575)
+    expect(withSavedCopy(EMPTY, at('2027-01-19')).saved).toEqual([...ABS_SIGNS]);
+    expect(withSavedCopy(EMPTY, at('2027-01-20')).saved).not.toContain('approvals');
+    expect(withSavedCopy(EMPTY, at('2027-02-05')).saved).toEqual(['commenced', 'houses', 'landValue', 'landShare']);
+    expect(withSavedCopy(EMPTY, at('2027-02-07')).saved).toEqual(['landValue', 'landShare']);
+    expect(withSavedCopy(EMPTY, at('2027-12-29')).saved).toEqual([]);
   });
 });
 

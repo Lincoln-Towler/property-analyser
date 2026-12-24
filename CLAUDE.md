@@ -124,6 +124,8 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 - The ABS and World Bank files keep their names, but their folders change with each release, so the loader takes the current link from the publisher's page (`FILE_PATTERNS`).
 - **Display only:** nothing in `scoring/` imports it, and a test keeps it that way.
 - A file that can't be read leaves its sign empty, and the page says so. `/audit` checks each file's newest figure (`cycleSignSources`).
+  - **The ABS's are the exception while a saved copy is fresh enough.** The ABS took its website offline from 24 Dec 2026 to 4 Jan 2027. `lib/history/abs-saved-copy.json` holds its six series as the live read gave them on 23 Dec, from the ABS's own spreadsheets, each with its file's address. `withSavedCopy`, called by `/cycle` only, draws an ABS sign from it when the live read comes back empty, and the card says so, with the date. `/audit` still gets the live read, so it shows the file as late.
+  - The copy retires itself: a series is used only while it's no older than its file's `/audit` limit (`ABS_LIMIT_DAYS`). That's until 19 Jan 2027 for approvals, 4 Feb for the labour force, 6 Feb for building activity and 28 Dec 2027 for the balance sheets. To refresh it after a future outage, rebuild it the same way from the newest files (its `note` says how).
 
 **Design system**
 - Read `web/DESIGN.md` before changing the UI. Tokens live in `globals.css` (`@theme`) and are mirrored in `lib/theme.ts` for charts.

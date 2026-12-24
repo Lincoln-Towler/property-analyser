@@ -2,6 +2,13 @@
 
 ## December 2026 - Late-cycle signs
 
+### /cycle shows the ABS's signs from a saved copy while its website is offline (24 Dec)
+- **Why:** the ABS took its whole website offline on 24 Dec 2026, until 9am AEDT on 4 Jan 2027, half an hour before parts A to D went live. Five signs had nothing to draw: dwelling approvals, dwellings commenced, land value, land's share and the Sahm rule.
+- **What:** `web/src/lib/history/abs-saved-copy.json` holds those series as the site read them before the outage, from the ABS's own spreadsheets (downloaded 23 Dec), each with its file's address. When a live read comes back empty, `/cycle` draws the sign from the copy and says so under its source, with the date it was saved.
+- **It retires itself:** each series is used only while it's no older than `/audit` allows the live file to be: approvals until 19 Jan 2027, the labour force until 4 Feb, building activity until 6 Feb and the balance sheets until 28 Dec 2027. Whenever the ABS can be read, the live figures win.
+- **`/audit` still tells the truth:** it's given the live read, so the five ABS lines stay Late until the ABS is back.
+- **No score change:** display only.
+
 ### /cycle shows the late-cycle signs: part D, the Sahm rule (24 Dec)
 - **What:** an "Unemployment" group at the end of the late-cycle signs: a gauge of the Sahm rule, with a small chart of the reading since 1979 beside it.
   - **The rule:** the 3-month average unemployment rate less its lowest 3-month average of the previous 12 months. A rise of 0.5 points has marked US recessions.

@@ -1,5 +1,5 @@
 import { andersonState, type CyclePhase } from '@/lib/scoring/anderson';
-import { fetchCycleSigns } from '@/lib/cycle-signs';
+import { fetchCycleSigns, withSavedCopy } from '@/lib/cycle-signs';
 import { LateCycleSigns } from '@/components/CycleSigns';
 import { Markdown } from '@/components/Markdown';
 import { Card, PageHeader, SectionTitle } from '@/components/ui';
@@ -17,8 +17,9 @@ function StatusMark({ status }: { status: CyclePhase['status'] }) {
 
 export default async function CyclePage() {
   const s = andersonState(new Date());
-  // Display only: the late-cycle signs never reach the score (lib/cycle-signs.ts)
-  const signs = await fetchCycleSigns();
+  // Display only: the late-cycle signs never reach the score (lib/cycle-signs.ts).
+  // An ABS sign that can't be read today comes from the saved copy, labelled.
+  const { signs, saved } = withSavedCopy(await fetchCycleSigns());
   const pct = (s.cyclePosition / s.cycleLength) * 100;
   const widths = s.phases.map((p) => (p.end - p.start) / s.cycleLength);
 
@@ -108,7 +109,7 @@ export default async function CyclePage() {
         </ol>
       </Card>
 
-      <LateCycleSigns signs={signs} />
+      <LateCycleSigns signs={signs} saved={saved} />
 
       <div className="grid gap-2.5 md:grid-cols-2">
         {(
