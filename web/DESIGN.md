@@ -163,6 +163,12 @@ The system font stack (SF Pro on Apple devices). Sizes in use:
   - Peak rings are labelled with the value alone, as the shading above names
     the period, which keeps labels short enough to clear it on a phone. A
     peak is shaded only when at least half of it is on the chart.
+  - **`SahmGauge.tsx`:** a half-circle in plain SVG from 0 to 1.5 points:
+    accent from 0 to the reading on a track in the raised tone, the rule's
+    0.5 line as a primary tick, and a primary needle. No status colours, so
+    it can't read as a second verdict beside the dashboard's meter. A small
+    chart of the reading since 1979 sits beside it, with 0.5 dashed across,
+    and the two stack on a phone.
   - Each sign shows its latest reading as a 28px figure, its publisher as a
     link and "What happened last time" as a tap-to-read hint. A source that
     can't be read says so in place of its chart.

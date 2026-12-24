@@ -239,7 +239,8 @@ export function SignChart({
   marks?: ChartMark[];
   /** A stronger line across the chart, such as zero. */
   baseline?: number;
-  /** A dashed reference line with its name, such as the Sahm rule's 0.5. */
+  /** A dashed reference line, named in the axis column beside it like a tick,
+   *  such as the Sahm rule's 0.5. Inside the chart, the line would run through it. */
   threshold?: { value: number; label: string };
   /** Fill the first line's spells below zero, as for an inverted yield curve. */
   fillBelowZero?: boolean;
@@ -340,7 +341,7 @@ export function SignChart({
                 stroke={COLORS.primary}
                 strokeOpacity={0.7}
                 strokeDasharray="4 4"
-                label={{ value: threshold.label, position: 'insideTopLeft', fill: COLORS.secondary, fontSize: 11 }}
+                label={{ value: threshold.label, position: 'left', offset: 8, fill: COLORS.secondary, fontSize: 11 }}
               />
             )}
             <Tooltip

@@ -25,6 +25,7 @@ import {
   pastYear,
   placeholderZeros,
   rbaSeries,
+  sahmRule,
   shareOf,
   thisCycleTops,
   treasurySpread,
@@ -58,6 +59,7 @@ const EMPTY: CycleSigns = {
   usCurveDaily: [],
   landValue: [],
   landShare: [],
+  unemployment: [],
 };
 
 describe('absSeries', () => {
@@ -167,6 +169,13 @@ describe('findLink', () => {
     expect(findLink('<a href="/87520033.xlsx.zip">zip</a>', FILE_PATTERNS.activity, page)).toBeNull();
   });
 
+  it('finds Labour Force Table 1, and not a file that only ends the same way', () => {
+    const lf = '<a href="/x/162020001.xlsx">no</a><a href="/statistics/labour/employment-and-unemployment/labour-force-australia/nov-2026/62020001.xlsx">1</a>';
+    expect(findLink(lf, FILE_PATTERNS.labourForce, SOURCE_PAGES.labourForce)).toBe(
+      'https://www.abs.gov.au/statistics/labour/employment-and-unemployment/labour-force-australia/nov-2026/62020001.xlsx',
+    );
+  });
+
   it('tells the two balance sheets apart on the national accounts page', () => {
     const asna = [
       '<a href="/statistics/economy/national-accounts/australian-system-national-accounts/2025-26/5204010_National_Balance_Sheet.xlsx">10</a>',
@@ -270,6 +279,17 @@ describe('the committed histories', () => {
   it('leaves out a zero that is a placeholder, not a rate', () => {
     const bills = pts(['1969-10-01', 5.6], ['1969-11-01', 0], ['1969-12-01', 5.65], ['2021-01-01', 0.02], ['2021-02-01', 0], ['2021-03-01', 0.01]);
     expect(placeholderZeros(bills)).toEqual(pts(['1969-11-01', 0]));
+  });
+
+  it('reads the Sahm rule: the 3-month average less the lowest of the previous 12', () => {
+    const steady = Array.from({ length: 12 }, (_, i): [string, number] => [`2025-${String(i + 1).padStart(2, '0')}-01`, 4]);
+    const rates = pts(...steady, ['2026-01-01', 4.5], ['2026-02-01', 5], ['2026-03-01', 5.5], ['2026-04-01', 5.5]);
+    // Mar 2026: (4.5 + 5 + 5.5) / 3 = 5, less 4; Apr: (5 + 5.5 + 5.5) / 3 = 5.33, less 4
+    expect(sahmRule(rates)).toEqual(pts(['2026-03-01', 1], ['2026-04-01', 1.33]));
+    // The first reading needs 15 months: 3 for an average, then 12 before it
+    expect(sahmRule(rates.slice(0, 14))).toEqual([]);
+    // A fall below the year's low reads negative: 3.7 less Feb's (4 + 3.7 + 3.7) / 3 = 3.8
+    expect(sahmRule(pts(...steady, ['2026-01-01', 3.7], ['2026-02-01', 3.7], ['2026-03-01', 3.7]))).toEqual(pts(['2026-03-01', -0.1]));
   });
 
   it('works out land’s share of land and dwellings, where both have a year', () => {
@@ -390,6 +410,7 @@ describe('cycleSignSources', () => {
       { name: 'Cycle signs: US Treasury yields', latest: null, limitDays: 10 },
       { name: 'Cycle signs: ABS national balance sheet', latest: null, limitDays: 575 },
       { name: 'Cycle signs: ABS household balance sheet', latest: null, limitDays: 575 },
+      { name: 'Cycle signs: ABS labour force', latest: null, limitDays: MAX_AGE_DAYS.unemployment_rate },
     ]);
   });
 });

@@ -2,6 +2,15 @@
 
 ## December 2026 - Late-cycle signs
 
+### /cycle shows the late-cycle signs: part D, the Sahm rule (24 Dec)
+- **What:** an "Unemployment" group at the end of the late-cycle signs: a gauge of the Sahm rule, with a small chart of the reading since 1979 beside it.
+  - **The rule:** the 3-month average unemployment rate less its lowest 3-month average of the previous 12 months. A rise of 0.5 points has marked US recessions.
+  - **Now:** 0.65 in Nov 2026, at or above 0.5 since Oct 2026. Unemployment was 4.8%, up from 4.1% in Jan 2026.
+  - **What it can't do, said on the gauge:** it confirms a downturn once it has started and doesn't predict one. In Australia it has also crossed 0.5 briefly with no downturn, in 1986, 1987, 2013 and 2014.
+- **Where the figures come from:** the ABS's Labour Force, Table 1 (seasonally adjusted), a spreadsheet the site reads itself once a day. The reading is worked out on the site from today's revised figures, so it can differ from versions built from figures as first published.
+- **Neutral by design:** the gauge has no traffic-light colours, so it can't read as a second verdict beside the dashboard's meter.
+- **No score change:** display only. **`/audit`:** one new line, with the same limit as the score's unemployment rate.
+
 ### /cycle shows the late-cycle signs: part C, land (24 Dec)
 - **What:** a "Land" group at the end of the late-cycle signs.
   - **Value of all land** in Australia, at 30 June each year since 1989: $11.4 trillion in 2026, up 9.0% on a year earlier. Each year's change sits underneath as thin bars, so the falls show: 1991–92 after the 1989 peak, 2009 after the 2008 top, and 2011–12 and 2019 between peaks.
@@ -28,7 +37,7 @@
 - **Where the figures come from:** the site reads each publisher's spreadsheet itself, at most once a day. Nothing goes through n8n or the database, so there's nothing to import.
 - **No score change:** it's display only. Nothing in the scoring code reads it, and a test keeps it that way.
 - **`/audit`:** four new lines check that each publisher's file is still being read and is up to date.
-- **Still to come:** part D (the Sahm rule), its own PR. Parts B and C are above.
+- **Parts B, C and D** followed the same day, each its own PR (above).
 
 ## December 2026 - Household debt feed
 

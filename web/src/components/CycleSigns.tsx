@@ -9,6 +9,7 @@
 import type { ReactNode } from 'react';
 import { InfoTip } from './InfoTip';
 import { LastCycleTops, ThisCycleTops, TopsKey } from './OrderOfTops';
+import { SahmGauge } from './SahmGauge';
 import { SignChart, type ChartMark } from './SignChart';
 import { Card } from './ui';
 import { COLORS } from '@/lib/theme';
@@ -22,6 +23,7 @@ import {
   logScale,
   monthlyWithExtremes,
   pastYear,
+  sahmRule,
   thisCycleTops,
   type CycleSigns,
 } from '@/lib/cycle-signs';
@@ -633,6 +635,69 @@ function LandShare({ points }: { points: DatedValue[] }) {
   );
 }
 
+function Sahm({ rates }: { rates: DatedValue[] }) {
+  const readings = sahmRule(rates);
+  const latest = readings[readings.length - 1];
+  const rate = rates[rates.length - 1];
+  // Where the current spell at or above 0.5 began, if it's in one
+  let since = readings.length;
+  while (since > 0 && readings[since - 1].value >= 0.5) since--;
+  const over = since < readings.length ? readings[since] : null;
+  const year = pastYear(rates, 0.2);
+  // Whole-point ticks, from just below the lowest reading: an automatic range
+  // would run from −2 for a low of −0.34 and squash the 0.5 line
+  const values = readings.map((p) => p.value);
+  const top = Math.max(1, Math.ceil(Math.max(...values, 0)));
+  const scale = {
+    domain: [Math.min(0, Math.floor(Math.min(...values, 0) * 2) / 2), top] as [number, number],
+    ticks: Array.from({ length: top + 1 }, (_, i) => i),
+  };
+  return (
+    <Sign
+      title="The Sahm rule"
+      sub="Australia · from the unemployment rate, seasonally adjusted · monthly"
+      meaning="Confirms a downturn once it has started; doesn’t predict one. It’s how far the 3-month average unemployment rate has risen above its lowest in the previous year. A rise of 0.5 points has marked US recessions, the data the rule was built on."
+      lastTime="In Australia the reading passed 0.5 in 1982–83, 1990–93, 2001–02, 2009–10 and 2020–21: after the 1989 peak and the 2008 top, and in the recessions and slowdowns between. It also crossed briefly, for a month or three, in 1986, 1987, 2013 and 2014. These figures use today’s revised data; worked out from the figures as first published, they can differ."
+      missing={latest && rate ? null : unavailable('ABS', 'Labour Force Table 1')}
+      source={
+        <Source>
+          <Link href={SOURCE_PAGES.labourForce}>ABS, Labour Force, Australia</Link>, Table 1 ({SERIES_IDS.unemployment}, seasonally adjusted), a
+          spreadsheet. The reading is worked out here from the monthly rate.
+        </Source>
+      }
+    >
+      {latest && rate && (
+        <>
+          <Stat
+            value={latest.value.toFixed(2)}
+            when={month(latest.date)}
+            note={over ? `at or above the rule’s 0.5 line since ${month(over.date)}` : 'below the rule’s 0.5 line'}
+          />
+          <div className="grid items-center gap-x-10 gap-y-5 md:grid-cols-[16rem_minmax(0,1fr)]">
+            <div className="space-y-1.5">
+              <SahmGauge value={latest.value} when={month(latest.date)} />
+              <p className="text-xs leading-relaxed text-tertiary">
+                Unemployment: {pct1(rate.value)} in {month(rate.date)},{' '}
+                {year ? `${year.dir} from ${pct1(year.from.value)} in ${month(year.from.date)}` : 'little changed over the past year'}.
+              </p>
+            </div>
+            <SignChart
+              lines={[{ name: 'Sahm-rule reading', points: readings, tone: 'accent' }]}
+              format="plain"
+              size="sm"
+              baseline={0}
+              threshold={{ value: 0.5, label: '0.5' }}
+              zones={PAST_PEAKS}
+              scale={scale}
+              label={`The Sahm-rule reading each month since ${readings[0].date.slice(0, 4)}, with the rule's 0.5 line drawn across. Latest ${latest.value.toFixed(2)} in ${month(latest.date)}.`}
+            />
+          </div>
+        </>
+      )}
+    </Sign>
+  );
+}
+
 export function LateCycleSigns({ signs }: { signs: CycleSigns }) {
   return (
     <section aria-labelledby="late-cycle-signs" className="space-y-2.5">
@@ -666,6 +731,9 @@ export function LateCycleSigns({ signs }: { signs: CycleSigns }) {
       <Group title="Land">
         <LandValue points={signs.landValue} />
         <LandShare points={signs.landShare} />
+      </Group>
+      <Group title="Unemployment">
+        <Sahm rates={signs.unemployment} />
       </Group>
     </section>
   );
