@@ -11,12 +11,18 @@
 // be read leaves its sign empty, and the page says so: no gap is ever filled,
 // and no series mixes sources.
 //
+// Two closed histories are committed in history/, each with its source: the
+// RBA's archived 10-year yield before June 2013, and the US Treasury's yield
+// curve before 2026. The site reads everything after them live.
+//
 // No server-only import, so the parsing is unit-testable. fetchCycleSigns is
 // only called from server pages.
 
 import { MAX_AGE_DAYS, type SiteSource } from './feed-health';
 import type { DatedValue } from './location-facts';
 import { decodeXml, excelDate, readXlsx, type Cell, type Workbook } from './xlsx';
+import RBA_10_YEAR from './history/rba-10-year-1969-2013.json';
+import US_CURVE from './history/us-10y-2y-1990-2025.json';
 
 export interface CycleSigns {
   /** XHB, State Street's US homebuilders fund: net asset value a unit, daily. */
@@ -32,6 +38,23 @@ export interface CycleSigns {
   gold: DatedValue[];
   silver: DatedValue[];
   brent: DatedValue[];
+  /** RBA D1: housing credit, growth over 12 months, %, monthly from Aug 1977. */
+  housingCredit: DatedValue[];
+  /** RBA D1: investor housing credit, growth over 12 months, %, monthly from Jan 1991. */
+  investorCredit: DatedValue[];
+  /** RBA F1.1: 90-day bank bills, the month's average, %, from Jun 1969. */
+  bills: DatedValue[];
+  /** Readings left out of `bills` as placeholders (placeholderZeros), so the page can say so. */
+  billsLeftOut: DatedValue[];
+  /** The RBA's 10-year government bond yield, %, monthly from Jul 1969: the
+   *  archive to May 2013, then F2.1. Empty when F2.1 can't be read. */
+  tenYear: DatedValue[];
+  /** Australia's yield curve: the 10-year yield less 90-day bills, in points. */
+  auCurve: DatedValue[];
+  /** The US Treasury's 10-year less 2-year yield, monthly averages from 1990, in points. */
+  usCurve: DatedValue[];
+  /** The same each trading day, for the years read live. */
+  usCurveDaily: DatedValue[];
 }
 
 export type SignKey = keyof CycleSigns;
@@ -48,12 +71,25 @@ export const SOURCE_PAGES = {
   activity: `${ABS}/industry/building-and-construction/building-activity-australia/latest-release`,
   worldBank: 'https://www.worldbank.org/en/research/commodity-markets',
   xhb: 'https://www.ssga.com/library-content/products/fund-data/etfs/us/navhist-us-en-xhb.xlsx',
+  rbaCredit: 'https://www.rba.gov.au/statistics/tables/csv/d1-data.csv',
+  rbaMoneyMarket: 'https://www.rba.gov.au/statistics/tables/csv/f1.1-data.csv',
+  rbaBonds: 'https://www.rba.gov.au/statistics/tables/csv/f2.1-data.csv',
+  rbaBondsArchive: 'https://www.rba.gov.au/statistics/tables/xls-hist/f02histhist.xls',
+  treasury: 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve',
 } as const;
+
+/** One year of the US Treasury's daily par yield curve, as a CSV file. */
+export const treasuryCsv = (year: number) =>
+  `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${year}/all?type=daily_treasury_yield_curve&field_tdr_date_value=${year}&page&_format=csv`;
 
 export const SERIES_IDS = {
   approvals: 'A422070J', // Building Approvals, Table 6: total dwellings, seasonally adjusted
   commenced: 'A83801544L', // Building Activity, Table 33: all dwellings, seasonally adjusted
   houses: 'A83794272C', // Building Activity, Table 33: new houses, original
+  housingCredit: 'DGFACH12', // D1: housing credit, 12-month growth, seasonally adjusted
+  investorCredit: 'DGFACIH12', // D1: investor housing credit, 12-month growth, seasonally adjusted
+  bills: 'FIRMMBAB90', // F1.1: 90-day bank accepted bills, monthly average
+  tenYear: 'FCMYGBAG10', // F2.1, and the archived F2: 10-year government bond yield
 } as const;
 
 /** The files' names, which stay the same from release to release. Anchored to
@@ -155,6 +191,133 @@ export function navSeries(book: Workbook): DatedValue[] {
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** One line of a CSV file. Fields may be quoted, with "" for a quote inside. */
+export function csvCells(line: string): string[] {
+  const cells: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted && ch === '"' && line[i + 1] === '"') {
+      cell += '"';
+      i++;
+    } else if (ch === '"') {
+      quoted = !quoted;
+    } else if (ch === ',' && !quoted) {
+      cells.push(cell);
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  cells.push(cell);
+  return cells;
+}
+
+const csvLines = (text: string) => text.replace(/^\uFEFF/, '').split(/\r?\n/);
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+/** '30/09/1976' or '31-May-2013' → '1976-09-30' */
+function rbaDate(text: string): string | null {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : dayMonthYear(text);
+}
+
+/** One series from an RBA statistical table's CSV, by its series ID. Dated the
+ *  1st of the month, as the ABS figures are. */
+export function rbaSeries(csv: string, id: string): DatedValue[] {
+  const lines = csvLines(csv);
+  const head = lines.findIndex((l) => l.startsWith('Series ID,'));
+  const col = head < 0 ? -1 : csvCells(lines[head]).indexOf(id);
+  if (col < 1) return [];
+  const out: DatedValue[] = [];
+  for (const line of lines.slice(head + 1)) {
+    const cells = csvCells(line);
+    const date = rbaDate(cells[0] ?? '');
+    const value = num(cells[col] ?? null);
+    if (date && value !== null) out.push({ date: firstOfMonth(date), value });
+  }
+  return out;
+}
+
+/** The 10-year less the 2-year yield on each day of one of the Treasury's
+ *  yearly yield-curve CSVs, oldest first. The columns vary from year to year,
+ *  so they're found by their headings. */
+export function treasurySpread(csv: string): DatedValue[] {
+  const lines = csvLines(csv).filter((l) => l.trim() !== '');
+  const head = csvCells(lines[0] ?? '').map((h) => h.trim());
+  const [two, ten] = [head.indexOf('2 Yr'), head.indexOf('10 Yr')];
+  if (head[0] !== 'Date' || two < 0 || ten < 0) return [];
+  const out: DatedValue[] = [];
+  for (const line of lines.slice(1)) {
+    const cells = csvCells(line);
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(cells[0]?.trim() ?? '');
+    const [short, long] = [num(cells[two] ?? null), num(cells[ten] ?? null)];
+    if (m && short !== null && long !== null) out.push({ date: `${m[3]}-${m[1]}-${m[2]}`, value: round2(long - short) });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Daily readings → each month's average, dated the 1st, to 2 decimal places. */
+export function monthlyAverage(points: DatedValue[]): DatedValue[] {
+  const months = new Map<string, number[]>();
+  for (const p of points) {
+    const key = firstOfMonth(p.date);
+    const list = months.get(key) ?? [];
+    list.push(p.value);
+    months.set(key, list);
+  }
+  return [...months]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, values]) => ({ date, value: round2(values.reduce((sum, v) => sum + v, 0) / values.length) }));
+}
+
+/** One series less another, month by month, where both have a reading. */
+export function difference(a: DatedValue[], b: DatedValue[]): DatedValue[] {
+  const other = new Map(b.map((p) => [p.date, p.value]));
+  return a.flatMap((p) => {
+    const v = other.get(p.date);
+    return v === undefined ? [] : [{ date: p.date, value: round2(p.value - v) }];
+  });
+}
+
+/** Readings of exactly 0 between two months above 1%. F1.1 shows one for
+ *  Nov 1969, between 5.60 and 5.65: a placeholder for a month with no figure,
+ *  not a rate. Drawn, it would show bills falling to nothing for a month, and
+ *  a spike in the yield curve. The lowest real reading, 0.01 in 2021, came
+ *  between others near zero, so it isn't caught. */
+export function placeholderZeros(points: DatedValue[]): DatedValue[] {
+  return points.filter((p, i) => p.value === 0 && (points[i - 1]?.value ?? 0) > 1 && (points[i + 1]?.value ?? 0) > 1);
+}
+
+/** A closed history, then the live figures from after it ends. */
+export function continueHistory(history: DatedValue[], live: DatedValue[]): DatedValue[] {
+  const end = history[history.length - 1]?.date ?? '';
+  return [...history, ...live.filter((p) => p.date > end)];
+}
+
+/** A committed history file's rows, [date, value]. */
+function historyRows(data: unknown): DatedValue[] {
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((row) =>
+    Array.isArray(row) && typeof row[0] === 'string' && typeof row[1] === 'number' ? [{ date: row[0], value: row[1] }] : [],
+  );
+}
+
+/** The RBA's archived 10-year yield, Jul 1969 to May 2013 (history/, with its source). */
+export const TEN_YEAR_HISTORY = historyRows(RBA_10_YEAR.data);
+/** The US 10-year less 2-year, monthly averages, 1990 to 2025 (history/, with its source). */
+export const US_CURVE_HISTORY = historyRows(US_CURVE.data);
+
+/** The years after the US history ends, each read live from its own file.
+ *  The list grows by one a year; the history can be extended to shorten it. */
+export function liveTreasuryYears(now: Date): number[] {
+  const first = Number((US_CURVE_HISTORY[US_CURVE_HISTORY.length - 1]?.date ?? '1989').slice(0, 4)) + 1;
+  const years: number[] = [];
+  for (let y = first; y <= now.getUTCFullYear(); y++) years.push(y);
+  return years;
+}
+
 // ---------- what the page shows ----------
 
 /** The highest point on or after `from` (the earliest, if it was reached more
@@ -171,6 +334,26 @@ export function gapBelow(high: number, latest: number, unit: 'pct' | 'pts'): str
   if (unit === 'pts') return latest - high > -0.2 ? null : `−${(high - latest).toFixed(1)} pts`;
   const pct = (latest / high - 1) * 100;
   return pct > -2 ? null : `−${Math.abs(pct).toFixed(1)}%`;
+}
+
+/** How the latest reading compares with the year before it: up from that
+ *  year's low or down from its high (the later, if it was reached twice),
+ *  whichever it has moved further from. Null when it has moved less than
+ *  `steady` either way. */
+export function pastYear(points: DatedValue[], steady: number): { dir: 'up' | 'down'; from: DatedValue } | null {
+  const latest = points[points.length - 1];
+  if (!latest) return null;
+  const yearBefore = `${Number(latest.date.slice(0, 4)) - 1}${latest.date.slice(4)}`;
+  const year = points.filter((p) => p.date >= yearBefore && p.date < latest.date);
+  if (!year.length) return null;
+  let [lo, hi] = [year[0], year[0]];
+  for (const p of year) {
+    if (p.value <= lo.value) lo = p;
+    if (p.value >= hi.value) hi = p;
+  }
+  const [rise, fall] = [latest.value - lo.value, hi.value - latest.value];
+  if (Math.max(rise, fall) < steady) return null;
+  return rise >= fall ? { dir: 'up', from: lo } : { dir: 'down', from: hi };
 }
 
 /** A long daily series cut to one reading a month (each month's last), keeping
@@ -238,6 +421,8 @@ export function thisCycleTops(s: CycleSigns): TopRow[] {
     ['US builders’ shares', s.xhb, 'pct', 'State Street'],
     ['Dwelling approvals', s.approvals, 'pct', 'ABS'],
     ['Dwellings commenced', s.commenced, 'pct', 'ABS'],
+    ['Housing credit growth', s.housingCredit, 'pts', 'RBA'],
+    ['Investor credit growth', s.investorCredit, 'pts', 'RBA'],
     ['Gold', s.gold, 'pct', 'World Bank'],
     ['Silver', s.silver, 'pct', 'World Bank'],
     ['Copper', s.copper, 'pct', 'World Bank'],
@@ -270,6 +455,14 @@ export function cycleSignSources(s: CycleSigns): SiteSource[] {
     { name: 'Cycle signs: ABS building activity', latest: newestOf(s.commenced, s.houses), limitDays: 250 },
     // Monthly, out in the first days of the month after next: 65 days at most
     { name: 'Cycle signs: World Bank prices', latest: newestOf(s.copper, s.gold, s.silver, s.brent), limitDays: 80 },
+    // The same monthly release as the score's credit growth
+    { name: 'Cycle signs: RBA credit (D1)', latest: newestOf(s.housingCredit, s.investorCredit), limitDays: MAX_AGE_DAYS.credit_growth },
+    // A month's average, out on the first working day of the next: 62 days at most
+    { name: 'Cycle signs: RBA bank bills (F1.1)', latest: newestOf(s.bills), limitDays: 75 },
+    // Month-end yields, out in the first week of the next month: 66 days at most
+    { name: 'Cycle signs: RBA bond yields (F2.1)', latest: newestOf(s.tenYear), limitDays: 80 },
+    // Each trading day, like XHB
+    { name: 'Cycle signs: US Treasury yields', latest: newestOf(s.usCurveDaily), limitDays: 10 },
   ];
 }
 
@@ -301,16 +494,26 @@ async function workbook(url: string | null): Promise<Workbook | null> {
   }
 }
 
+async function text(url: string): Promise<string | null> {
+  const res = await download(url);
+  if (!res) return null;
+  try {
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
 async function linkFrom(page: string, file: RegExp): Promise<string | null> {
   const res = await download(page);
   return res ? findLink(await res.text(), file, page) : null;
 }
 
 /** A sign that fails to parse is left empty, like one that failed to download. */
-function read(book: Workbook | null, parse: (b: Workbook) => DatedValue[]): DatedValue[] {
-  if (!book) return [];
+function read<T>(source: T | null, parse: (s: T) => DatedValue[]): DatedValue[] {
+  if (source === null) return [];
   try {
-    return parse(book);
+    return parse(source);
   } catch {
     return [];
   }
@@ -318,13 +521,25 @@ function read(book: Workbook | null, parse: (b: Workbook) => DatedValue[]): Date
 
 /** Every sign, each straight from its publisher. Never throws: a source that
  *  can't be reached or read comes back empty. */
-export async function fetchCycleSigns(): Promise<CycleSigns> {
-  const [approvals, activity, prices, nav] = await Promise.all([
+export async function fetchCycleSigns(now = new Date()): Promise<CycleSigns> {
+  const [approvals, activity, prices, nav, credit, moneyMarket, bonds, ...treasury] = await Promise.all([
     linkFrom(SOURCE_PAGES.approvals, FILE_PATTERNS.approvals).then(workbook),
     linkFrom(SOURCE_PAGES.activity, FILE_PATTERNS.activity).then(workbook),
     linkFrom(SOURCE_PAGES.worldBank, FILE_PATTERNS.worldBank).then(workbook),
     workbook(SOURCE_PAGES.xhb),
+    text(SOURCE_PAGES.rbaCredit),
+    text(SOURCE_PAGES.rbaMoneyMarket),
+    text(SOURCE_PAGES.rbaBonds),
+    ...liveTreasuryYears(now).map((year) => text(treasuryCsv(year))),
   ]);
+  const billsRead = read(moneyMarket, (t) => rbaSeries(t, SERIES_IDS.bills));
+  const billsLeftOut = placeholderZeros(billsRead);
+  const bills = billsRead.filter((p) => !billsLeftOut.includes(p));
+  // The archive stops in May 2013, so without F2.1 the curve would have no
+  // recent end, and it's left out rather than shown ending in 2013
+  const bondsLive = read(bonds, (t) => rbaSeries(t, SERIES_IDS.tenYear));
+  const tenYear = bondsLive.length ? continueHistory(TEN_YEAR_HISTORY, bondsLive) : [];
+  const usCurveDaily = treasury.flatMap((t) => read(t, treasurySpread));
   return {
     xhb: read(nav, navSeries),
     approvals: read(approvals, (b) => absSeries(b, SERIES_IDS.approvals)),
@@ -334,5 +549,13 @@ export async function fetchCycleSigns(): Promise<CycleSigns> {
     gold: read(prices, (b) => worldBankSeries(b, WORLD_BANK_COLUMNS.gold)),
     silver: read(prices, (b) => worldBankSeries(b, WORLD_BANK_COLUMNS.silver)),
     brent: read(prices, (b) => worldBankSeries(b, WORLD_BANK_COLUMNS.brent)),
+    housingCredit: read(credit, (t) => rbaSeries(t, SERIES_IDS.housingCredit)),
+    investorCredit: read(credit, (t) => rbaSeries(t, SERIES_IDS.investorCredit)),
+    bills,
+    billsLeftOut,
+    tenYear,
+    auCurve: difference(tenYear, bills),
+    usCurve: usCurveDaily.length ? continueHistory(US_CURVE_HISTORY, monthlyAverage(usCurveDaily)) : [],
+    usCurveDaily,
   };
 }

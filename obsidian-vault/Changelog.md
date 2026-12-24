@@ -2,6 +2,16 @@
 
 ## December 2026 - Late-cycle signs
 
+### /cycle shows the late-cycle signs: part B, credit and rates (24 Dec)
+- **What:** a "Credit and rates" group between Building and Commodities.
+  - **Housing credit growth** since 1977, and investors' since 1991, from the RBA. Both join the order of tops, measured in points off their high since 2009.
+  - **The yield curve** for Australia (the 10-year bond less 90-day bills, since 1969) and the US (the 10-year Treasury less the 2-year, since 1990), with inverted spells filled. Australia's has inverted far more often than it has peaked, and the hint says so.
+  - **Interest rates:** 90-day bank bills since 1969, with the peaks near 1974, 1989 and 2008 marked. The cash rate target only starts in 1990, which is why this uses bills.
+- **Where the figures come from:** the RBA's and the US Treasury's own CSV files, read by the site once a day, plus two histories saved in the repo (`web/src/lib/history/`) for the years those files don't reach. Nothing goes through n8n or the database.
+- **Left out, and said on the page:** F1.1 shows bank bills as 0.00 for Nov 1969, between 5.60 and 5.65. It's a placeholder, not a rate, and drawn it made the yield curve spike.
+- **Research note corrected:** Australia's curve also inverted in 1970–71 with no peak. The note had missed it.
+- **No score change:** display only, as before. **`/audit`:** four new lines, one for each new file.
+
 ### /cycle shows the late-cycle signs: part A (24 Dec)
 - **Why:** the cycle clock says where Anderson's 18-year cycle should be, but not what the market is doing. These are the signs he and Akhil Patel watch near a peak, each from its publisher's own figures. The research behind them, with every source, is `Research 2026-12-23 (Cycle leading indicators).md`.
 - **What:** a "Late-cycle signs" section under the cycle clock.
@@ -11,7 +21,7 @@
 - **Where the figures come from:** the site reads each publisher's spreadsheet itself, at most once a day. Nothing goes through n8n or the database, so there's nothing to import.
 - **No score change:** it's display only. Nothing in the scoring code reads it, and a test keeps it that way.
 - **`/audit`:** four new lines check that each publisher's file is still being read and is up to date.
-- **Still to come:** part B (credit and interest rates), part C (land values) and part D (the Sahm rule), each its own PR.
+- **Still to come:** part C (land values) and part D (the Sahm rule), each its own PR. Part B is above.
 
 ## December 2026 - Household debt feed
 

@@ -24,7 +24,7 @@ import { isoToTs, niceScale, tsToIso } from '@/lib/format';
 import type { DatedValue } from '@/lib/location-facts';
 
 /** How values read. Functions can't cross from the server page, so it sends a name. */
-export type SignFormat = 'count' | 'usd' | 'usd2' | 'pct' | 'pts' | 'trillion' | 'plain';
+export type SignFormat = 'count' | 'usd' | 'usd2' | 'pct' | 'pct2' | 'pts' | 'trillion' | 'plain';
 
 const whole = (v: number) => Math.round(v).toLocaleString('en-AU');
 const signed = (v: number, text: string) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${text}`;
@@ -35,6 +35,7 @@ const FORMATS: Record<SignFormat, { value: (v: number) => string; tick: (v: numb
   usd: { value: (v) => `$${whole(v)}`, tick: compact },
   usd2: { value: (v) => `$${v.toFixed(2)}`, tick: compact },
   pct: { value: (v) => `${v.toFixed(1)}%`, tick: (v) => `${v}%` },
+  pct2: { value: (v) => `${v.toFixed(2)}%`, tick: (v) => `${v}%` },
   pts: { value: (v) => signed(v, Math.abs(v).toFixed(2)), tick: (v) => signed(v, String(Math.abs(v))) },
   trillion: { value: (v) => `$${(v / 1000).toFixed(1)}t`, tick: (v) => (v ? `${v / 1000}t` : '0') },
   plain: { value: (v) => v.toFixed(2), tick: (v) => String(v) },
