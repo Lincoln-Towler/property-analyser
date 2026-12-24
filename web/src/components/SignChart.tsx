@@ -8,6 +8,7 @@
 
 import {
   Area,
+  Bar,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -74,6 +75,14 @@ export interface ChartZone {
   label: string;
 }
 
+/** Thin bars in a strip under the chart, in %, such as each year's change. */
+export interface ChartBars {
+  name: string;
+  points: DatedValue[];
+}
+
+const signedPct = (v: number, digits: number) => signed(v, `${Math.abs(v).toFixed(digits)}%`);
+
 /** Ticks on 1 January, every 1, 2, 4, 5 or 10 years: few enough to fit a phone. */
 function yearTicks(minTs: number, maxTs: number, maxTicks = 6): number[] {
   const first = new Date(minTs).getUTCFullYear() + 1;
@@ -129,6 +138,79 @@ function MarkLabel({ viewBox, text, side }: LabelBox & { text: string; side: Cha
   );
 }
 
+/** The bar strip: the chart's time axis and peak shading, a zero line, and
+ *  a range fitted to the nearest 5%, so small changes still show. */
+function BarStrip({
+  bars,
+  minTs,
+  maxTs,
+  ticks,
+  zones,
+  cadence,
+}: {
+  bars: ChartBars;
+  minTs: number;
+  maxTs: number;
+  ticks: number[];
+  zones: readonly ChartZone[];
+  cadence: SignCadence;
+}) {
+  const data = bars.points.map((p) => ({ t: isoToTs(p.date), v: p.value }));
+  const values = bars.points.map((p) => p.value);
+  const lo = Math.min(0, Math.floor(Math.min(...values) / 5) * 5);
+  const hi = Math.max(0, Math.ceil(Math.max(...values) / 5) * 5);
+  const yTicks = niceScale([...values, 0], 2).ticks.filter((t) => t >= lo && t <= hi);
+  return (
+    <div className="h-20 sm:h-24">
+      <ResponsiveContainer>
+        <ComposedChart data={data} margin={{ top: 8, right: 58, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke={COLORS.grid} vertical={false} />
+          {zones.map((z) => (
+            <ReferenceArea
+              key={z.label}
+              x1={Math.max(isoToTs(z.from), minTs)}
+              x2={Math.min(isoToTs(z.to), maxTs)}
+              fill="#ffffff"
+              fillOpacity={0.08}
+              stroke="none"
+              ifOverflow="visible"
+            />
+          ))}
+          <XAxis
+            dataKey="t"
+            type="number"
+            scale="time"
+            domain={[minTs, maxTs]}
+            ticks={ticks}
+            tickFormatter={(t: number) => String(new Date(t).getUTCFullYear())}
+            tick={AXIS_TICK}
+            tickMargin={6}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            tick={AXIS_TICK}
+            axisLine={false}
+            tickLine={false}
+            width={44}
+            domain={[lo, hi]}
+            ticks={yTicks}
+            tickFormatter={(v: number) => signedPct(v, 0)}
+          />
+          <ReferenceLine y={0} stroke="rgba(255, 255, 255, 0.28)" />
+          <Tooltip
+            {...TOOLTIP_STYLE}
+            cursor={{ fill: 'rgba(255, 255, 255, 0.06)' }}
+            labelFormatter={(t: number) => fmtWhen(tsToIso(t), cadence)}
+            formatter={(v: number) => [signedPct(v, 1), bars.name]}
+          />
+          <Bar dataKey="v" name={bars.name} fill={COLORS.accent} barSize={4} isAnimationActive={false} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 export function SignChart({
   lines,
   format,
@@ -141,6 +223,7 @@ export function SignChart({
   baseline,
   threshold,
   fillBelowZero = false,
+  bars,
   size = 'md',
   label,
 }: {
@@ -160,6 +243,8 @@ export function SignChart({
   threshold?: { value: number; label: string };
   /** Fill the first line's spells below zero, as for an inverted yield curve. */
   fillBelowZero?: boolean;
+  /** A strip of thin bars underneath, on the same time axis, which then carries the years. */
+  bars?: ChartBars;
   size?: 'md' | 'sm';
   /** What the chart shows, for screen readers. */
   label: string;
@@ -198,119 +283,131 @@ export function SignChart({
     nudges[1 - upper] = 7;
   }
 
-  const visibleZones = zones.filter((z) => isoToTs(z.to) > minTs && isoToTs(z.from) < maxTs);
+  // A peak is shaded when at least half of it is on the chart: a sliver at
+  // the edge, as 1988–89 would be on a chart from mid-1989, says little
+  const visibleZones = zones.filter((z) => {
+    const [from, to] = [isoToTs(z.from), isoToTs(z.to)];
+    return Math.min(to, maxTs) - Math.max(from, minTs) >= (to - from) / 2;
+  });
+  const xTicks = yearTicks(minTs, maxTs, size === 'md' ? 6 : 4);
 
   return (
-    <div role="img" aria-label={label} className={`w-full ${size === 'md' ? 'h-52 sm:h-60' : 'h-40 sm:h-44'}`}>
-      <ResponsiveContainer>
-        <ComposedChart data={data} margin={{ top: 22, right: 58, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke={COLORS.grid} vertical={false} />
-          {visibleZones.map((z) => (
-            <ReferenceArea
-              key={z.label}
-              x1={Math.max(isoToTs(z.from), minTs)}
-              x2={Math.min(isoToTs(z.to), maxTs)}
-              fill="#ffffff"
-              fillOpacity={0.08}
-              stroke="none"
-              ifOverflow="visible"
-              label={{ value: z.label, position: 'insideTop', offset: -16, fill: COLORS.secondary, fontSize: 11 }}
+    <div role="img" aria-label={label} className="w-full">
+      <div className={size === 'md' ? 'h-52 sm:h-60' : 'h-40 sm:h-44'}>
+        <ResponsiveContainer>
+          <ComposedChart data={data} margin={{ top: 22, right: 58, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke={COLORS.grid} vertical={false} />
+            {visibleZones.map((z) => (
+              <ReferenceArea
+                key={z.label}
+                x1={Math.max(isoToTs(z.from), minTs)}
+                x2={Math.min(isoToTs(z.to), maxTs)}
+                fill="#ffffff"
+                fillOpacity={0.08}
+                stroke="none"
+                ifOverflow="visible"
+                label={{ value: z.label, position: 'insideTop', offset: -16, fill: COLORS.secondary, fontSize: 11 }}
+              />
+            ))}
+            <XAxis
+              dataKey="t"
+              type="number"
+              scale="time"
+              domain={[minTs, maxTs]}
+              ticks={xTicks}
+              tickFormatter={(t: number) => String(new Date(t).getUTCFullYear())}
+              tick={AXIS_TICK}
+              tickMargin={6}
+              axisLine={false}
+              tickLine={false}
+              hide={Boolean(bars)}
             />
-          ))}
-          <XAxis
-            dataKey="t"
-            type="number"
-            scale="time"
-            domain={[minTs, maxTs]}
-            ticks={yearTicks(minTs, maxTs, size === 'md' ? 6 : 4)}
-            tickFormatter={(t: number) => String(new Date(t).getUTCFullYear())}
-            tick={AXIS_TICK}
-            tickMargin={6}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            tick={AXIS_TICK}
-            axisLine={false}
-            tickLine={false}
-            width={44}
-            scale={log ? 'log' : 'auto'}
-            domain={y.domain}
-            ticks={y.ticks}
-            allowDataOverflow={log}
-            tickFormatter={tick}
-          />
-          {baseline !== undefined && <ReferenceLine y={baseline} stroke="rgba(255, 255, 255, 0.28)" />}
-          {threshold && (
-            <ReferenceLine
-              y={threshold.value}
-              stroke={COLORS.primary}
-              strokeOpacity={0.7}
-              strokeDasharray="4 4"
-              label={{ value: threshold.label, position: 'insideTopLeft', fill: COLORS.secondary, fontSize: 11 }}
+            <YAxis
+              tick={AXIS_TICK}
+              axisLine={false}
+              tickLine={false}
+              width={44}
+              scale={log ? 'log' : 'auto'}
+              domain={y.domain}
+              ticks={y.ticks}
+              allowDataOverflow={log}
+              tickFormatter={tick}
             />
-          )}
-          <Tooltip
-            {...TOOLTIP_STYLE}
-            labelFormatter={(t: number) => fmtWhen(tsToIso(t), cadence)}
-            formatter={(v: number, name: string) => [fmt.value(v), name]}
-          />
-          {fillBelowZero && (
-            <Area
-              type="linear"
-              dataKey="below"
-              baseValue={0}
-              fill={COLORS.accent}
-              fillOpacity={0.35}
-              stroke="none"
-              tooltipType="none"
-              connectNulls
-              isAnimationActive={false}
+            {baseline !== undefined && <ReferenceLine y={baseline} stroke="rgba(255, 255, 255, 0.28)" />}
+            {threshold && (
+              <ReferenceLine
+                y={threshold.value}
+                stroke={COLORS.primary}
+                strokeOpacity={0.7}
+                strokeDasharray="4 4"
+                label={{ value: threshold.label, position: 'insideTopLeft', fill: COLORS.secondary, fontSize: 11 }}
+              />
+            )}
+            <Tooltip
+              {...TOOLTIP_STYLE}
+              labelFormatter={(t: number) => fmtWhen(tsToIso(t), cadence)}
+              formatter={(v: number, name: string) => [fmt.value(v), name]}
             />
-          )}
-          {shown
-            .map((l, i) => ({ l, i }))
-            .reverse()
-            .map(({ l, i }) => (
-              <Line
-                key={l.name}
+            {fillBelowZero && (
+              <Area
                 type="linear"
-                dataKey={`v${i}`}
-                name={l.name}
-                stroke={colour(l)}
-                strokeWidth={i === 0 ? 2 : 1.5}
-                dot={false}
+                dataKey="below"
+                baseValue={0}
+                fill={COLORS.accent}
+                fillOpacity={0.35}
+                stroke="none"
+                tooltipType="none"
                 connectNulls
                 isAnimationActive={false}
               />
+            )}
+            {shown
+              .map((l, i) => ({ l, i }))
+              .reverse()
+              .map(({ l, i }) => (
+                <Line
+                  key={l.name}
+                  type="linear"
+                  dataKey={`v${i}`}
+                  name={l.name}
+                  stroke={colour(l)}
+                  strokeWidth={i === 0 ? 2 : 1.5}
+                  dot={false}
+                  connectNulls
+                  isAnimationActive={false}
+                />
+              ))}
+            {marks.map((m) => (
+              <ReferenceDot
+                key={`${m.date}-${m.label}`}
+                x={isoToTs(m.date)}
+                y={m.value}
+                r={4}
+                fill="none"
+                stroke={COLORS.primary}
+                strokeWidth={1.5}
+                ifOverflow="visible"
+                label={<MarkLabel text={m.label} side={m.side} />}
+              />
             ))}
-          {marks.map((m) => (
-            <ReferenceDot
-              key={`${m.date}-${m.label}`}
-              x={isoToTs(m.date)}
-              y={m.value}
-              r={4}
-              fill="none"
-              stroke={COLORS.primary}
-              strokeWidth={1.5}
-              ifOverflow="visible"
-              label={<MarkLabel text={m.label} side={m.side} />}
-            />
-          ))}
-          {ends.map((p, i) => (
-            <ReferenceDot
-              key={`end-${shown[i].name}`}
-              x={isoToTs(p.date)}
-              y={p.value}
-              r={4}
-              fill={colour(shown[i])}
-              stroke="none"
-              ifOverflow="visible"
-              label={<EndLabel text={fmt.value(p.value)} color={i === 0 ? COLORS.primary : colour(shown[i])} dy={nudges[i]} />}
-            />
-          ))}
-        </ComposedChart>
-      </ResponsiveContainer>
+            {ends.map((p, i) => (
+              <ReferenceDot
+                key={`end-${shown[i].name}`}
+                x={isoToTs(p.date)}
+                y={p.value}
+                r={4}
+                fill={colour(shown[i])}
+                stroke="none"
+                ifOverflow="visible"
+                label={<EndLabel text={fmt.value(p.value)} color={i === 0 ? COLORS.primary : colour(shown[i])} dy={nudges[i]} />}
+              />
+            ))}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      {bars && bars.points.length > 1 && (
+        <BarStrip bars={bars} minTs={minTs} maxTs={maxTs} ticks={xTicks} zones={visibleZones} cadence={cadence} />
+      )}
     </div>
   );
 }
