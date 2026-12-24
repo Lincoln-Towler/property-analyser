@@ -58,6 +58,16 @@ export interface LocationFactsDates {
   error?: string;
 }
 
+/** A source the site reads from its publisher itself, rather than through an
+ *  n8n feed: the late-cycle signs on /cycle (lib/cycle-signs.ts). */
+export interface SiteSource {
+  name: string;
+  /** The newest reading in the publisher's file; null when it couldn't be read. */
+  latest: string | null;
+  /** How old that can be before something's wrong, by the same rule as MAX_AGE_DAYS. */
+  limitDays: number;
+}
+
 export interface JobHealth {
   name: string;
   schedule: string;
@@ -106,9 +116,11 @@ export function buildFeedHealth(input: {
   btc: Pick<BtcData, 'latest' | 'videos' | 'changes'> | null;
   /** Null when Supabase isn't set up; the two location-page feeds are left out. */
   locationFacts?: LocationFactsDates | null;
+  /** The publishers' files behind /cycle's late-cycle signs. */
+  siteSources?: SiteSource[];
   now: Date;
 }): FeedHealth {
-  const { series, propertyData, scoreHistory, btc, locationFacts, now } = input;
+  const { series, propertyData, scoreHistory, btc, locationFacts, siteSources = [], now } = input;
   const latestOf = (name: string) => newest((series[name] ?? []).map((p) => p.date));
 
   // The cash rate is saved with the date of each run, so it shows the workflow itself ran
@@ -128,6 +140,7 @@ export function buildFeedHealth(input: {
     jobs.push(job('Cowen videos to BTC flags', 'Daily 8:30am', newest(btc.videos.map((v) => v.published_at)), 10, now));
     jobs.push(job('BTC signal', 'Daily', btc.latest?.logged_at ?? null, 2, now));
   }
+  for (const s of siteSources) jobs.push(job(s.name, 'Read daily by the site', s.latest, s.limitDays, now));
 
   const late: LateIndicator[] = [];
   for (const [indicator, config] of Object.entries(INDICATORS_CONFIG)) {

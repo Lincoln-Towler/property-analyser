@@ -136,6 +136,24 @@ The system font stack (SF Pro on Apple devices). Sizes in use:
     Unemployment. Homes for sale stacked by how long they've been listed:
     accent shades under 90 days, warn shades over, with the latest counts as
     the key. Non-residential approvals as labelled bars.
+- **Late-cycle signs** (`/cycle`, `CycleSigns.tsx`) are context, not
+  verdicts, so they use no status colour. The page's one solid fill stays
+  where it was.
+  - **`OrderOfTops.tsx`:** two timelines drawn in plain SVG and HTML, with no
+    chart library. Last time's tops (2005–08) are secondary dots joined by a
+    dashed cascade. This cycle's rows run from the high since 2009 (an accent
+    dot) to the latest reading (a ring in primary), with the fall from the
+    high on the right. The dots sit at percentages along the track, so the
+    text keeps its size at any width. On a phone the side columns narrow,
+    dates shorten to "Jul '05" and every other year is named.
+  - **`SignChart.tsx`:** the long-run charts. Past land-cycle peaks are shaded
+    at 8% and named in the gutter. Turning points are ringed in primary, with
+    their labels haloed in the card's colour. A dot and value mark where each
+    line ends, and a second line is in avg. Commodity prices use a log axis,
+    in four small charts.
+  - Each sign shows its latest reading as a 28px figure, its publisher as a
+    link and "What happened last time" as a tap-to-read hint. A source that
+    can't be read says so in place of its chart.
 - **`InfoTip.tsx`:** a tap-to-read explanation, built on Base UI's Popover. The
   trigger has a dotted underline, and the popup sits on raised with secondary
   text and a width capped to fit a phone. It closes on Escape or an outside

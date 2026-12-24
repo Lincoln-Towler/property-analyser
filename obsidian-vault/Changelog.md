@@ -1,5 +1,18 @@
 # Changelog
 
+## December 2026 - Late-cycle signs
+
+### /cycle shows the late-cycle signs: part A (24 Dec)
+- **Why:** the cycle clock says where Anderson's 18-year cycle should be, but not what the market is doing. These are the signs he and Akhil Patel watch near a peak, each from its publisher's own figures. The research behind them, with every source, is `Research 2026-12-23 (Cycle leading indicators).md`.
+- **What:** a "Late-cycle signs" section under the cycle clock.
+  - **Order of tops:** when each sign topped last time (the US, 2005–08), beside how far each has come off its high since 2009.
+  - **Building:** dwelling approvals since 1983 and dwellings commenced (new houses since 1955), both from the ABS, and the US builders' fund XHB from State Street.
+  - **Commodities:** copper, gold, silver and Brent oil since 1960, from the World Bank's Pink Sheet.
+- **Where the figures come from:** the site reads each publisher's spreadsheet itself, at most once a day. Nothing goes through n8n or the database, so there's nothing to import.
+- **No score change:** it's display only. Nothing in the scoring code reads it, and a test keeps it that way.
+- **`/audit`:** four new lines check that each publisher's file is still being read and is up to date.
+- **Still to come:** part B (credit and interest rates), part C (land values) and part D (the Sahm rule), each its own PR.
+
 ## December 2026 - Household debt feed
 
 ### Household debt loads itself (23 Dec)
