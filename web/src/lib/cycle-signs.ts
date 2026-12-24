@@ -55,6 +55,10 @@ export interface CycleSigns {
   usCurve: DatedValue[];
   /** The same each trading day, for the years read live. */
   usCurveDaily: DatedValue[];
+  /** ABS national accounts, Table 10: the value of all land in Australia, $ billions, at 30 June each year, from 1989. */
+  landValue: DatedValue[];
+  /** ABS national accounts, Table 41: households' land as a % of their land and dwellings, at 30 June, from 1989. */
+  landShare: DatedValue[];
 }
 
 export type SignKey = keyof CycleSigns;
@@ -69,6 +73,7 @@ const ABS = 'https://www.abs.gov.au/statistics';
 export const SOURCE_PAGES = {
   approvals: `${ABS}/industry/building-and-construction/building-approvals-australia/latest-release`,
   activity: `${ABS}/industry/building-and-construction/building-activity-australia/latest-release`,
+  asna: `${ABS}/economy/national-accounts/australian-system-national-accounts/latest-release`,
   worldBank: 'https://www.worldbank.org/en/research/commodity-markets',
   xhb: 'https://www.ssga.com/library-content/products/fund-data/etfs/us/navhist-us-en-xhb.xlsx',
   rbaCredit: 'https://www.rba.gov.au/statistics/tables/csv/d1-data.csv',
@@ -90,6 +95,9 @@ export const SERIES_IDS = {
   investorCredit: 'DGFACIH12', // D1: investor housing credit, 12-month growth, seasonally adjusted
   bills: 'FIRMMBAB90', // F1.1: 90-day bank accepted bills, monthly average
   tenYear: 'FCMYGBAG10', // F2.1, and the archived F2: 10-year government bond yield
+  land: 'A2421132A', // National accounts, Table 10: land, $ billions, current prices
+  householdLand: 'A2422080C', // National accounts, Table 41: households' land, $ billions
+  householdDwellings: 'A2422069R', // National accounts, Table 41: households' dwellings, $ billions
 } as const;
 
 /** The files' names, which stay the same from release to release. Anchored to
@@ -98,6 +106,8 @@ export const FILE_PATTERNS = {
   approvals: /(?:^|\/)8731006\.xlsx$/i, // Building Approvals, Table 6
   activity: /(?:^|\/)87520033\.xlsx$/i, // Building Activity, Table 33
   worldBank: /(?:^|\/)CMO-Historical-Data-Monthly\.xlsx$/i, // the Pink Sheet's monthly prices
+  nationalBalanceSheet: /(?:^|\/)5204010_National_Balance_Sheet\.xlsx$/i, // National accounts, Table 10
+  householdBalanceSheet: /(?:^|\/)5204041_Household_Balance_Sheet\.xlsx$/i, // National accounts, Table 41
 } as const;
 
 /** The Pink Sheet's column headings. */
@@ -216,6 +226,9 @@ export function csvCells(line: string): string[] {
 
 const csvLines = (text: string) => text.replace(/^\uFEFF/, '').split(/\r?\n/);
 const round2 = (v: number) => Math.round(v * 100) / 100;
+/** For figures shown to one decimal place: rounding once, to what's shown,
+ *  avoids 8.9512 → 8.95 → "8.9" (8.95 is stored as 8.9499…). */
+const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /** '30/09/1976' or '31-May-2013' → '1976-09-30' */
 function rbaDate(text: string): string | null {
@@ -288,6 +301,26 @@ export function difference(a: DatedValue[], b: DatedValue[]): DatedValue[] {
  *  between others near zero, so it isn't caught. */
 export function placeholderZeros(points: DatedValue[]): DatedValue[] {
   return points.filter((p, i) => p.value === 0 && (points[i - 1]?.value ?? 0) > 1 && (points[i + 1]?.value ?? 0) > 1);
+}
+
+/** One part's share of a whole made of two parts, in % to one decimal place,
+ *  for each date both have: households' land as a share of their land and
+ *  dwellings. */
+export function shareOf(part: DatedValue[], rest: DatedValue[]): DatedValue[] {
+  const others = new Map(rest.map((p) => [p.date, p.value]));
+  return part.flatMap((p) => {
+    const other = others.get(p.date);
+    return other === undefined || p.value + other === 0 ? [] : [{ date: p.date, value: round1((p.value / (p.value + other)) * 100) }];
+  });
+}
+
+/** Each reading's change on the one before it, in % to one decimal place:
+ *  for yearly figures, the change on a year earlier. */
+export function changeOnPrevious(points: DatedValue[]): DatedValue[] {
+  return points.slice(1).flatMap((p, i) => {
+    const before = points[i].value;
+    return before ? [{ date: p.date, value: round1(((p.value - before) / before) * 100) }] : [];
+  });
 }
 
 /** A closed history, then the live figures from after it ends. */
@@ -463,6 +496,10 @@ export function cycleSignSources(s: CycleSigns): SiteSource[] {
     { name: 'Cycle signs: RBA bond yields (F2.1)', latest: newestOf(s.tenYear), limitDays: 80 },
     // Each trading day, like XHB
     { name: 'Cycle signs: US Treasury yields', latest: newestOf(s.usCurveDaily), limitDays: 10 },
+    // Yearly at 30 June (dated the 1st), out around November. The next comes a
+    // year later, so a figure is up to about 547 days old just before it
+    { name: 'Cycle signs: ABS national balance sheet', latest: newestOf(s.landValue), limitDays: 575 },
+    { name: 'Cycle signs: ABS household balance sheet', latest: newestOf(s.landShare), limitDays: 575 },
   ];
 }
 
@@ -522,7 +559,7 @@ function read<T>(source: T | null, parse: (s: T) => DatedValue[]): DatedValue[] 
 /** Every sign, each straight from its publisher. Never throws: a source that
  *  can't be reached or read comes back empty. */
 export async function fetchCycleSigns(now = new Date()): Promise<CycleSigns> {
-  const [approvals, activity, prices, nav, credit, moneyMarket, bonds, ...treasury] = await Promise.all([
+  const [approvals, activity, prices, nav, credit, moneyMarket, bonds, national, household, ...treasury] = await Promise.all([
     linkFrom(SOURCE_PAGES.approvals, FILE_PATTERNS.approvals).then(workbook),
     linkFrom(SOURCE_PAGES.activity, FILE_PATTERNS.activity).then(workbook),
     linkFrom(SOURCE_PAGES.worldBank, FILE_PATTERNS.worldBank).then(workbook),
@@ -530,6 +567,8 @@ export async function fetchCycleSigns(now = new Date()): Promise<CycleSigns> {
     text(SOURCE_PAGES.rbaCredit),
     text(SOURCE_PAGES.rbaMoneyMarket),
     text(SOURCE_PAGES.rbaBonds),
+    linkFrom(SOURCE_PAGES.asna, FILE_PATTERNS.nationalBalanceSheet).then(workbook),
+    linkFrom(SOURCE_PAGES.asna, FILE_PATTERNS.householdBalanceSheet).then(workbook),
     ...liveTreasuryYears(now).map((year) => text(treasuryCsv(year))),
   ]);
   const billsRead = read(moneyMarket, (t) => rbaSeries(t, SERIES_IDS.bills));
@@ -557,5 +596,7 @@ export async function fetchCycleSigns(now = new Date()): Promise<CycleSigns> {
     auCurve: difference(tenYear, bills),
     usCurve: usCurveDaily.length ? continueHistory(US_CURVE_HISTORY, monthlyAverage(usCurveDaily)) : [],
     usCurveDaily,
+    landValue: read(national, (b) => absSeries(b, SERIES_IDS.land)),
+    landShare: read(household, (b) => shareOf(absSeries(b, SERIES_IDS.householdLand), absSeries(b, SERIES_IDS.householdDwellings))),
   };
 }

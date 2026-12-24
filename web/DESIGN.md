@@ -155,6 +155,14 @@ The system font stack (SF Pro on Apple devices). Sizes in use:
     the reading itself, and with no status colour, since an inversion is a
     sign to read, not a verdict. Australia's and the US's sit side by side
     and stack on a phone.
+  - **Bar strip:** a yearly figure can carry thin accent bars underneath, on
+    the same time axis, such as each year's change in land value. The strip
+    then carries the year ticks, and the peak shading runs through it, so the
+    falls after each peak line up with it. Its range is fitted to the nearest
+    5%, so small falls still show.
+  - Peak rings are labelled with the value alone, as the shading above names
+    the period, which keeps labels short enough to clear it on a phone. A
+    peak is shaded only when at least half of it is on the chart.
   - Each sign shows its latest reading as a 28px figure, its publisher as a
     link and "What happened last time" as a tap-to-read hint. A source that
     can't be read says so in place of its chart.

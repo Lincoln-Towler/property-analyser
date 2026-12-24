@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import {
   FILE_PATTERNS,
   LAST_CYCLE_TOPS,
+  SOURCE_PAGES,
   TEN_YEAR_HISTORY,
   US_CURVE_HISTORY,
   absSeries,
+  changeOnPrevious,
   continueHistory,
   csvCells,
   cycleSignSources,
@@ -23,6 +25,7 @@ import {
   pastYear,
   placeholderZeros,
   rbaSeries,
+  shareOf,
   thisCycleTops,
   treasurySpread,
   worldBankSeries,
@@ -53,6 +56,8 @@ const EMPTY: CycleSigns = {
   auCurve: [],
   usCurve: [],
   usCurveDaily: [],
+  landValue: [],
+  landShare: [],
 };
 
 describe('absSeries', () => {
@@ -161,6 +166,17 @@ describe('findLink', () => {
   it('is null when the page has no such file', () => {
     expect(findLink('<a href="/87520033.xlsx.zip">zip</a>', FILE_PATTERNS.activity, page)).toBeNull();
   });
+
+  it('tells the two balance sheets apart on the national accounts page', () => {
+    const asna = [
+      '<a href="/statistics/economy/national-accounts/australian-system-national-accounts/2025-26/5204010_National_Balance_Sheet.xlsx">10</a>',
+      '<a href="/statistics/economy/national-accounts/australian-system-national-accounts/2025-26/5204041_Household_Balance_Sheet.xlsx">41</a>',
+    ].join('');
+    expect(findLink(asna, FILE_PATTERNS.householdBalanceSheet, SOURCE_PAGES.asna)).toBe(
+      'https://www.abs.gov.au/statistics/economy/national-accounts/australian-system-national-accounts/2025-26/5204041_Household_Balance_Sheet.xlsx',
+    );
+    expect(findLink(asna, FILE_PATTERNS.nationalBalanceSheet, SOURCE_PAGES.asna)).toMatch(/\/2025-26\/5204010_National_Balance_Sheet\.xlsx$/);
+  });
 });
 
 describe('rbaSeries', () => {
@@ -254,6 +270,21 @@ describe('the committed histories', () => {
   it('leaves out a zero that is a placeholder, not a rate', () => {
     const bills = pts(['1969-10-01', 5.6], ['1969-11-01', 0], ['1969-12-01', 5.65], ['2021-01-01', 0.02], ['2021-02-01', 0], ['2021-03-01', 0.01]);
     expect(placeholderZeros(bills)).toEqual(pts(['1969-11-01', 0]));
+  });
+
+  it('works out land’s share of land and dwellings, where both have a year', () => {
+    const land = pts(['1989-06-01', 472.2], ['2026-06-01', 9606.5]);
+    const dwellings = pts(['1989-06-01', 345.4], ['2025-06-01', 3200], ['2026-06-01', 3300.4]);
+    expect(shareOf(land, dwellings)).toEqual(pts(['1989-06-01', 57.8], ['2026-06-01', 74.4]));
+  });
+
+  it('gives each year’s change on the year before', () => {
+    expect(changeOnPrevious(pts(['2007-06-01', 3168.4], ['2008-06-01', 3371.3], ['2009-06-01', 3284.5]))).toEqual(
+      pts(['2008-06-01', 6.4], ['2009-06-01', -2.6]),
+    );
+    expect(changeOnPrevious(pts(['2026-06-01', 1]))).toEqual([]);
+    // Rounded once, to the shown place: 8.9512% shows as 9.0%, not 8.9%
+    expect(changeOnPrevious(pts(['2025-06-01', 100], ['2026-06-01', 108.9512]))[0].value.toFixed(1)).toBe('9.0');
   });
 
   it('subtracts month by month where both have a reading', () => {
@@ -357,6 +388,8 @@ describe('cycleSignSources', () => {
       { name: 'Cycle signs: RBA bank bills (F1.1)', latest: null, limitDays: 75 },
       { name: 'Cycle signs: RBA bond yields (F2.1)', latest: null, limitDays: 80 },
       { name: 'Cycle signs: US Treasury yields', latest: null, limitDays: 10 },
+      { name: 'Cycle signs: ABS national balance sheet', latest: null, limitDays: 575 },
+      { name: 'Cycle signs: ABS household balance sheet', latest: null, limitDays: 575 },
     ]);
   });
 });

@@ -2,6 +2,13 @@
 
 ## December 2026 - Late-cycle signs
 
+### /cycle shows the late-cycle signs: part C, land (24 Dec)
+- **What:** a "Land" group at the end of the late-cycle signs.
+  - **Value of all land** in Australia, at 30 June each year since 1989: $11.4 trillion in 2026, up 9.0% on a year earlier. Each year's change sits underneath as thin bars, so the falls show: 1991–92 after the 1989 peak, 2009 after the 2008 top, and 2011–12 and 2019 between peaks.
+  - **Land's share of home values:** households' land as a share of their land and dwellings. It was 74.4% in 2026, below its 75.0% high in 2022; last time it peaked at 68.9% in 2007.
+- **Where the figures come from:** the ABS's national accounts (Tables 10 and 41), spreadsheets the site reads itself once a day. They're yearly and come out about five months after 30 June, so they confirm a peak late, and the page says so.
+- **No score change:** display only. **`/audit`:** two new lines. Their limit is 575 days, since a yearly figure is up to about 18 months old just before the next one comes out.
+
 ### /cycle shows the late-cycle signs: part B, credit and rates (24 Dec)
 - **What:** a "Credit and rates" group between Building and Commodities.
   - **Housing credit growth** since 1977, and investors' since 1991, from the RBA. Both join the order of tops, measured in points off their high since 2009.
@@ -21,7 +28,7 @@
 - **Where the figures come from:** the site reads each publisher's spreadsheet itself, at most once a day. Nothing goes through n8n or the database, so there's nothing to import.
 - **No score change:** it's display only. Nothing in the scoring code reads it, and a test keeps it that way.
 - **`/audit`:** four new lines check that each publisher's file is still being read and is up to date.
-- **Still to come:** part C (land values) and part D (the Sahm rule), each its own PR. Part B is above.
+- **Still to come:** part D (the Sahm rule), its own PR. Parts B and C are above.
 
 ## December 2026 - Household debt feed
 

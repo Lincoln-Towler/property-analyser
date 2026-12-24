@@ -17,6 +17,7 @@ import {
   PAST_PEAKS,
   SERIES_IDS,
   SOURCE_PAGES,
+  changeOnPrevious,
   highSince,
   logScale,
   monthlyWithExtremes,
@@ -32,6 +33,9 @@ const month = (iso: string) => `${monthName(iso)} ${iso.slice(0, 4)}`;
 const quarter = (iso: string) => `${monthName(iso)} qtr ${iso.slice(0, 4)}`;
 const day = (iso: string) => `${Number(iso.slice(8, 10))} ${month(iso)}`;
 const whole = (v: number) => Math.round(v).toLocaleString('en-AU');
+const trillions = (v: number) => `$${(v / 1000).toFixed(1)} trillion`;
+/** The national accounts' balance sheets are at 30 June, dated the 1st here. */
+const atJune = (iso: string) => `at 30 Jun ${iso.slice(0, 4)}`;
 const usd = (v: number) => (v >= 100 ? `$${whole(v)}` : `$${v.toFixed(2)}`);
 const cents = (v: number) => `$${v.toFixed(2)}`;
 const pct1 = (v: number) => `${v.toFixed(1)}%`;
@@ -544,6 +548,91 @@ function Commodities({ signs }: { signs: CycleSigns }) {
   );
 }
 
+function LandValue({ points }: { points: DatedValue[] }) {
+  const latest = points[points.length - 1];
+  const changes = changeOnPrevious(points);
+  const change = changes[changes.length - 1];
+  const top = peakBetween(points, '2007-01-01', '2008-12-31');
+  return (
+    <Sign
+      title="Value of all land"
+      sub="Australia · at 30 June each year · current prices"
+      meaning="This is the heart of Anderson’s theory: land prices peak first and drive everything else. But the figures are yearly and come out about five months later, so they confirm a peak a year or more late."
+      lastTime="Land values fell 2.6% in the year to June 2009, to $3,284 billion, a year after the 2008 top. After the 1989 peak they fell in 1991 and 1992, by 0.9% and 1.2%. They also fell in 2011, 2012 and 2019, between peaks, so a fall on its own doesn’t mark the end."
+      missing={latest && points.length > 1 ? null : unavailable('ABS', 'Table 10')}
+      source={
+        <Source>
+          <Link href={SOURCE_PAGES.asna}>ABS, Australian System of National Accounts</Link>, Table 10, the national balance sheet ({SERIES_IDS.land}),
+          a spreadsheet
+        </Source>
+      }
+    >
+      {latest && points.length > 1 && (
+        <>
+          <Stat
+            value={trillions(latest.value)}
+            when={atJune(latest.date)}
+            note={change && `${change.value < 0 ? 'down' : 'up'} ${Math.abs(change.value).toFixed(1)}% on a year earlier`}
+          />
+          <SignChart
+            lines={[{ name: 'Value of all land', points, tone: 'accent' }]}
+            format="trillion"
+            cadence="year"
+            zones={PAST_PEAKS}
+            marks={top ? [{ date: top.date, value: top.value, label: `$${(top.value / 1000).toFixed(1)}t`, side: 'above-left' }] : []}
+            bars={{ name: 'Change on a year earlier', points: changes }}
+            label={`The value of all land in Australia at 30 June each year since ${points[0].date.slice(0, 4)}, with each year's change underneath. Latest ${trillions(latest.value)} in ${latest.date.slice(0, 4)}${change ? `, ${change.value < 0 ? 'down' : 'up'} ${Math.abs(change.value).toFixed(1)}% on a year earlier` : ''}.`}
+          />
+        </>
+      )}
+    </Sign>
+  );
+}
+
+function LandShare({ points }: { points: DatedValue[] }) {
+  const latest = points[points.length - 1];
+  const high = points.reduce<DatedValue | null>((hi, p) => (!hi || p.value > hi.value ? p : hi), null);
+  const before = peakBetween(points, '2005-01-01', '2008-12-31');
+  const marks: ChartMark[] = [];
+  if (before) marks.push({ date: before.date, value: before.value, label: pct1(before.value), side: 'above-left' });
+  if (high && latest && high.date !== latest.date && high.date !== before?.date) {
+    marks.push({ date: high.date, value: high.value, label: pct1(high.value), side: 'above-left' });
+  }
+  return (
+    <Sign
+      title="Land’s share of home values"
+      sub="Australian households · land as a share of land and dwellings · at 30 June"
+      meaning="How much of what homes are worth is the land under them rather than the buildings. It climbs in a land boom, when land prices rise faster than the buildings’ value."
+      lastTime="Land’s share rose from 55.1% in 1993 to 68.9% in 2007, then fell to 65.9% by 2009 as land values dropped. It reached 75.0% in 2022, then slipped to 72.8% in 2023."
+      missing={latest && points.length > 1 ? null : unavailable('ABS', 'Table 41')}
+      source={
+        <Source>
+          <Link href={SOURCE_PAGES.asna}>ABS, Australian System of National Accounts</Link>, Table 41, the household balance sheet (
+          {SERIES_IDS.householdLand}, {SERIES_IDS.householdDwellings}), a spreadsheet
+        </Source>
+      }
+    >
+      {latest && points.length > 1 && (
+        <>
+          <Stat
+            value={pct1(latest.value)}
+            when={atJune(latest.date)}
+            note={high && high.date !== latest.date ? `below its high of ${pct1(high.value)}, in ${high.date.slice(0, 4)}` : 'its highest yet'}
+          />
+          <SignChart
+            lines={[{ name: 'Land’s share', points, tone: 'accent' }]}
+            format="pct"
+            cadence="year"
+            zones={PAST_PEAKS}
+            marks={marks}
+            label={`Land's share of Australian households' land and dwellings at 30 June each year since ${points[0].date.slice(0, 4)}. Latest ${pct1(latest.value)} in ${latest.date.slice(0, 4)}.`}
+          />
+        </>
+      )}
+    </Sign>
+  );
+}
+
 export function LateCycleSigns({ signs }: { signs: CycleSigns }) {
   return (
     <section aria-labelledby="late-cycle-signs" className="space-y-2.5">
@@ -573,6 +662,10 @@ export function LateCycleSigns({ signs }: { signs: CycleSigns }) {
       </Group>
       <Group title="Commodities">
         <Commodities signs={signs} />
+      </Group>
+      <Group title="Land">
+        <LandValue points={signs.landValue} />
+        <LandShare points={signs.landShare} />
       </Group>
     </section>
   );
