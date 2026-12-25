@@ -6,7 +6,6 @@ import {
   BTC_MODIFIER_CAP,
   CATEGORY_LABEL,
   bandMoves,
-  btcSignalForScore,
   flagsSentence,
   groupFlags,
   holdPosition,

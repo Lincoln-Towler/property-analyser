@@ -70,8 +70,6 @@ export interface CycleSigns {
   unemployment: DatedValue[];
 }
 
-export type SignKey = keyof CycleSigns;
-
 // ---------- where each sign comes from ----------
 
 const ABS = 'https://www.abs.gov.au/statistics';
@@ -466,23 +464,6 @@ export function monthlyWithExtremes(points: DatedValue[]): DatedValue[] {
   return points.filter((p) => keep.has(p));
 }
 
-/** A log axis for prices over decades. The range runs between steps of 1, 2
- *  and 5; ticks sit on those steps when it spans two decades or less, and on
- *  powers of ten beyond that, so they stay evenly spaced and few. */
-export function logScale(points: DatedValue[]): { domain: [number, number]; ticks: number[] } {
-  const values = points.map((p) => p.value).filter((v) => v > 0);
-  const [lo, hi] = [Math.min(...values), Math.max(...values)];
-  const steps: number[] = [];
-  for (let e = Math.floor(Math.log10(lo)) - 1; e <= Math.ceil(Math.log10(hi)) + 1; e++) {
-    for (const m of [1, 2, 5]) steps.push(Number((m * 10 ** e).toPrecision(6)));
-  }
-  const floor = steps.filter((s) => s <= lo).pop() ?? lo;
-  const ceiling = steps.find((s) => s >= hi) ?? hi;
-  const inRange = steps.filter((s) => s >= floor && s <= ceiling);
-  const wide = Math.log10(ceiling / floor) > 2;
-  return { domain: [floor, ceiling], ticks: wide ? inRange.filter((s) => Number.isInteger(Math.log10(s))) : inRange };
-}
-
 /** The last cycle's order of tops, United States, 2005–08. Fixed history, each
  *  date sourced in the research note. */
 export const LAST_CYCLE_TOPS: Array<{ sign: string; date: string; source: string }> = [
@@ -496,36 +477,6 @@ export const LAST_CYCLE_TOPS: Array<{ sign: string; date: string; source: string
   { sign: 'Copper', date: '2008-04-01', source: 'World Bank' },
   { sign: 'Oil', date: '2008-07-01', source: 'World Bank: $133.90 a barrel, still the record' },
 ];
-
-export interface TopRow {
-  sign: string;
-  /** Highest since 2009; null when the source couldn't be read. */
-  high: DatedValue | null;
-  latest: DatedValue | null;
-  /** '−24.5%', or null when it's at its high (or unknown). */
-  gap: string | null;
-  /** Who to name when it's missing. */
-  publisher: string;
-}
-
-/** This cycle's rows for the order of tops, in the research note's order. */
-export function thisCycleTops(s: CycleSigns): TopRow[] {
-  const rows: Array<[string, DatedValue[], 'pct' | 'pts', string]> = [
-    ['US builders’ shares', s.xhb, 'pct', 'State Street'],
-    ['Dwelling approvals', s.approvals, 'pct', 'ABS'],
-    ['Dwellings commenced', s.commenced, 'pct', 'ABS'],
-    ['Housing credit growth', s.housingCredit, 'pts', 'RBA'],
-    ['Investor credit growth', s.investorCredit, 'pts', 'RBA'],
-    ['Gold', s.gold, 'pct', 'World Bank'],
-    ['Silver', s.silver, 'pct', 'World Bank'],
-    ['Copper', s.copper, 'pct', 'World Bank'],
-    ['Oil (Brent)', s.brent, 'pct', 'World Bank'],
-  ];
-  return rows.map(([sign, points, unit, publisher]) => {
-    const h = highSince(points, CYCLE_FROM);
-    return { sign, publisher, high: h?.high ?? null, latest: h?.latest ?? null, gap: h ? gapBelow(h.high.value, h.latest.value, unit) : null };
-  });
-}
 
 /** The newest of several series' last readings; null when all are empty. */
 function newestOf(...series: DatedValue[][]): string | null {

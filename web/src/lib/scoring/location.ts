@@ -169,23 +169,6 @@ export function scoreAllLocations(rows: PropertyPoint[]): ScoredLocation[] {
     .sort((a, b) => b.score - a.score || a.location.localeCompare(b.location));
 }
 
-/** Can this reading sit on the asking-price trend line? median_price holds SQM's
- *  asking price since October 2026, and sold medians from other publishers before
- *  that. Joining them draws moves that never happened: Sydney "rose" 39% from
- *  August to October just by changing measure. The old rows stay in the table. */
-export function isAskingPriceReading(p: PropertyPoint): boolean {
-  return p.metric_name === 'median_price' && /^SQM asking price/.test(p.source ?? '');
-}
-
-export const METRIC_LABELS: Record<string, string> = {
-  median_price: 'Asking price (3-bed)',
-  annual_growth: '12-month growth',
-  rental_yield: 'Rental yield',
-  vacancy_rate: 'Vacancy rate',
-  days_on_market: 'Days on market',
-  sales_volume: 'Sales volume',
-};
-
 export function formatMetric(metric: string, value: number | undefined): string {
   if (value === undefined) return 'No data';
   switch (metric) {
@@ -203,21 +186,4 @@ export function formatMetric(metric: string, value: number | undefined): string 
     default:
       return String(value);
   }
-}
-
-/** Higher is better? Used to colour the better value in a head-to-head.
- *  A metric absent from this map is NOT comparable across locations and
- *  must never get a winner highlight — sales_volume is the case in point:
- *  the readings mix geographic scope and period (Wodonga 446 and Sale 379
- *  against Sydney 13 and Tamworth 4), so "higher" is meaningless. */
-export const METRIC_HIGHER_IS_BETTER: Record<string, boolean> = {
-  median_price: false, // cheaper entry is "better" for a buyer
-  annual_growth: true,
-  rental_yield: true,
-  vacancy_rate: false,
-  days_on_market: false,
-};
-
-export function isComparableMetric(metric: string): boolean {
-  return metric in METRIC_HIGHER_IS_BETTER;
 }

@@ -184,14 +184,3 @@ function lowRisk(facts: LocationFact[]): Check {
   const when = fmtMonthRange(fall.peak.date, fall.trough.date);
   return { ...base, status: fall.pct < 20 ? 'pass' : 'fail', finding: `Fell ${pct1(fall.pct)}, ${when}`, source: since };
 }
-
-/** "5 of the 5 with data pass; 4 are waiting for data." */
-export function checklistSummary(checks: Check[]): string {
-  const pass = checks.filter((c) => c.status === 'pass').length;
-  const waiting = checks.filter((c) => c.status === 'waiting').length;
-  const decided = checks.length - waiting;
-  if (!decided) return 'All nine are waiting for data.';
-  const wait = waiting ? `; ${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for data` : '';
-  const result = decided === 1 ? `The one test with data ${pass ? 'passes' : 'fails'}` : `${pass} of the ${decided} with data pass`;
-  return `${result}${wait}.`;
-}

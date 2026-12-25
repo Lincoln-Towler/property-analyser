@@ -103,17 +103,6 @@ export function btcSignalForScore(score: number): string {
 }
 
 /**
- * The best score any price could produce with today's flags: the highest
- * band base plus the capped flag total, clamped 1–10 like get_btc_signal().
- * When this is still a sell, price no longer matters — the flags decide.
- */
-export function scoreCeiling(levels: BtcKeyLevel[], rawModifier: number): { score: number; signal: string } | null {
-  if (!levels.length) return null;
-  const score = effectiveScore(Math.max(...levels.map((l) => l.base_score)), rawModifier);
-  return { score, signal: btcSignalForScore(score) };
-}
-
-/**
  * The signal every price gives with today's flags, when the highest and lowest
  * band scores both land on it, so the flags decide and the price doesn't. Null
  * while the price still matters. (Matching the best possible signal isn't enough:

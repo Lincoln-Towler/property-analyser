@@ -24,7 +24,9 @@ export interface Place {
   points: Point[];
 }
 
-/** What each measure is called, which way is better for a buyer, and how it reads. */
+/** What each measure is called, which way is better for a buyer, and how it reads.
+ *  Homes sold isn't one of them, and must never get a winner: its readings mix areas
+ *  and periods (Wodonga 446 and Sale 379 against Sydney 13), so more isn't better. */
 export const MEASURES: Record<Measure, { name: string; best: 'high' | 'low'; show: (v: number) => string }> = {
   score: { name: 'Score', best: 'high', show: (v) => String(v) },
   growth: { name: 'Growth', best: 'high', show: (v) => `${fmtSigned(v)}%` },

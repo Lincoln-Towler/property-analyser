@@ -7,7 +7,8 @@ const p = (
   metric_name: string,
   date: string,
   value: number,
-): PropertyPoint => ({ location, metric_name, date, value });
+  source: string | null = null,
+): PropertyPoint => ({ location, metric_name, date, value, source });
 
 describe('auditPropertyData', () => {
   it('flags the extreme readings without removing them', () => {
@@ -48,6 +49,22 @@ describe('auditPropertyData', () => {
       p('Geelong VIC', 'vacancy_rate', '2026-08-01', 1.52),
     ];
     expect(auditPropertyData(rows).duplicates).toHaveLength(0);
+  });
+
+  it('does not call a weekly reading that stayed put a duplicate', () => {
+    const weekly = (metric: string, date: string, value: number, source: string) => p('Perth WA', metric, date, value, source);
+    const rows = [
+      weekly('median_price', '2026-12-04', 1010000, 'SQM asking price, 3-bed houses, 13-wk avg'),
+      weekly('median_price', '2026-12-11', 1010000, 'SQM asking price, 3-bed houses, 13-wk avg'),
+      weekly('rental_yield', '2026-12-04', 3.9, 'SQM gross yield, 3-bed houses'),
+      weekly('rental_yield', '2026-12-11', 3.9, 'SQM gross yield, 3-bed houses'),
+      weekly('vacancy_rate', '2026-12-04', 0.6, 'SQM vacancy rate'),
+      weekly('vacancy_rate', '2026-12-11', 0.6, 'SQM vacancy rate'),
+    ];
+    expect(auditPropertyData(rows).duplicates).toEqual([]);
+    // The same value entered by hand beside a weekly one is still worth a look
+    const mixed = [rows[0], { ...rows[1], source: 'Cotality/HtAG Aug 2026' }];
+    expect(auditPropertyData(mixed).duplicates).toHaveLength(1);
   });
 
   it('reports metrics absent from the newest snapshot', () => {

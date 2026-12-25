@@ -112,13 +112,6 @@ export function indicatorWords(name: string): string {
   return INDICATOR_WORDS[name] ?? indicatorLabel(name).toLowerCase();
 }
 
-/** "Late cycle, year 18 of 18.6", from the same numbers the score uses. */
-export function cycleCaption(multiplier: number | undefined, position: number | undefined): string | null {
-  if (position === undefined) return null;
-  const phase = multiplier === 0.9 ? 'Late cycle' : multiplier === 1.1 ? 'Early cycle' : multiplier === 1.05 ? 'Mid cycle' : 'Cycle';
-  return `${phase}, year ${Math.floor(position)} of 18.6`;
-}
-
 /** An engine risk warning as calm text, with the status it carries. */
 export function riskNotice(warning: string): { status: 'success' | 'warning' | 'danger'; text: string } {
   const text = sentenceCase(stripLeadingEmoji(warning));
