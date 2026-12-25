@@ -31,6 +31,13 @@ export const BackIcon = () => (
   </Icon>
 );
 
+/** Points out: this goes to another site. */
+export const OutIcon = () => (
+  <Icon box={20} className="out">
+    <path d="M5.5 14.5l9-9M7.5 5.5h7v7" />
+  </Icon>
+);
+
 export const HomeIcon = () => (
   <Icon>
     <path d="M4.2 17.5a8.6 8.6 0 1 1 15.6 0" />

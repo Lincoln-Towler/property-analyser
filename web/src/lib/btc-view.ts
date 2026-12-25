@@ -1,9 +1,9 @@
 // Pure view-model helpers for the BTC page (no server-only import, so they
 // are unit-testable). Signal thresholds mirror get_btc_signal() in Supabase.
 
-import type { BtcContextFlag, BtcFlagChange, BtcKeyLevel } from './btc';
+import type { BtcContextFlag, BtcFlagChange, BtcKeyLevel, BtcLogEntry } from './btc';
 import type { BtcIndicatorKey } from './btc-indicators';
-import { fmtUsd, sentenceCase } from './format';
+import { fmtSigned, fmtUsd, sentenceCase } from './format';
 import type { Tone } from './theme';
 
 /** get_btc_signal() caps the flags' combined effect at ±this many points
@@ -86,15 +86,20 @@ export function effectiveScore(baseScore: number, rawModifier: number): number {
   return Math.max(1, Math.min(10, Math.round((baseScore + capModifiers(rawModifier)) * 10) / 10));
 }
 
+/** The signals and the score each one starts at, highest first. */
+export const BTC_SIGNALS: ReadonlyArray<{ from: number; signal: string }> = [
+  { from: 9, signal: 'MAX BUY' },
+  { from: 7.5, signal: 'STRONG BUY' },
+  { from: 6, signal: 'BUY' },
+  { from: 5, signal: 'LIGHT BUY' },
+  { from: 4, signal: 'HOLD' },
+  { from: 2.5, signal: 'CAUTION / REDUCE' },
+  { from: 1, signal: 'SELL / TAKE PROFIT' },
+];
+
 /** Same bands as get_btc_signal(): score → signal text. */
 export function btcSignalForScore(score: number): string {
-  if (score >= 9) return 'MAX BUY';
-  if (score >= 7.5) return 'STRONG BUY';
-  if (score >= 6) return 'BUY';
-  if (score >= 5) return 'LIGHT BUY';
-  if (score >= 4) return 'HOLD';
-  if (score >= 2.5) return 'CAUTION / REDUCE';
-  return 'SELL / TAKE PROFIT';
+  return (BTC_SIGNALS.find((s) => score >= s.from) ?? BTC_SIGNALS[BTC_SIGNALS.length - 1]).signal;
 }
 
 /**
@@ -299,4 +304,93 @@ export function holdPosition(moves: BandMoves, price: number): number | null {
 /** A score's place on the signal's own 1 to 10 scale, as a percentage. */
 export function scorePosition(score: number): number {
   return Math.round(((Math.min(10, Math.max(1, score)) - 1) / 9) * 1000) / 10;
+}
+
+/** A stored name as the page writes it: 'Extreme Value Zone' → 'Extreme value
+ *  zone', and '200W MA — core zone' → '200W MA, core zone'. A part with anything
+ *  but plain capitalised words in it keeps its capitals, as they may be names. */
+export function tidyLabel(label: string): string {
+  return label
+    .split(' — ')
+    .map((part) => (/^([A-Z][a-z]+)( [A-Z][a-z]+)+$/.test(part) ? sentenceCase(part) : part))
+    .join(', ');
+}
+
+/** The first part of a level's name, for a heading. */
+export const shortLabel = (label: string): string => tidyLabel(label.split(' — ')[0]);
+
+const round1 = (v: number) => Math.round(v * 10) / 10;
+
+export interface BuildStep {
+  key: string;
+  label: string;
+  from: number;
+  to: number;
+}
+
+/**
+ * How a reading's score was reached from its band's: each group of flags in turn,
+ * then the cap when it cut them. When the flags have changed since the reading,
+ * today's groups no longer add up to it, so the flags are one step.
+ */
+export function signalBuild(base: number, modifier: number, score: number, groups: readonly FlagGroup[]): BuildStep[] {
+  const steps: BuildStep[] = [];
+  let at = base;
+  const add = (key: string, label: string, by: number) => {
+    const to = round1(at + by);
+    if (to !== at) steps.push({ key, label, from: at, to });
+    at = to;
+  };
+  const total = round1(groups.reduce((sum, g) => sum + g.net, 0));
+  if (capModifiers(total) === modifier) {
+    for (const g of groups) add(g.category, `${CATEGORY_LABEL[g.category] ?? g.category} flags`, g.net);
+    add('cap', 'Limit on flags', modifier - total);
+  } else {
+    add('flags', 'Flags', modifier);
+  }
+  add('scale', 'End of the scale', score - at);
+  return steps;
+}
+
+/** What the flags did to a reading, in a sentence. */
+export function flagsSentence(modifier: number): string {
+  if (modifier === 0) return 'The flags cancel out.';
+  const most = Math.abs(modifier) === BTC_MODIFIER_CAP ? ', the most they can' : '';
+  return `The flags ${modifier < 0 ? 'take off' : 'add'} ${Math.abs(modifier).toFixed(1)}${most}.`;
+}
+
+/**
+ * Things worth knowing about today's reading, when there are any: flags that have
+ * changed since it, a price that no longer matters, and the cue to plan a selling
+ * side (Lincoln's decision, December 2026: buy and hold until then).
+ */
+export function signalNotes({
+  latest,
+  levels,
+  flagTotal,
+  avg200w,
+}: {
+  latest: BtcLogEntry;
+  levels: BtcKeyLevel[];
+  /** The active flags' sum, before the cap. */
+  flagTotal: number;
+  avg200w: number | null;
+}): string[] {
+  const notes: string[] = [];
+  const counted = capModifiers(flagTotal);
+  if (latest.base_score !== null && latest.modifier_total !== null && latest.modifier_total !== counted) {
+    const next = effectiveScore(latest.base_score, flagTotal);
+    const net = `They now add up to ${fmtSigned(flagTotal)}${flagTotal === counted ? '' : `, which counts as ${fmtSigned(counted)}`}`;
+    notes.push(`Flags have changed since this reading. ${net}, so the next one at this price would score ${next.toFixed(1)}, ${signalName(btcSignalForScore(next))}.`);
+  }
+  const everywhere = signalAtEveryPrice(levels, flagTotal);
+  if (everywhere) {
+    notes.push(`With the flags counting as ${fmtSigned(counted)}, the signal is ${signalName(everywhere)} at every price.`);
+  }
+  if (avg200w !== null && latest.price_usd > avg200w) {
+    notes.push(
+      `Bitcoin is back above its 200-week average, ${fmtUsd(avg200w)}. These levels were set for buying in a downturn and have no plan for selling, so it’s time to design one.`,
+    );
+  }
+  return notes;
 }

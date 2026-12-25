@@ -218,6 +218,12 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.out {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-tertiary);
+}
 .chev {
   flex: none;
   width: 9px;
@@ -807,6 +813,56 @@ a.row:active {
   letter-spacing: 0;
   color: var(--color-tertiary);
 }
+/* A dated list of what changed and why. */
+.log {
+  display: grid;
+  gap: 18px;
+}
+.log li {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+}
+.log b {
+  display: block;
+  font-weight: 600;
+}
+.log small {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-tertiary);
+}
+.log .figure {
+  font-weight: 620;
+}
+/* A video: its title, which way he leans, and the start of its summary. */
+.brief .hd {
+  align-items: start;
+}
+.brief .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--color-tertiary);
+}
+.brief .status {
+  color: var(--color-primary);
+}
+.gist {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-secondary);
+}
 /* Short advice, each with its light. */
 .advice {
   display: grid;
@@ -955,7 +1011,7 @@ dialog::backdrop {
 .panel-body > .note {
   color: var(--color-tertiary);
 }
-.panel-body > :is(.plot, .facts, .figures, .rows, .pairs, .segments, .fold, .push, .deck, .steps, .stack) {
+.panel-body > :is(.plot, .facts, .figures, .rows, .pairs, .segments, .fold, .push, .deck, .steps, .stack, .log) {
   margin-top: 18px;
 }
 
