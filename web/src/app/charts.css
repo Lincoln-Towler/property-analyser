@@ -529,6 +529,10 @@
   display: grid;
   gap: 7px;
 }
+/* Shares of a whole, by name: the names need more room than the steps do. */
+.steps.work > div {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 48px;
+}
 .steps > div {
   display: grid;
   grid-template-columns: minmax(104px, 170px) minmax(0, 1fr) 52px;

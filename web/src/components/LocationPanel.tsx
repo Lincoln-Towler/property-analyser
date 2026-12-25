@@ -10,6 +10,7 @@ import { empiricalChecklist, fmtMonthRange } from '@/lib/location-checklist';
 import { fullName, locationSlug, rankText, shortName } from '@/lib/location-page';
 import { toPoints } from '@/lib/chart';
 import { fmtPriceCompact, fmtSigned } from '@/lib/format';
+import { showValue } from '@/lib/formats';
 import { LOCATION_GOOD, scoreTone, paintFill, vars } from '@/lib/theme';
 import { RangedPlot } from './charts/Plot';
 import { Chevron } from './icons';
@@ -69,8 +70,7 @@ interface LocationPanelProps {
 
 /** A project's cost, when its owner publishes one: '$450M', '$12.5B'. */
 export function projectCost(value: number | null): string | null {
-  if (value === null) return null;
-  return value >= 1000 ? `$${(value / 1000).toFixed(1)}B` : `$${Math.round(value).toLocaleString('en-AU')}M`;
+  return value === null ? null : showValue('millions', value);
 }
 
 export function LocationPanel({ me, all, rows, facts, projects }: LocationPanelProps) {

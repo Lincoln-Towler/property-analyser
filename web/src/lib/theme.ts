@@ -25,8 +25,13 @@ export type Tone = (typeof TONES)[number];
 export const paint = (tone: Tone): string => `var(--color-${tone})`;
 
 /** The same for a large solid shape. Red goes a shade deeper there: thin lines
- *  and small dots need the lighter red to stay clear on the glass. */
-export const paintFill = (tone: Tone): string => (tone === 'danger' ? 'var(--color-danger-fill)' : paint(tone));
+ *  and small dots need the lighter red to stay clear on the glass. The neutral
+ *  goes see-through, so a plain bar never outshines one that means something. */
+export function paintFill(tone: Tone): string {
+  if (tone === 'danger') return 'var(--color-danger-fill)';
+  if (tone === 'steel') return 'color-mix(in srgb, var(--color-steel) 58%, transparent)';
+  return paint(tone);
+}
 
 /** Custom properties for a style: vars({ c: 'red', p: 0.4 }) → --c and --p. */
 export function vars(values: Record<string, string | number | null | undefined>): CSSProperties {

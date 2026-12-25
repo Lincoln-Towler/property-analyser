@@ -48,7 +48,7 @@ export function Columns({ label, rows, keys, value = 'count', tick = value, date
 
   // Labels under the columns. A phone gets every second or third, always with the newest.
   const named = rows.map((r, i) => ({ i, text: r.under })).filter((r) => r.text);
-  const skip = Math.ceil((named.length * 42) / 270);
+  const skip = Math.ceil((named.length * 46) / 242);
 
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();

@@ -10,7 +10,8 @@ const count = (v: number, digits = 0) =>
 
 export const VALUE_FORMATS = {
   count: (v: number) => count(v), // 206,821
-  thousands: (v: number) => `${Number((v / 1000).toFixed(1)).toLocaleString('en-AU')}K`, // 240K
+  // 240K, and 2.4M once it's millions
+  thousands: (v: number) => (Math.abs(v) >= 1_000_000 ? `${Number((v / 1_000_000).toFixed(2))}M` : v === 0 ? '0' : `${Number((v / 1000).toFixed(1))}K`),
   percent0: (v: number) => `${v.toFixed(0)}%`,
   percent1: (v: number) => `${v.toFixed(1)}%`,
   percent2: (v: number) => `${v.toFixed(2)}%`,
@@ -24,7 +25,8 @@ export const VALUE_FORMATS = {
   usd2: (v: number) => `$${count(v, 2)}`,
   usdK: (v: number) => `$${Number((v / 1000).toFixed(1))}K`,
   price: (v: number) => fmtPriceCompact(v), // $1.15M
-  millions: (v: number) => `$${count(v, Number.isInteger(v) ? 0 : 1)}M`,
+  // From $ millions: $537M, and $6.3B once it's billions
+  millions: (v: number) => (v === 0 ? '$0' : v >= 1000 ? `$${Number((v / 1000).toFixed(1))}B` : `$${v < 10 ? Number(v.toFixed(1)) : Math.round(v)}M`),
   trillions: (v: number) => `$${(v / 1000).toFixed(1)}T`, // from $ billions
   score: (v: number) => `${v.toFixed(1)}, ${sentenceCase(signalBand(v).label)}`,
 } as const;

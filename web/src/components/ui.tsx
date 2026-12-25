@@ -3,9 +3,10 @@
 // and the styles in app/glass.css.
 
 import type { CSSProperties, ReactNode } from 'react';
+import Link from 'next/link';
 import { STATUS_META, paint, paintFill, scoreTone, vars, type StatusKind, type Tone } from '@/lib/theme';
 import { fmtAdelaideTime, fmtMonth, fmtSigned } from '@/lib/format';
-import { Chevron } from './icons';
+import { BackIcon, Chevron } from './icons';
 
 /** A link that opens a panel (see Panels.tsx). With no script it does nothing worse
  *  than put the panel's name in the address. */
@@ -42,11 +43,21 @@ export function Status({ tone, children }: { tone: Tone; children: ReactNode }) 
   );
 }
 
-/** A page's heading. On a phone it moves up beside the health light. */
-export function PageTitle({ title, children }: { title: ReactNode; children?: ReactNode }) {
+/** A page's heading. On a phone it moves up beside the health light. `back` adds
+ *  the way out of a page that sits under another. */
+export function PageTitle({ title, back, children }: { title: ReactNode; back?: { href: string; label: string }; children?: ReactNode }) {
   return (
     <header className="title">
-      <h1>{title}</h1>
+      {back ? (
+        <div className="under">
+          <Link href={back.href} aria-label={back.label} className="round">
+            <BackIcon />
+          </Link>
+          <h1>{title}</h1>
+        </div>
+      ) : (
+        <h1>{title}</h1>
+      )}
       {children && <p>{children}</p>}
     </header>
   );
@@ -93,9 +104,9 @@ export function Big({ children, unit }: { children: ReactNode; unit?: ReactNode 
 }
 
 /** A 0 to 100 score as a bar and its number. */
-export function Meter({ score, good, children }: { score: number; good?: number; children?: ReactNode }) {
+export function Meter({ score, good, className = '', children }: { score: number; good?: number; className?: string; children?: ReactNode }) {
   return (
-    <span className="meter" style={vars({ c: paintFill(scoreTone(score, good)), p: score / 100 })}>
+    <span className={`meter ${className}`} style={vars({ c: paintFill(scoreTone(score, good)), p: score / 100 })}>
       <i />
       {children ?? score}
     </span>
@@ -244,9 +255,14 @@ const OLD_DAYS = 60;
 
 /** A reading's month, shown only when it's two months older than the newest one
  *  beside it. Otherwise every figure would repeat much the same date. */
-export function StaleDate({ date, latest }: { date: string | undefined; latest: string | null }) {
+export function StaleDate({ date, latest, before }: { date: string | undefined; latest: string | null; before?: string }) {
   if (!date || !latest || Date.parse(latest) - Date.parse(date) < OLD_DAYS * 86_400_000) return null;
-  return <time dateTime={date}>{fmtMonth(date)}</time>;
+  return (
+    <>
+      {before}
+      <time dateTime={date}>{fmtMonth(date)}</time>
+    </>
+  );
 }
 
 /** The small print at the foot of a page: sources, then when it was read. */

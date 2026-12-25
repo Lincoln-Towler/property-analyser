@@ -48,6 +48,9 @@
   color: var(--color-tertiary);
 }
 .inline-link {
+  /* Easier to hit than the words are tall. An inline link's padding doesn't
+     move the lines around it. */
+  padding-block: 9px;
   text-decoration: underline;
   text-decoration-color: rgb(255 255 255 / 0.38);
   text-underline-offset: 3px;
@@ -356,6 +359,15 @@ a.card:active {
   margin-top: 8px;
   color: var(--color-secondary);
 }
+/* A page under another: the way back, then its name. */
+.under {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.under h1 {
+  min-width: 0;
+}
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -394,6 +406,11 @@ a.card:active {
   width: 7px;
   height: 12px;
   color: inherit;
+}
+
+/* Beside a card's heading instead of under its text. */
+.push.side {
+  margin: -8px -8px -8px auto;
 }
 
 /* ---------- pickers ---------- */
@@ -589,6 +606,13 @@ a.row:active {
 .pillar-row {
   grid-template-columns: minmax(0, 1.1fr) 70px minmax(90px, 1fr) 9px;
 }
+.project-row {
+  grid-template-columns: 9px minmax(0, 1fr) auto 9px;
+}
+.project-row .name {
+  line-height: 1.25;
+  white-space: normal;
+}
 .place-row {
   grid-template-columns: 24px minmax(110px, 1.3fr) minmax(120px, 1.3fr) repeat(5, minmax(62px, 0.7fr)) minmax(90px, 1fr) 10px;
 }
@@ -599,9 +623,17 @@ a.row:active {
   font-weight: 620;
   color: var(--color-primary);
 }
+.place-row > :is(.meter, .for-meter) {
+  margin-left: 14px;
+}
+.card.list {
+  padding: 16px;
+}
 .columns-hd {
-  min-height: 0;
-  padding-bottom: 8px;
+  display: grid;
+  gap: 14px;
+  margin: 0 -2px;
+  padding: 2px 12px 8px;
   font-size: 13px;
   color: var(--color-tertiary);
 }
@@ -610,6 +642,95 @@ a.row:active {
 }
 .columns-hd > .start {
   text-align: left;
+}
+
+/* Two places side by side: a picker each, then every reading with its name
+   between the two values. */
+.versus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--color-chip);
+}
+.picker select {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  margin: 0 -16px 0 -40px;
+  padding: 0 30px 0 40px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  appearance: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.picker option {
+  color: #111;
+  background: #fff;
+}
+.picker .chev {
+  position: absolute;
+  right: 15px;
+  transform: rotate(90deg);
+  pointer-events: none;
+}
+.versus .big {
+  margin-top: 14px;
+}
+.versus .meter {
+  margin-top: 10px;
+}
+.duel {
+  width: 100%;
+  margin-top: 14px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+}
+.duel th,
+.duel td {
+  padding: 9px 4px;
+}
+.duel th {
+  width: 30%;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-tertiary);
+}
+.duel td {
+  font-size: 17px;
+  color: var(--color-secondary);
+}
+.duel td[data-better] {
+  font-weight: 640;
+  color: var(--color-primary);
+}
+.duel td[data-better]::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: 0.1em;
+  background: var(--color-go);
+}
+.duel small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-tertiary);
 }
 
 /* Label on the left, value on the right. For a <dl>. */
@@ -902,12 +1023,17 @@ main > .card {
   .pair {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The score keeps its number and drops its bar. */
   .place-row {
-    grid-template-columns: 24px minmax(100px, 1.2fr) minmax(110px, 1.2fr) repeat(5, minmax(54px, 0.7fr)) 10px;
+    grid-template-columns: 24px minmax(100px, 1.2fr) minmax(80px, 1fr) repeat(5, minmax(54px, 0.7fr)) 34px 10px;
     gap: 10px;
   }
-  .place-row .meter,
-  .columns-hd .for-meter {
+  .place-row > :is(.meter, .for-meter) {
+    justify-content: end;
+    margin-left: 0;
+    text-align: right;
+  }
+  .place-row .meter i {
     display: none;
   }
 }
@@ -950,6 +1076,20 @@ main > .card {
   }
   .title p {
     margin-top: 12px;
+  }
+  .under {
+    gap: 10px;
+    margin: -56px 0 0 -4px;
+    padding-right: 108px;
+  }
+  .under h1 {
+    display: block;
+    min-height: 0;
+    margin-top: 0;
+    padding-right: 0;
+    overflow: hidden;
+    font-size: 25px;
+    text-overflow: ellipsis;
   }
   .health {
     padding: 0 14px;
@@ -1137,11 +1277,31 @@ main > .card {
     grid-template-columns: 18px minmax(0, 1fr) 57px 63px 8px;
     gap: 8px;
   }
-  .place-row .figure {
+  .place-row > :is(.figure, .meter) {
     display: none;
   }
-  .place-row .figure.on {
+  .place-row > .figure.on {
     display: block;
+  }
+  .place-row > .meter.on {
+    display: flex;
+  }
+  .place-row .meter i {
+    display: block;
+    height: 8px;
+  }
+  .versus {
+    gap: 12px;
+  }
+  .picker {
+    padding: 0 12px;
+  }
+  .picker select {
+    margin: 0 -12px 0 -34px;
+    padding: 0 26px 0 33px;
+  }
+  .picker .chev {
+    right: 11px;
   }
   .pillar-row {
     grid-template-columns: minmax(126px, 1.3fr) 61px minmax(66px, 1fr) 9px;
