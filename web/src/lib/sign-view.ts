@@ -412,8 +412,8 @@ function factsOf(look: Look, rows: DatedValue[], s: CycleSigns): SignView['facts
 function standing(look: Look, rows: DatedValue[]): Pick<SignView, 'tone' | 'stands' | 'standsMore' | 'high'> {
   const latest = rows[rows.length - 1];
   if (look.key === 'sahm') {
-    const over = latest.value >= SAHM_LINE;
-    return { tone: over ? 'danger' : 'steel', stands: over ? `Above ${SAHM_LINE}` : `Below ${SAHM_LINE}`, high: null };
+    const side = latest.value > SAHM_LINE ? 'Above' : latest.value === SAHM_LINE ? 'At' : 'Below';
+    return { tone: side === 'Below' ? 'steel' : 'danger', stands: `${side} ${SAHM_LINE}`, high: null };
   }
   if (isCurve(look)) {
     const inverted = latest.value < 0;

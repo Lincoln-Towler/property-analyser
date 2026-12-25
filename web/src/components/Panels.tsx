@@ -87,10 +87,14 @@ export function PanelRoot({ children }: { children: ReactNode }) {
       const [before, after] = opening ? [tile, dialog] : [dialog, tile];
       before.style.viewTransitionName = 'morph';
       const change = document.startViewTransition(() => {
+        clearTimeout(late);
         before.style.viewTransitionName = '';
         swap();
         after.style.viewTransitionName = 'morph';
       });
+      // It waits for the next frame to be drawn. A tap can't, so if that's slow to
+      // come, go without the effect.
+      const late = setTimeout(() => change.skipTransition(), 250);
       change.ready.catch(() => {});
       change.finished.finally(() => {
         after.style.viewTransitionName = '';
