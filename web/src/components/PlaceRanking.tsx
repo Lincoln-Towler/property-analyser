@@ -1,8 +1,8 @@
 'use client';
 
-// The Locations page: every asking price on one graph with one place picked out,
-// a chip for each measure, and the list ranked by it. Picking a chip slides the
-// rows into their new order. Pointing at a row picks out its line.
+// The Locations page: every asking price on one graph with one place lit up, a chip
+// for each measure, and the list ranked by it. Picking a chip slides the rows into
+// their new order. Touching a line, or pointing at a row, lights up its place.
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MEASURES, rankPlaces, rankingSentence, valueOf, type Measure, type Place } from '@/lib/location-rank';
@@ -25,8 +25,10 @@ const RECENT = 61;
 export function PlaceRanking({ places }: { places: Place[] }) {
   const [by, setBy] = useState<Measure>('score');
   const [picked, setPicked] = useState<string | null>(null);
+  /** The place under the pointer on the graph, until it lifts or leaves. */
+  const [looking, setLooking] = useState<string | null>(null);
   const ranked = useMemo(() => rankPlaces(places, by), [places, by]);
-  const lead = places.find((p) => p.slug === picked) ?? ranked[0].place;
+  const lead = places.find((p) => p.slug === (looking ?? picked)) ?? ranked[0].place;
 
   // Rows slide from where they were to where they are.
   const list = useRef<HTMLDivElement>(null);
@@ -47,11 +49,9 @@ export function PlaceRanking({ places }: { places: Place[] }) {
     tops.current = new Map();
   }, [by]);
 
+  // Always in the same order, so a line that's lit stays the same line.
   const lines = useMemo<PlotLine[]>(
-    () => [
-      { points: lead.points, tone: scoreTone(lead.score, LOCATION_GOOD), name: lead.name, width: 3 },
-      ...places.filter((p) => p !== lead).map((p): PlotLine => ({ points: p.points, tone: 'steel', quiet: true })),
-    ],
+    () => places.map((p) => ({ points: p.points, name: p.name, ...(p === lead ? { tone: scoreTone(p.score, LOCATION_GOOD), width: 3 } : { tone: 'steel', quiet: true }) })),
     [places, lead],
   );
   const drawn = places.filter((p) => p.points.length > 1);
@@ -78,21 +78,32 @@ export function PlaceRanking({ places }: { places: Place[] }) {
             <div className="big">
               {MEASURES.price.show(price)}{' '}
               <span className="unit max-md:mt-1 max-md:block">
-                {growth !== undefined && `${MEASURES.growth.show(growth)} in a year. `}Asking price, 3‑bed houses.
+                3‑bed asking price{growth !== undefined && `, ${MEASURES.growth.show(growth)} in a year`}
               </span>
             </div>
           )}
           {lead.points.length > 1 && (
             <div className="mt-3">
               <Plot
-                label={`Asking prices for 3-bed houses since ${new Date(lead.points[0][0] * 86_400_000).getUTCFullYear()} in ${countWord(drawn.length)} locations, with ${lead.name} picked out`}
+                label={`Asking prices for 3-bed houses since ${new Date(lead.points[0][0] * 86_400_000).getUTCFullYear()} in ${countWord(drawn.length)} locations. Left and right arrows move through the months, up and down through the locations.`}
                 lines={lines}
+                onLine={(i, how) => {
+                  const slug = i === null ? null : places[i].slug;
+                  setLooking(how === 'look' ? slug : null);
+                  if (how === 'pick' && slug) setPicked(slug);
+                }}
                 value="price"
                 date="month"
                 fill="none"
                 height={280}
                 phoneHeight={220}
               />
+              {drawn.length > 1 && (
+                <p className="note mt-3">
+                  <span className="pointer-coarse:hidden">Point at</span>
+                  <span className="pointer-fine:hidden">Touch</span> a grey line to see which place it is.
+                </p>
+              )}
             </div>
           )}
         </section>

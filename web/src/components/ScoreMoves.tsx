@@ -18,7 +18,8 @@ export interface MoveStop {
 }
 
 /** Opens on the last stop. A tap, a drag or an arrow key picks another. A mouse
- *  passing over shows each one, then goes back to the one that was picked. */
+ *  passing over shows each one, then goes back to the one that was picked, and so
+ *  does a thumb that lands on the graph to scroll. */
 export function ScoreMoves({ stops, hint, ...plot }: Omit<PlotProps, 'stops' | 'stop' | 'onStop'> & { stops: readonly MoveStop[]; hint: ReactNode }) {
   const [picked, setPicked] = usePanelState('score-stop', stops.length - 1);
   const [looking, setLooking] = useState<number | null>(null);

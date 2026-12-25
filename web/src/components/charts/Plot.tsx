@@ -13,9 +13,11 @@ import {
   frame,
   gapEdge,
   isoOfDay,
+  lineBeside,
   linePath,
   logTicks,
   nearest,
+  nearestLine,
   niceTicks,
   placeLabel,
   type Point,
@@ -71,8 +73,12 @@ export interface PlotProps {
   stops?: ReadonlyArray<{ at: number; says: string }>;
   /** The stop it's on. */
   stop?: number;
-  /** Told when it moves. A mouse passing over only looks, until it leaves or clicks. */
+  /** Told when it moves. A pointer only looks, until it clicks or lifts, so a thumb
+   *  that lands here to scroll the page changes nothing. */
   onStop?: (index: number | null, how: 'look' | 'pick') => void;
+  /** Lets any line be the lit one, quiet ones too. Told which is nearest the pointer,
+   *  with the same difference between looking and picking. Up and Down change line. */
+  onLine?: (index: number | null, how: 'look' | 'pick') => void;
   /** Coloured bands down the right-hand side. The values move to the left. */
   ladder?: readonly ToneBand[];
 }
@@ -291,34 +297,58 @@ const NEAR = 122;
 export function Plot(props: PlotProps) {
   const id = useId().replace(/[^\w-]/g, '');
   const drawing = useMemo(() => draw(props, id), [props, id]);
-  const [picked, setPicked] = useState<number | null>(null);
+  /** The day under the crosshair, when the page around it doesn't hold that. */
+  const [seen, setSeen] = useState<number | null>(null);
   if (!drawing) return null;
 
   const { f, main, shown, still, top } = drawing;
-  const { value = 'plain', date = 'day', height = 280, phoneHeight = 230, ladder, stops, stop = 0, onStop } = props;
+  const { value = 'plain', date = 'day', height = 280, phoneHeight = 230, ladder, stops, stop = 0, onStop, onLine } = props;
   // The days the crosshair can be on: every reading, or only the stops.
   const days: readonly Point[] = stops ? stops.map((s) => [s.at, 0]) : main.points;
   const last = days.length - 1;
-  const at = stops ? clamp(stop, 0, last) : picked === null ? null : Math.min(picked, last);
+  const at = stops ? clamp(stop, 0, last) : seen === null ? null : nearest(days, seen);
   const day = days[at ?? last][0];
   const x = f.x(day);
   const when = showDate(date, isoOfDay(day));
   const readings = shown
     .map((line) => ({ line, point: line.points[nearest(line.points, day)] }))
     .filter(({ point }) => Math.abs(point[0] - day) < NEAR);
-  const move = (i: number | null, how: 'look' | 'pick' = 'pick') => (stops ? onStop?.(i, how) : setPicked(i));
+  const move = (i: number, how: 'look' | 'pick' = 'pick') => (stops ? onStop?.(i, how) : setSeen(days[i][0]));
+  const paths = props.lines.map((l) => l.points);
+  const lit = props.lines.indexOf(main);
 
-  const pick = (e: PointerEvent<HTMLDivElement>) => {
+  const aim = (e: PointerEvent<HTMLDivElement>) => {
+    const how = e.type === 'pointerup' ? 'pick' : 'look';
     const box = e.currentTarget.getBoundingClientRect();
-    let to = nearest(days, f.from + ((e.clientX - box.left) / box.width) * (f.to - f.from));
+    const spot = { x: ((e.clientX - box.left) / box.width) * 100, y: ((e.clientY - box.top) / box.height) * 100 };
+    const under = f.from + (spot.x / 100) * (f.to - f.from);
+    if (onLine) {
+      const line = nearestLine(paths, f, spot, box, lit);
+      onLine(line, how);
+      setSeen(paths[line][nearest(paths[line], under)][0]);
+      return;
+    }
+    let to = nearest(days, under);
     // Two stops can share a day. The one that's showing stays, and a tap swaps them.
     if (at !== null && days[to][0] === day) {
       const other = [at - 1, at + 1].find((i) => days[i]?.[0] === day);
       to = e.type === 'pointerdown' ? (other ?? at) : at;
     }
-    move(to, e.pointerType === 'mouse' && !e.buttons ? 'look' : 'pick');
+    move(to, how);
+  };
+  // Also what follows a lifted finger, and one the page has started to scroll with.
+  const leave = () => {
+    onStop?.(null, 'look');
+    onLine?.(null, 'look');
+    setSeen(null);
   };
   const step = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (onLine && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      setSeen(day);
+      onLine(lineBeside(paths, lit, day, e.key === 'ArrowUp'), 'pick');
+      return;
+    }
     const from = at ?? last;
     const leap = Math.max(1, Math.round(last / 10));
     const to = {
@@ -340,6 +370,7 @@ export function Plot(props: PlotProps) {
     <div
       className="plot"
       data-axis={ladder ? 'left' : undefined}
+      data-lines={onLine && ''}
       style={vars({ h: `${height}px`, hp: `${phoneHeight}px`, mt: `${top}px`, mr: ladder ? '94px' : '54px', ml: ladder ? '48px' : '0px' })}
     >
       <div
@@ -353,12 +384,13 @@ export function Plot(props: PlotProps) {
         aria-valuenow={at ?? last}
         aria-valuetext={
           stops?.[at ?? last].says ??
-          `${readings.map(({ line, point }) => `${showValue(value, point[1])}${shown.length > 1 && line.name ? ` ${line.name}` : ''}`).join(', ')}, ${when}`
+          `${onLine ? `${main.name}, ` : ''}${readings.map(({ line, point }) => `${showValue(value, point[1])}${shown.length > 1 && line.name ? ` ${line.name}` : ''}`).join(', ')}, ${when}`
         }
-        onPointerDown={pick}
-        onPointerMove={pick}
-        onPointerLeave={() => move(null, 'look')}
-        onBlur={() => move(null, 'look')}
+        onPointerDown={aim}
+        onPointerMove={aim}
+        onPointerUp={aim}
+        onPointerLeave={leave}
+        onBlur={leave}
         onKeyDown={step}
       >
         {still}
@@ -370,7 +402,12 @@ export function Plot(props: PlotProps) {
             ))}
             {!stops && (
               <div className="tip floating" style={{ left: `${x}%`, transform: `translateX(-${x}%)` }}>
-                {shown.length < 2 ? (
+                {onLine ? (
+                  <>
+                    <b>{main.name}</b>
+                    {showValue(value, main.points[at][1])},{' '}
+                  </>
+                ) : shown.length < 2 ? (
                   <b>{readings.map(({ point }) => showValue(value, point[1]))}</b>
                 ) : (
                   readings.map(({ line, point }, i) => (

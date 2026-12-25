@@ -82,6 +82,17 @@
   width: 100%;
   height: 100%;
 }
+/* Any line here can be lit. The new one lights up at once, and the last one fades
+   back into the rest. */
+.plot[data-lines] {
+  cursor: pointer;
+}
+.plot[data-lines] svg g {
+  transition: opacity 0.3s;
+}
+.plot[data-lines] svg path {
+  transition: stroke 0.3s, stroke-width 0.3s;
+}
 .plot .gridline,
 .plot .base,
 .plot .rule,
