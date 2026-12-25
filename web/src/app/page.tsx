@@ -161,7 +161,7 @@ export default async function Home() {
       <div className="deck">
         <section className="card hero span12" style={vars({ c: paint(band.tone) })}>
           <div className="halo" aria-hidden />
-          <div>
+          <div className="words">
             <h1 className="hd">Market score</h1>
             <p className="score">{score.toFixed(1)}</p>
             <p className="verdict">
@@ -174,8 +174,8 @@ export default async function Home() {
                 {r.text}
               </p>
             ))}
-            <PanelLink to="score" className="push">
-              How it’s made <Chevron />
+            <PanelLink to="score" className="push" label="How it’s made: the market score">
+              <span className="wide-only">How it’s made</span> <Chevron />
             </PanelLink>
           </div>
           <Dial score={score} />

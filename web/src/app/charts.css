@@ -409,8 +409,23 @@
   width: 24px;
   height: 24px;
   margin-left: -12px;
-  color: rgb(18 19 21 / 0.82);
+  color: var(--color-tertiary);
   stroke-width: 2;
+}
+/* As high as the fill, and rising with it. */
+.tube > span {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(calc(100% - var(--p) * 100%) 0 0);
+  animation: uncover 1.3s var(--ease-spring) 0.15s backwards;
+}
+.tube > span svg {
+  color: rgb(18 19 21 / 0.82);
+}
+@keyframes uncover {
+  from {
+    clip-path: inset(100% 0 0);
+  }
 }
 
 /* ---------- the land cycle ---------- */
@@ -925,11 +940,20 @@ main .plot svg,
     height: var(--hp, var(--h, 118px));
   }
   .tubes {
-    gap: 8px;
+    gap: 4px;
+  }
+  .tubes a {
+    gap: 6px;
   }
   .hero .tube {
     width: min(100%, 64px);
-    height: 112px;
+    height: 84px;
+  }
+  .tube svg {
+    bottom: 9px;
+    width: 22px;
+    height: 22px;
+    margin-left: -11px;
   }
   .tubes b {
     font-size: 19px;

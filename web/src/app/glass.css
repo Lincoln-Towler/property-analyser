@@ -497,7 +497,24 @@ a.card:active {
 }
 .hero > * {
   position: relative;
+}
+/* Tapping anywhere on the card opens how the score is made: the button's hit area
+   is the card itself (so nothing round the button may be positioned). The four
+   gauges sit on top, with panels of their own. */
+.hero > .words {
+  position: static;
+}
+.hero .push::after {
+  content: '';
+  position: absolute;
   z-index: 1;
+  inset: 0;
+}
+.hero .push:active {
+  transform: none;
+}
+.hero > .tubes {
+  z-index: 2;
 }
 .hero > .halo {
   position: absolute;
@@ -1192,7 +1209,7 @@ main > .card {
   .top {
     position: static;
     grid-template-columns: 1fr auto;
-    padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+    padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
   }
   .top::before {
     display: none;
@@ -1308,16 +1325,49 @@ main > .card {
     font-size: 24px;
   }
 
+  /* The score, its meter and all four gauges sit above the tab bar when the page
+     opens, in Safari with its toolbar showing. The heading and its arrow take the
+     free corners beside the meter. The meter takes the height that's left. */
   .hero {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+    --header: calc(max(12px, env(safe-area-inset-top)) + 56px);
+    --tab-bar: calc(env(safe-area-inset-bottom) + 88px);
+    --others: 370px; /* the rest of the card, down to the gauges' names */
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: start;
+    justify-items: center;
     gap: 0;
-    padding: 20px 18px 18px;
+    padding: 7px 18px 16px;
     text-align: center;
   }
+  .hero > .words {
+    display: contents;
+  }
+  .hero > .tubes,
+  .hero > .words > * {
+    grid-column: 1 / -1;
+  }
+  .hero > .words > .hd {
+    grid-area: 1 / 1;
+    justify-self: start;
+    min-height: 44px;
+  }
+  .hero > .words > .push {
+    grid-area: 1 / 2;
+    justify-content: end;
+    width: 44px;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .hero .push .chev {
+    width: 9px;
+    height: 15px;
+    color: var(--color-tertiary);
+  }
   .hero .dial {
-    order: -1;
+    grid-area: 1 / 1 / auto / -1;
+    width: clamp(220px, (100svh - var(--header) - var(--others) - var(--tab-bar)) * 1.672, 100%);
+    margin-top: 23px;
   }
   .hero > .halo {
     left: 38%;
@@ -1326,24 +1376,24 @@ main > .card {
     height: 260px;
     margin: -130px 0 0 -160px;
   }
-  .hero .hd {
-    justify-content: center;
-  }
   .score {
-    margin: 6px 0 0;
+    margin: 2px 0 0;
     font-size: 84px;
   }
   .verdict {
-    justify-content: center;
-    margin-top: 10px;
+    margin-top: 8px;
     font-size: 24px;
+    line-height: 1.2;
   }
   .hero .say {
-    margin: 8px auto 0;
+    max-width: 38ch; /* room for every band's advice on two lines */
+    margin-top: 6px;
     font-size: 15px;
+    text-wrap: balance;
   }
-  .hero .tubes {
-    margin-top: 20px;
+  .hero > .tubes {
+    justify-self: stretch;
+    margin-top: 16px;
   }
 
   /* Two square widgets side by side, as on a Home Screen. */
@@ -1522,10 +1572,14 @@ main > .card {
   }
 }
 
-/* The narrowest phones: a six-figure reading still clears the number beside it. */
+/* The narrowest phones: a six-figure reading still clears the number beside it, and
+   the gauges' names clear each other. */
 @media (max-width: 374px) {
   .tiles > :not(.lead, .wide) .big {
     font-size: 25px;
+  }
+  .hero > .tubes {
+    grid-template-columns: repeat(4, auto);
   }
 }
 

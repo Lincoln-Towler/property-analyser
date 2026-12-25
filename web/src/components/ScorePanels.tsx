@@ -235,9 +235,12 @@ export function PillarTube({ pillar, value }: { pillar: Pillar; value: number })
   return (
     <PanelLink to={pillar.key} label={`${pillar.name}: ${Math.round(value)} out of 100`} style={vars({ c: paintFill(scoreTone(value)) })}>
       <b>{Math.round(value)}</b>
+      {/* The symbol is drawn light on the empty tube and dark on the fill, so a low
+          reading doesn't cut it in half. */}
       <span className="tube" style={vars({ p: clamp(value, 0, 100) / 100 })}>
-        <i />
         {pillar.icon}
+        <i />
+        <span>{pillar.icon}</span>
       </span>
       {pillar.name}
     </PanelLink>
