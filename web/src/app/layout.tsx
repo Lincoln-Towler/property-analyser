@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#2e3239',
+  themeColor: '#373b43',
   // Lets the page run under the phone's notch and home bar. The styles leave room for both.
   viewportFit: 'cover',
 };

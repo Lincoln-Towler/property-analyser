@@ -18,6 +18,7 @@
   --breakpoint-xl: 1181px;
 
   --color-canvas: #1b1e23;
+  --color-edge: #373b43; /* the shade at the top of the sky. Safari paints the strips beyond the page with it. */
   --color-primary: #f6f7f9;
   --color-secondary: rgb(246 247 249 / 0.84);
   --color-tertiary: rgb(246 247 249 / 0.72);
@@ -53,11 +54,13 @@
     color-scheme: dark;
     -webkit-text-size-adjust: 100%;
     scrollbar-gutter: stable;
-    background: var(--color-canvas);
+    background: var(--color-edge);
   }
-  /* The page behind an open panel stays put. */
+  /* The page behind an open panel stays put. Its edges go between the panel's
+     shade, below, and the dimmed page's, above. */
   html:has(dialog[open]) {
     overflow: hidden;
+    background: #31353d;
   }
   body {
     min-height: 100dvh;

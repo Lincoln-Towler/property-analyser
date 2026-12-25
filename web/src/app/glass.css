@@ -26,6 +26,18 @@
   z-index: -1;
   background: var(--sky);
 }
+/* Safari stops a fixed background at its toolbar, but lets the page itself carry on
+   behind it. So the page is painted too, in the shade at the foot of the sky. */
+body {
+  position: relative;
+}
+body::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background: #1f2228;
+}
 
 /* ---------- text ---------- */
 .big {
@@ -54,6 +66,10 @@
   text-decoration: underline;
   text-decoration-color: rgb(255 255 255 / 0.38);
   text-underline-offset: 3px;
+}
+/* Alone on a line of a list, there's room for a full-size target. */
+.pairs .inline-link {
+  padding-block: 13px;
 }
 @media (hover: hover) {
   .inline-link:hover {
@@ -1135,13 +1151,6 @@ main > .card {
   .glance.span4 {
     grid-column: span 6;
   }
-  /* So do charts, and an odd one out takes a row of its own. */
-  .charts > :is(.span4, .span5, .span7) {
-    grid-column: span 6;
-  }
-  .charts > .odd {
-    grid-column: 1 / -1;
-  }
   .glance.span5 {
     grid-column: 1 / -1;
   }
@@ -1160,6 +1169,16 @@ main > .card {
   }
   .place-row .meter i {
     display: none;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1020px) {
+  /* So do a location's charts, and an odd one out takes a row of its own. */
+  .charts > :is(.span4, .span5, .span7) {
+    grid-column: span 6;
+  }
+  .charts > .odd {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1458,6 +1477,9 @@ main > .card {
   }
   .facts {
     grid-template-columns: 1fr 1fr;
+  }
+  .facts > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   /* The panel becomes a sheet that can be dragged away. */

@@ -8,7 +8,7 @@
 import { useId } from 'react';
 import { areaPath, frame, gapEdge, linePath, type Point, type Range } from '@/lib/chart';
 import { crossingBands, paint, vars, type Crossing, type Tone, type ToneBand } from '@/lib/theme';
-import { BandGradient } from './BandGradient';
+import { BandedLine } from './BandedLine';
 
 interface SparkProps {
   points: readonly Point[];
@@ -66,7 +66,7 @@ export function Spark({
   const f = frame([points], { include: crossed ? [...include, crossed.at] : include, pad: 0.09, log });
   const latest = points[points.length - 1];
   const colour = bands?.find((b) => latest[1] >= (b.from ?? -Infinity) && latest[1] < (b.to ?? Infinity))?.tone ?? tone;
-  const stroke = bands ? `url(#${id}b)` : paint(tone);
+  const line = { fill: 'none', strokeWidth: width, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
   const inScale = (v: number | null | undefined): v is number => v != null && v > f.low && v < f.high;
 
   const edge = crossed ?? (zone ? gapEdge(zone, latest[1]) : null);
@@ -99,7 +99,6 @@ export function Spark({
       )}
       <svg viewBox="0 0 100 100" preserveAspectRatio="none">
         <defs>
-          {bands && <BandGradient id={`${id}b`} bands={bands} y={f.y} />}
           {edge ? (
             <>
               <linearGradient id={`${id}f`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={edge.side === 'above' ? 0 : 100} y2={edgeY}>
@@ -125,26 +124,14 @@ export function Spark({
           fill && coloured.length > 1 && <path d={areaPath(coloured, f, 100, step)} fill={`url(#${id}f)`} />
         )}
         {split !== null && split > 0 && (
-          <path
-            d={linePath(points.slice(0, split + 1), f, step)}
-            fill="none"
-            style={{ stroke: paint('steel') }}
-            opacity="0.55"
-            strokeWidth={width}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
+          <path {...line} d={linePath(points.slice(0, split + 1), f, step)} style={{ stroke: paint('steel') }} opacity="0.55" />
         )}
-        {coloured.length > 1 && (
-          <path
-            d={linePath(coloured, f, step)}
-            fill="none"
-            style={{ stroke }}
-            strokeWidth={width}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        )}
+        {coloured.length > 1 &&
+          (bands ? (
+            <BandedLine {...line} id={`${id}b`} bands={bands} y={f.y} d={linePath(coloured, f, step)} />
+          ) : (
+            <path {...line} d={linePath(coloured, f, step)} style={{ stroke: paint(tone) }} />
+          ))}
       </svg>
       {end && <span className="end" style={{ left: `${f.x(latest[0])}%`, top: `${f.y(latest[1])}%` }} />}
     </span>

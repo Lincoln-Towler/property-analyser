@@ -24,7 +24,7 @@ import {
 } from '@/lib/chart';
 import { showDate, showValue, type DateFormat, type ValueFormat } from '@/lib/formats';
 import { paint, vars, type Crossing, type Tone, type ToneBand } from '@/lib/theme';
-import { BandGradient } from './BandGradient';
+import { BandedLine } from './BandedLine';
 
 export interface PlotLine {
   points: readonly Point[];
@@ -173,7 +173,6 @@ function draw(p: PlotProps, id: string) {
               <rect x="0" width="100" y={crossed.side === 'above' ? 0 : f.y(crossed.at)} height={crossed.side === 'above' ? f.y(crossed.at) : 100 - f.y(crossed.at)} />
             </clipPath>
           )}
-          {lines.map((l, i) => l.bands && <BandGradient key={i} id={`${id}l${i}`} bands={l.bands} y={f.y} />)}
         </defs>
         {fill === 'fade' && <path d={areaPath(parts(main).points, f, 100, main.step)} fill={`url(#${id}f)`} />}
         {fill === 'gap' && edge && <path clipPath={`url(#${id}c)`} d={areaPath(main.points, f, edgeY, main.step)} fill={`url(#${id}f)`} />}
@@ -188,7 +187,11 @@ function draw(p: PlotProps, id: string) {
             return (
               <g key={i} opacity={l.quiet ? 0.34 : undefined}>
                 {before.length > 1 && <path {...line} d={linePath(before, f, l.step)} style={{ stroke: paint('steel') }} opacity="0.6" />}
-                <path {...line} d={linePath(points, f, l.step)} style={{ stroke: l.bands ? `url(#${id}l${i})` : paint(l.tone) }} />
+                {l.bands ? (
+                  <BandedLine {...line} id={`${id}l${i}b`} bands={l.bands} y={f.y} d={linePath(points, f, l.step)} />
+                ) : (
+                  <path {...line} d={linePath(points, f, l.step)} style={{ stroke: paint(l.tone) }} />
+                )}
               </g>
             );
           })}
@@ -246,7 +249,8 @@ function draw(p: PlotProps, id: string) {
             )}
           </span>
         ))}
-      {shown.map((l, i) => {
+      {/* The main line's dot goes last, so another can't cover it. */}
+      {[...shown].reverse().map((l, i) => {
         const last = l.points[l.points.length - 1];
         return <span key={i} className="end" style={{ left: `${f.x(last[0])}%`, top: `${f.y(last[1])}%`, ...vars({ c: paint(toneAt(l, last)) }) }} />;
       })}
