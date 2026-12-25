@@ -15,7 +15,7 @@ Lincoln's personal Australian property-market analyser, plus a separate Bitcoin 
 
 ## Commands
 
-The web app needs Node 22.
+The web app needs Node 22, from 22.12 up (Vitest's minimum).
 
 ```bash
 cd web

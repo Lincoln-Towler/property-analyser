@@ -2,6 +2,12 @@
 
 ## December 2026 - Next.js 16
 
+### The tools that test the site are up to date too (25 Dec)
+- **Why:** after the move to Next.js 16, five packages still had published security holes. They only run while the site is tested or built, so none of them reaches a visitor.
+- **What:** Vitest, which runs the tests, went from 3.2.7 to 5.1.2 and brought Vite 8 with it. `source-map-js` took its fix. The security check, `npm audit`, now lists nothing.
+- **Visitors get exactly the same site.** Every script, stylesheet and page came out identical, built with the old tools and then with the new.
+- **The tests still catch mistakes.** The same 348 pass. With 62 small faults planted on purpose, one at a time, the old and new versions noticed exactly the same ones.
+
 ### The site runs on the newest Next.js, the framework it's built with (25 Dec)
 - **Why:** version 15.5.20 has 17 published security holes, three of them rated critical, and 16.5.3 has none. Some may never have affected a read-only site like this one, but updating closes them all. React, which draws the pages, moved to 19.3 with it.
 - **Pages no longer draw themselves twice.** When part of a page arrived late, version 15 could throw the page away and start again, so the cards slid in a second time. On a slow connection, about 1 visit in 60 to the Cycle page did it.
@@ -11,7 +17,7 @@
 - **Put back by hand:** tapping the tab you're already on goes back to the top. Version 16 stopped doing that by itself. It also downloaded the page on screen a second time in the background, and now it doesn't.
 - **No score change:** 37.2 on both versions, and the daily job would save exactly the same figures.
 
-**Checked:** the same 33 taps and addresses on both versions, at phone and computer size; tapping the tabs with no connection; the hourly refresh, including while the database is down; the error page; and by touch in the iPhone simulator's Safari, in the browser and from the home screen. Not yet checked on the live site or a real iPhone.
+**Checked:** the same 33 taps and addresses on both versions, at phone and computer size; tapping the tabs with no connection; the hourly refresh, including while the database is down; the error page; and by touch in the iPhone simulator's Safari, in the browser and from the home screen. On the live site after the merge, Home drew once on all 24 visits, where it used to draw twice on every one, and every page read the same as before. Not yet checked on a real iPhone.
 
 ## December 2026 - Frosted glass redesign
 
