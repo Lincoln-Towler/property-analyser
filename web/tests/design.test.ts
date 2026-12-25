@@ -160,6 +160,15 @@ describe('the glass', () => {
     }
   });
 
+  it('dims what slides under the tabs, so their names stay readable', () => {
+    // At full brightness a green tile passing behind took a name down to 3.5:1.
+    for (const selector of ['.floating', '.tabs.floating']) {
+      const filters = rules.filter((r) => r.selectors.includes(selector)).flatMap((r) => r.declarations).filter((d) => /backdrop-filter: blur/.test(d));
+      expect(filters, selector).toHaveLength(2);
+      for (const d of filters) expect(Number(/brightness\((0\.\d+)\)/.exec(d)?.[1]), selector).toBeLessThanOrEqual(0.75);
+    }
+  });
+
   it('turns solid for people who ask for less transparency', () => {
     const solid = rules.filter((r) => r.inside.includes('@media (prefers-reduced-transparency: reduce)'));
     expect(names(solid)).toEqual(['.floating', '.panel[open]', '.top::before', ':root', 'dialog::backdrop']);
