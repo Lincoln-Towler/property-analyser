@@ -168,6 +168,15 @@
 .plot .end {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 26%, transparent);
 }
+/* A day worth stopping at. */
+.plot .stop {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
 .plot .spot,
 .plot .mark {
   width: 13px;

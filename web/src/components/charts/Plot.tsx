@@ -65,6 +65,14 @@ export interface PlotProps {
   /** Stretches of time worth pointing out, such as past peaks. */
   shade?: ReadonlyArray<{ from: number; to: number; label: string; short?: string }>;
   marks?: ReadonlyArray<{ at: number; label: string }>;
+  /** The only days the crosshair stops at, each with a dot, and what a screen reader
+   *  says there. The page around the graph shows the reading, so there's no tooltip
+   *  and the crosshair stays where it was left. */
+  stops?: ReadonlyArray<{ at: number; says: string }>;
+  /** The stop it's on. */
+  stop?: number;
+  /** Told when it moves. A mouse passing over only looks, until it leaves or clicks. */
+  onStop?: (index: number | null, how: 'look' | 'pick') => void;
   /** Coloured bands down the right-hand side. The values move to the left. */
   ladder?: readonly ToneBand[];
 }
@@ -249,6 +257,10 @@ function draw(p: PlotProps, id: string) {
             )}
           </span>
         ))}
+      {p.stops?.map(({ at }, i) => {
+        const here = main.points[nearest(main.points, at)];
+        return <span key={i} className="stop" style={{ left: `${f.x(here[0])}%`, top: `${f.y(here[1])}%`, ...vars({ c: paint(toneAt(main, here)) }) }} />;
+      })}
       {/* The main line's dot goes last, so another can't cover it. */}
       {[...shown].reverse().map((l, i) => {
         const last = l.points[l.points.length - 1];
@@ -283,20 +295,28 @@ export function Plot(props: PlotProps) {
   if (!drawing) return null;
 
   const { f, main, shown, still, top } = drawing;
-  const { value = 'plain', date = 'day', height = 280, phoneHeight = 230, ladder } = props;
-  const points = main.points;
-  const last = points.length - 1;
-  const at = picked === null ? null : Math.min(picked, last);
-  const day = points[at ?? last][0];
+  const { value = 'plain', date = 'day', height = 280, phoneHeight = 230, ladder, stops, stop = 0, onStop } = props;
+  // The days the crosshair can be on: every reading, or only the stops.
+  const days: readonly Point[] = stops ? stops.map((s) => [s.at, 0]) : main.points;
+  const last = days.length - 1;
+  const at = stops ? clamp(stop, 0, last) : picked === null ? null : Math.min(picked, last);
+  const day = days[at ?? last][0];
   const x = f.x(day);
   const when = showDate(date, isoOfDay(day));
   const readings = shown
-    .map((line) => ({ line, point: line === main ? points[at ?? last] : line.points[nearest(line.points, day)] }))
+    .map((line) => ({ line, point: line.points[nearest(line.points, day)] }))
     .filter(({ point }) => Math.abs(point[0] - day) < NEAR);
+  const move = (i: number | null, how: 'look' | 'pick' = 'pick') => (stops ? onStop?.(i, how) : setPicked(i));
 
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    setPicked(nearest(points, f.from + ((e.clientX - box.left) / box.width) * (f.to - f.from)));
+    let to = nearest(days, f.from + ((e.clientX - box.left) / box.width) * (f.to - f.from));
+    // Two stops can share a day. The one that's showing stays, and a tap swaps them.
+    if (at !== null && days[to][0] === day) {
+      const other = [at - 1, at + 1].find((i) => days[i]?.[0] === day);
+      to = e.type === 'pointerdown' ? (other ?? at) : at;
+    }
+    move(to, e.pointerType === 'mouse' && !e.buttons ? 'look' : 'pick');
   };
   const step = (e: KeyboardEvent<HTMLDivElement>) => {
     const from = at ?? last;
@@ -313,7 +333,7 @@ export function Plot(props: PlotProps) {
     }[e.key];
     if (to === undefined) return;
     e.preventDefault();
-    setPicked(clamp(to, 0, last));
+    move(clamp(to, 0, last));
   };
 
   return (
@@ -331,11 +351,14 @@ export function Plot(props: PlotProps) {
         aria-valuemin={0}
         aria-valuemax={last}
         aria-valuenow={at ?? last}
-        aria-valuetext={`${readings.map(({ line, point }) => `${showValue(value, point[1])}${shown.length > 1 && line.name ? ` ${line.name}` : ''}`).join(', ')}, ${when}`}
+        aria-valuetext={
+          stops?.[at ?? last].says ??
+          `${readings.map(({ line, point }) => `${showValue(value, point[1])}${shown.length > 1 && line.name ? ` ${line.name}` : ''}`).join(', ')}, ${when}`
+        }
         onPointerDown={pick}
         onPointerMove={pick}
-        onPointerLeave={() => setPicked(null)}
-        onBlur={() => setPicked(null)}
+        onPointerLeave={() => move(null, 'look')}
+        onBlur={() => move(null, 'look')}
         onKeyDown={step}
       >
         {still}
@@ -345,20 +368,22 @@ export function Plot(props: PlotProps) {
             {readings.map(({ line, point }, i) => (
               <span key={i} className="spot" style={{ left: `${f.x(point[0])}%`, top: `${f.y(point[1])}%`, ...vars({ c: paint(toneAt(line, point)) }) }} />
             ))}
-            <div className="tip floating" style={{ left: `${x}%`, transform: `translateX(-${x}%)` }}>
-              {shown.length < 2 ? (
-                <b>{showValue(value, points[at][1])}</b>
-              ) : (
-                readings.map(({ line, point }, i) => (
-                  <span key={i}>
-                    <i className="key-line" style={vars({ c: paint(toneAt(line, point)) })} />
-                    <b>{showValue(value, point[1])}</b>
-                    {line.name}
-                  </span>
-                ))
-              )}
-              {when}
-            </div>
+            {!stops && (
+              <div className="tip floating" style={{ left: `${x}%`, transform: `translateX(-${x}%)` }}>
+                {shown.length < 2 ? (
+                  <b>{readings.map(({ point }) => showValue(value, point[1]))}</b>
+                ) : (
+                  readings.map(({ line, point }, i) => (
+                    <span key={i}>
+                      <i className="key-line" style={vars({ c: paint(toneAt(line, point)) })} />
+                      <b>{showValue(value, point[1])}</b>
+                      {line.name}
+                    </span>
+                  ))
+                )}
+                {when}
+              </div>
+            )}
           </>
         )}
       </div>

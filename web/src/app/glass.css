@@ -925,9 +925,25 @@ a.row:active {
 .figures :is(td, th):last-child {
   text-align: right;
 }
-.figures th {
+.figures :is(th, small) {
   font-size: 13px;
   color: var(--color-tertiary);
+}
+.figures small {
+  display: block;
+}
+
+/* Alternatives that share one place, as tall as the tallest, so what's below stays
+   put when another is shown. */
+.layers {
+  display: grid;
+}
+.layers > * {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.layers > [data-on] {
+  visibility: visible;
 }
 
 /* ---------- things that fold away ---------- */
@@ -1052,6 +1068,11 @@ dialog::backdrop {
 .panel-body .big {
   font-size: 52px;
 }
+.move-head .why {
+  margin-top: 1px;
+  font-size: 15px;
+  font-weight: 600;
+}
 .panel-body h3 {
   margin-top: 28px;
   font-size: 18px;
@@ -1064,7 +1085,7 @@ dialog::backdrop {
 .panel-body > .note {
   color: var(--color-tertiary);
 }
-.panel-body > :is(.plot, .facts, .figures, .rows, .pairs, .segments, .fold, .push, .deck, .steps, .stack, .log) {
+.panel-body > :is(.plot, .facts, .figures, .rows, .pairs, .segments, .fold, .push, .deck, .steps, .stack, .log, .layers) {
   margin-top: 18px;
 }
 /* In a panel, a row's words line up with the text above. Its highlight sits outside. */

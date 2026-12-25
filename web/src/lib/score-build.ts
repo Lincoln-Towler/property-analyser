@@ -29,15 +29,37 @@ export interface ScoreBuild {
 }
 
 /** Too small to show at one decimal place. */
-const NOTHING = 0.05;
+export const NOTHING = 0.05;
+
+/** What a score was made of: the parts of the engine's breakdown the site explains.
+ *  The daily snapshot saves them too, under the same names (see data.ts). */
+export interface MakeUp {
+  /** After any risk rule, before the swings and the cycle. Rounded to one place. */
+  base_score: number;
+  cycle_multiplier: number;
+  risk_warnings: string[];
+  indicator_scores: Record<string, IndicatorScore>;
+  volatility_analysis: Record<string, { penalty: number }>;
+}
+
+/** Null when no indicator had a reading. */
+export function makeUpOf({ breakdown: b }: Pick<ScoreV3Result, 'breakdown'>): MakeUp | null {
+  if (typeof b.base_score !== 'number') return null;
+  const { cycle_multiplier = 1, risk_warnings = [], indicator_scores = {}, volatility_analysis = {} } = b as Partial<MakeUp>;
+  return { base_score: b.base_score, cycle_multiplier, risk_warnings, indicator_scores, volatility_analysis };
+}
 
 /** What each indicator adds to, or takes from, a neutral 50, in score points. */
-export function indicatorEffects(result: ScoreV3Result): Record<string, number> {
-  const scores = (result.breakdown.indicator_scores ?? {}) as Record<string, IndicatorScore>;
+export function effectsOf({ indicator_scores: scores }: Pick<MakeUp, 'indicator_scores'>): Record<string, number> {
   const weight = Object.values(scores).reduce((sum, s) => sum + s.weight, 0);
   return Object.fromEntries(
     Object.entries(scores).map(([key, s]) => [key, ((clamp(s.score + s.trend_bonus, 0, 100) - NEUTRAL) * s.weight) / weight]),
   );
+}
+
+/** What each indicator loses for swinging about, in score points: 0 or less. */
+export function penaltiesOf({ volatility_analysis: analysis }: Pick<MakeUp, 'volatility_analysis'>): Record<string, number> {
+  return Object.fromEntries(Object.entries(analysis).map(([key, { penalty }]) => [key, penalty]));
 }
 
 const CYCLE_STEP: Record<string, string> = {
@@ -47,8 +69,8 @@ const CYCLE_STEP: Record<string, string> = {
 };
 
 export function buildScore(result: ScoreV3Result): ScoreBuild | null {
-  const b = result.breakdown;
-  if (typeof b.base_score !== 'number') return null;
+  const made = makeUpOf(result);
+  if (!made) return null;
 
   const steps: ScoreStep[] = [];
   let at = NEUTRAL;
@@ -57,22 +79,21 @@ export function buildScore(result: ScoreV3Result): ScoreBuild | null {
     at = to;
   };
 
-  const effects = Object.entries(indicatorEffects(result));
+  const effects = Object.entries(effectsOf(made));
   for (const [key, change] of effects) {
     if (Math.abs(change) >= NOTHING) move(key, indicatorLabel(key), at + change);
   }
 
   // base_score is already rounded to one place, and holds any risk rule's change.
-  const rules = ((b.risk_warnings as string[] | undefined) ?? []).map((w) => riskNotice(w).text);
-  if (rules.length) move('rule', rules.join('; '), b.base_score);
-  at = b.base_score;
+  const rules = made.risk_warnings.map((w) => riskNotice(w).text);
+  if (rules.length) move('rule', rules.join('; '), made.base_score);
+  at = made.base_score;
 
-  const analysis = (b.volatility_analysis ?? {}) as Record<string, { penalty: number }>;
-  const shaky = Object.entries(analysis).filter(([, v]) => v.penalty < 0);
-  const penalty = (b.total_volatility_penalty as number | undefined) ?? 0;
-  move('volatility', shaky.length === 1 ? `Swings in ${indicatorWords(shaky[0][0])}` : 'Swings in the readings', at + penalty);
+  const penalties = Object.entries(penaltiesOf(made)).filter(([, points]) => points < 0);
+  const swings = penalties.reduce((sum, [, points]) => sum + points, 0);
+  move('volatility', penalties.length === 1 ? `Swings in ${indicatorWords(penalties[0][0])}` : 'Swings in the readings', at + swings);
 
-  const multiplier = (b.cycle_multiplier as number | undefined) ?? 1;
+  const multiplier = made.cycle_multiplier;
   move('cycle', CYCLE_STEP[String(multiplier)] ?? 'Land cycle', at * multiplier);
   move('limit', 'Kept within 0 to 100', result.score);
 

@@ -6,6 +6,7 @@ import 'server-only';
 import { cache } from 'react';
 import { supabaseClient } from './supabase';
 import type { SeriesMap, PropertyPoint } from './scoring/engine';
+import type { MakeUp } from './score-build';
 import { prepareSeries, type SeriesAdjustments } from './transforms';
 import type { LocationFact, LocationProject } from './location-facts';
 import type { LocationFactsDates } from './feed-health';
@@ -14,6 +15,8 @@ export interface ScoreHistoryRow {
   score_date: string;
   final_score: number;
   signal: string;
+  /** What the score was made of that day, for saying why it moved. */
+  made: MakeUp | null;
 }
 
 export interface SiteData {
@@ -37,6 +40,11 @@ function monthsAgoISO(months: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** The parts of a saved day's breakdown that explain its score. The whole thing is
+ *  three times the size. */
+const MADE = ['base_score', 'cycle_multiplier', 'risk_warnings', 'indicator_scores', 'volatility_analysis'] as const satisfies ReadonlyArray<keyof MakeUp>;
+const MADE_COLUMNS = MADE.map((part) => `${part}:breakdown->${part}`).join(', ');
+
 /** Returns null when Supabase env vars are absent (e.g. CI builds). */
 export const getSiteData = cache(async (): Promise<SiteData | null> => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -58,7 +66,7 @@ export const getSiteData = cache(async (): Promise<SiteData | null> => {
       .order('date', { ascending: true }),
     supabase
       .from('market_score_history')
-      .select('score_date, final_score, signal')
+      .select(`score_date, final_score, signal, ${MADE_COLUMNS}`)
       .order('score_date', { ascending: false })
       .limit(180),
   ]);
@@ -93,8 +101,13 @@ export const getSiteData = cache(async (): Promise<SiteData | null> => {
     source: row.source,
   }));
 
-  const scoreHistory: ScoreHistoryRow[] = (history.data ?? [])
-    .map((r) => ({ ...r, final_score: Number(r.final_score) }))
+  const scoreHistory: ScoreHistoryRow[] = ((history.data ?? []) as unknown as Array<ScoreHistoryRow & Partial<MakeUp>>)
+    .map(({ score_date, final_score, signal, ...parts }) => ({
+      score_date,
+      final_score: Number(final_score),
+      signal,
+      made: MADE.every((part) => parts[part] != null) ? (parts as MakeUp) : null,
+    }))
     .reverse();
 
   return {

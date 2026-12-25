@@ -6,12 +6,14 @@ import { calculateMarketScoreV3, type IndicatorScore } from '@/lib/scoring/engin
 import { buildCommentaryParts } from '@/lib/scoring/commentary';
 import { riskNotice, scoreDaysAgo } from '@/lib/scoring/ui-helpers';
 import { scoreAllLocations, type ScoredLocation } from '@/lib/scoring/location';
+import { makeUpOf } from '@/lib/score-build';
+import { causesOf, mainCause } from '@/lib/score-moves';
 import { indicatorViews, tileReach, type IndicatorView } from '@/lib/indicator-view';
 import { askingPriceHistory, type LocationFact } from '@/lib/location-facts';
 import { locationSlug, placeOf, shortName, stateOf } from '@/lib/location-page';
 import { cycleSentence, cycleTitle, cycleYear, currentCycle, whatComesNext } from '@/lib/cycle-view';
 import { toPoints } from '@/lib/chart';
-import { countWord, fmtDayMonth, fmtPriceCompact, fmtSigned, fmtUsd, monthName, sentenceCase } from '@/lib/format';
+import { countWord, fmtDate, fmtDayMonth, fmtPriceCompact, fmtSigned, fmtUsd, monthName, sentenceCase } from '@/lib/format';
 import { LOCATION_GOOD, SIGNAL_BANDS, paint, paintFill, scoreTone, signalBand, vars, type StatusKind } from '@/lib/theme';
 import { Dial } from '@/components/charts/Dial';
 import { Spark } from '@/components/charts/Spark';
@@ -21,7 +23,7 @@ import { IndicatorPanel } from '@/components/IndicatorPanel';
 import { LevelLadder } from '@/components/LevelLadder';
 import { LocationPanel } from '@/components/LocationPanel';
 import { Panel } from '@/components/Panels';
-import { HistoryPanel, PILLARS, PillarPanel, PillarTube, ScorePanel, bandReach, nextBandRule } from '@/components/ScorePanels';
+import { HistoryPanel, PILLARS, PillarPanel, PillarTube, ScorePanel, bandReach, nextBandRule, scorePoints } from '@/components/ScorePanels';
 import { SetupNotice } from '@/components/SetupNotice';
 import { Big, CardHead, Colophon, Dot, Meter, Notice, PanelLink, SectionHead, Status } from '@/components/ui';
 
@@ -137,8 +139,17 @@ export default async function Home() {
   const risks = ((result.breakdown.risk_warnings as string[] | undefined) ?? []).map(riskNotice);
   const advice = twoSentences(buildCommentaryParts(data.scoring, score, now).recommendation);
 
+  // How far the score has moved in a month (or since it began), and why.
   const history = data.scoreHistory;
-  const previous = scoreDaysAgo(history);
+  const then = history.find((r) => r.score_date === scoreDaysAgo(history)?.date) ?? history[0];
+  const made = makeUpOf(result);
+  const recent = then && {
+    when: `since ${fmtDate(then.score_date)}`,
+    from: then.final_score,
+    to: score,
+    causes: then.made && made ? causesOf({ score: then.final_score, made: then.made }, { score, made }) : [],
+  };
+  const why = recent && mainCause(recent.causes, score - recent.from);
   const rule = nextBandRule(score);
 
   const cycle = currentCycle(now);
@@ -191,24 +202,12 @@ export default async function Home() {
         {history.length > 1 ? (
           <PanelLink to="history" className="card glance span5" style={vars({ n: 1 })}>
             <CardHead opens>Since {monthName(history[0].score_date)}</CardHead>
-            <Big
-              unit={
-                <>
-                  {previous && `since ${fmtDayMonth(previous.date)}. `}
-                  {rule && `${rule.label}.`}
-                </>
-              }
-            >
-              {previous ? fmtSigned(score - previous.score) : score.toFixed(1)}
-            </Big>
-            <Spark
-              points={toPoints(history.map((r) => ({ date: r.score_date, value: r.final_score })))}
-              bands={SIGNAL_BANDS}
-              height={96}
-              include={bandReach(score)}
-              rule={rule?.at}
-              className="mr-1.5 mt-4"
-            />
+            <Big unit={`since ${fmtDayMonth(then.score_date)}`}>{fmtSigned(score - recent.from)}</Big>
+            <p className="unit mt-1">
+              {why && `${why}. `}
+              {rule && `${rule.label}.`}
+            </p>
+            <Spark points={scorePoints(history)} bands={SIGNAL_BANDS} step height={96} include={bandReach(score)} rule={rule?.at} className="mr-1.5 mt-4" />
           </PanelLink>
         ) : (
           <section className="card glance span5">
@@ -309,7 +308,7 @@ export default async function Home() {
       </Colophon>
 
       <ScorePanel result={result} tracked={tracked} />
-      <HistoryPanel history={history} score={score} previous={previous} />
+      {recent && <HistoryPanel history={history} score={score} recent={recent} />}
       {pillars && PILLARS.map((p) => <PillarPanel key={p.key} pillar={p} value={pillars[p.key]} scores={scores} views={scored} />)}
       {[...scored, ...tracked].map((v) => (
         <IndicatorPanel key={v.key} view={v} />

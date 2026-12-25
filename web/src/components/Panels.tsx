@@ -35,6 +35,8 @@ interface View {
 
 interface Host extends View {
   dialog: HTMLDialogElement | null;
+  /** What each panel was showing (usePanelState), until they're all closed. */
+  kept: Map<string, unknown>;
   register(id: string): () => void;
   close(): void;
 }
@@ -62,6 +64,7 @@ export function PanelRoot({ children }: { children: ReactNode }) {
   /** What opened the panel at each depth, and how far each was scrolled. */
   const openers = useRef<Array<HTMLElement | null>>([]);
   const scrolled = useRef<number[]>([]);
+  const [kept] = useState(() => new Map<string, unknown>());
   /** Set while we go back through our own history entries to close everything. */
   const closing = useRef(false);
   /** Set when the sheet was thrown away, so it shouldn't also shrink into its tile. */
@@ -185,18 +188,21 @@ export function PanelRoot({ children }: { children: ReactNode }) {
     if (view.id) {
       if (!dialog.open) dialog.showModal();
       dialog.querySelector('.panel-body')?.scrollTo(0, scrolled.current[view.depth] ?? 0);
-      // Back in the panel underneath, focus returns to the link that was followed.
-      const followed = before.id && before.depth > view.depth ? `a[href="#${encodeURIComponent(before.id)}"]` : null;
-      const target = (followed && dialog.querySelector<HTMLElement>(followed)) || dialog.querySelector<HTMLElement>('.panel-head h2');
+      // Back in the panel underneath, focus returns to the link that was followed. It
+      // may be there more than once, with only one showing.
+      const links = before.id && before.depth > view.depth ? dialog.querySelectorAll<HTMLElement>(`a[href="#${encodeURIComponent(before.id)}"]`) : [];
+      const followed = [...links].find((link) => getComputedStyle(link).visibility === 'visible');
+      const target = followed ?? dialog.querySelector<HTMLElement>('.panel-head h2');
       target?.focus({ preventScroll: true });
     } else if (dialog.open) {
       dialog.close();
       for (const slide of dialog.getAnimations()) slide.cancel();
       const opener = openers.current[1];
       openers.current = [];
+      kept.clear();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     }
-  }, [view, dialog]);
+  }, [view, dialog, kept]);
 
   useEffect(() => {
     if (!dialog) return;
@@ -224,7 +230,7 @@ export function PanelRoot({ children }: { children: ReactNode }) {
     };
   }, [dialog, close]);
 
-  const host = useMemo<Host>(() => ({ ...view, dialog, register, close }), [view, dialog, register, close]);
+  const host = useMemo<Host>(() => ({ ...view, dialog, kept, register, close }), [view, dialog, kept, register, close]);
 
   return (
     <PanelHost.Provider value={host}>
@@ -234,6 +240,19 @@ export function PanelRoot({ children }: { children: ReactNode }) {
       </dialog>
     </PanelHost.Provider>
   );
+}
+
+/** State inside a panel that's still there on coming back to it from another panel. */
+export function usePanelState<T>(name: string, initial: T): [T, (value: T) => void] {
+  const kept = useContext(PanelHost)?.kept;
+  const [value, setValue] = useState<T>(() => (kept?.has(name) ? (kept.get(name) as T) : initial));
+  return [
+    value,
+    (next) => {
+      kept?.set(name, next);
+      setValue(next);
+    },
+  ];
 }
 
 /** What a link to #id opens. It can sit anywhere on the page: nothing shows until
