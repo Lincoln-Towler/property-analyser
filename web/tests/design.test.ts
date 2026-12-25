@@ -1,165 +1,250 @@
-// The design rules from web/DESIGN.md, as checks. Each threshold was measured
-// in Lincoln's other projects; a value that fails here looks wrong or can't be
-// read, so re-solve the tone rather than loosening the check.
+// The design rules from web/DESIGN.md, as checks. If one fails, fix the design
+// rather than the check: each limit here was measured, or guards against
+// something that already went wrong once.
 
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { COLORS, SIGNAL_BANDS, STATUS_HEX } from '../src/lib/theme';
+import { TONES } from '../src/lib/theme';
 
-const src = path.join(__dirname, '../src');
-const css = fs.readFileSync(path.join(src, 'app/globals.css'), 'utf8');
+const web = path.join(__dirname, '..');
+const src = path.join(web, 'src');
+const read = (file: string) => fs.readFileSync(path.join(src, file), 'utf8');
 
-function token(name: string): string {
-  const m = css.match(new RegExp(`--color-${name}:\\s*([^;]+);`));
-  if (!m) throw new Error(`no --color-${name} in globals.css`);
-  return m[1].trim();
+const sheets = ['app/globals.css', 'app/glass.css', 'app/charts.css'];
+const css = sheets.map(read).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+
+function files(dir: string): string[] {
+  return fs.readdirSync(path.join(src, dir), { withFileTypes: true }).flatMap((e) => {
+    const file = path.join(dir, e.name);
+    return e.isDirectory() ? files(file) : /\.tsx?$/.test(e.name) ? [file] : [];
+  });
 }
+const code = files('.');
+const screens = code.filter((f) => f.endsWith('.tsx'));
+/** The files whose text matches, so a failure names them. */
+const matching = (list: string[], pattern: RegExp) => list.filter((f) => pattern.test(read(f)));
+
+// ---------- reading the stylesheets ----------
+
+interface Rule {
+  selectors: string[];
+  /** The blocks it sits in, outermost first: '@media (max-width: 760px)', '.top'. */
+  inside: string[];
+  declarations: string[];
+}
+
+function parse(text: string): Rule[] {
+  const rules: Rule[] = [];
+  const open: { name: string; declarations: string[] }[] = [];
+  let words = '';
+  for (const c of text) {
+    if (c === '{') {
+      open.push({ name: words.trim().replace(/\s+/g, ' '), declarations: [] });
+      words = '';
+    } else if (c === ';' || c === '}') {
+      if (words.trim()) open.at(-1)?.declarations.push(words.trim());
+      words = '';
+      if (c === '}') {
+        const { name, declarations } = open.pop()!;
+        if (declarations.length) rules.push({ selectors: name.split(', '), inside: open.map((o) => o.name), declarations });
+      }
+    } else words += c;
+  }
+  return rules;
+}
+const rules = parse(css);
+const having = (test: (declaration: string) => boolean) => rules.filter((r) => r.declarations.some(test));
+const names = (list: Rule[]) => [...new Set(list.flatMap((r) => r.selectors))].sort();
+
+/** A custom property's value: value('--color-ink') → '#111417'. */
+function value(name: string): string {
+  const found = css.match(new RegExp(`${name}:\\s*([^;]+);`));
+  if (!found) throw new Error(`no ${name} in the stylesheets`);
+  return found[1].trim();
+}
+const token = (name: string) => value(`--color-${name}`);
+
+// ---------- measuring colours ----------
 
 type RGB = [number, number, number];
-const hex = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
-const alpha = (name: string) => Number(token(name).match(/\/\s*([\d.]+)\s*\)/)?.[1]);
-const overWhite = (a: number, on: RGB): RGB => on.map((c) => 255 * a + c * (1 - a)) as RGB;
-
-const lin = (c: number) => {
-  const v = c / 255;
-  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-};
-const luminance = ([r, g, b]: RGB) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-const contrast = (a: RGB, b: RGB) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
-const oklabL = ([r, g, b]: RGB) => {
-  const [R, G, B] = [lin(r), lin(g), lin(b)];
-  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
-  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
-  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
-  return 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
-};
-
-const canvas = hex(token('canvas'));
-const surface = hex(token('surface'));
-const tile = hex(token('tile'));
-const ink = hex(token('ink'));
-const signals = ['danger', 'reduce', 'caution', 'light-buy', 'buy', 'go', 'max-buy'];
-
-describe('tone ladder', () => {
-  it('steps evenly from canvas to surface to tile, and popups one more step up', () => {
-    expect(oklabL(surface) - oklabL(canvas)).toBeCloseTo(0.052, 2);
-    expect(oklabL(tile) - oklabL(surface)).toBeCloseTo(0.052, 2);
-    expect(oklabL(hex(token('raised'))) - oklabL(tile)).toBeCloseTo(0.052, 2);
-  });
-});
-
-describe('text contrast', () => {
-  it('keeps every text step readable on the lightest surface it sits on', () => {
-    expect(contrast(hex(token('primary')), tile)).toBeGreaterThan(7);
-    expect(contrast(overWhite(alpha('secondary'), tile), tile)).toBeGreaterThan(4.5);
-    expect(contrast(overWhite(alpha('tertiary'), tile), tile)).toBeGreaterThan(4.5);
-  });
-
-  it('keeps popup text readable on the raised tone', () => {
-    const raised = hex(token('raised'));
-    expect(contrast(overWhite(alpha('secondary'), raised), raised)).toBeGreaterThan(4.5);
-  });
-
-  it('lets ink carry every status fill', () => {
-    for (const name of signals) expect(contrast(ink, hex(token(name))), name).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('lets each status colour work as text on a card, and on a tile inside one', () => {
-    // Open and hovered rows sit on tile, with their status text on top.
-    for (const name of signals) {
-      expect(contrast(hex(token(name)), surface), name).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(hex(token(name)), tile), name).toBeGreaterThanOrEqual(4.5);
-    }
-    expect(contrast(hex(token('accent')), surface)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('keeps the extra chart-line colours readable as text on a card and a tile', () => {
-    // /btc prints the 200-week average and realized price in their line colours.
-    for (const name of ['avg', 'realized']) {
-      expect(contrast(hex(token(name)), surface), name).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(hex(token(name)), tile), name).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-});
-
-describe('charts use the same tokens', () => {
-  it('matches theme.ts to globals.css', () => {
-    expect(COLORS.accent).toBe(token('accent'));
-    expect(COLORS.primary).toBe(token('primary'));
-    expect(COLORS.tile).toBe(token('tile'));
-    expect(COLORS.surface).toBe(token('surface'));
-    expect(COLORS.good).toBe(token('go'));
-    expect(COLORS.warn).toBe(token('caution'));
-    expect(COLORS.bad).toBe(token('danger'));
-    expect(COLORS.avg).toBe(token('avg'));
-    expect(COLORS.realized).toBe(token('realized'));
-    for (const [name, value] of Object.entries(STATUS_HEX)) expect(value, name).toBe(token(name));
-  });
-
-  it('gives each market band a fill and chart colour that agree', () => {
-    for (const band of SIGNAL_BANDS) {
-      expect(band.color).toBe(token(band.fill.replace('bg-', '')));
-    }
-  });
-});
-
-function sourceFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) return sourceFiles(full);
-    return /\.tsx?$/.test(e.name) ? [full] : [];
-  });
+const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
+/** A token as it looks on a surface: some are partly see-through. */
+function on(name: string, surface: RGB): RGB {
+  const t = token(name);
+  if (t.startsWith('#')) return hex(t);
+  const [r, g, b, a] = t.match(/[\d.]+/g)!.map(Number);
+  return [r, g, b].map((c, i) => c * a + surface[i] * (1 - a)) as RGB;
 }
+const luminance = (colour: RGB) => {
+  const [r, g, b] = colour.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: RGB, b: RGB) => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+};
+
+/** The palest glass each kind of mark was found on, in screenshots from 1440 to
+ *  2560 wide, scrolled to where it was palest (25 Dec 2026). Phones are darker.
+ *  If you lighten the glass or the sky, measure again: DESIGN.md says how. */
+const PALEST = {
+  primary: hex('#60636c'), // the selected tab
+  secondary: hex('#6a5d54'), // the meter's "40", in the meter's own glow
+  tertiary: hex('#4d4e53'), // a note under a card's title, just below the header
+  graph: hex('#45484d'), // the top of a graph, just below the header
+};
+
+describe('colours', () => {
+  it('has a token for every tone, and only uses tokens that exist', () => {
+    for (const tone of [...TONES, 'danger-fill']) expect(css, tone).toContain(`--color-${tone}:`);
+    const used = [css, ...code.map(read)].flatMap((text) => [...text.matchAll(/--color-([a-z-]*[a-z])/g)].map((m) => m[1]));
+    for (const name of new Set(used)) expect(css, name).toContain(`--color-${name}:`);
+  });
+
+  it('keeps every step of text readable on the palest glass it sits on', () => {
+    for (const step of ['primary', 'secondary', 'tertiary'] as const) {
+      expect(contrast(on(step, PALEST[step]), PALEST[step]), step).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('is still the glass that was measured', () => {
+    const lightest = (name: string) => Math.max(...[...value(name).matchAll(/\/ ([\d.]+)\)/g)].map((m) => Number(m[1])));
+    expect(lightest('--glass')).toBeLessThanOrEqual(0.165);
+    expect(lightest('--sky')).toBeLessThanOrEqual(0.38);
+    // Both lights stop at a share of the window's height. Sized by its width alone
+    // they reached down behind the cards, and text fell to 3.4 to 1 at 2560 wide.
+    expect(value('--sky').match(/min\(\d+vmax, \d+vh\)/g)).toHaveLength(2);
+  });
+
+  it('lets each graph colour, and the keyboard’s focus ring, stand out from the glass', () => {
+    for (const tone of [...TONES, 'accent']) expect(contrast(on(tone, PALEST.graph), PALEST.graph), tone).toBeGreaterThanOrEqual(3);
+  });
+
+  it('lets dark text sit on every solid status colour', () => {
+    const ink = hex(token('ink'));
+    for (const name of ['danger-fill', 'reduce', 'caution', 'light-buy', 'buy', 'go', 'max-buy', 'primary']) {
+      expect(contrast(ink, hex(token(name))), name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps the values in globals.css, so a dot, a line and a bar can’t drift apart', () => {
+    // The exceptions: the meter's needle, white with a shaded side whatever it
+    // points at, and the browser's own bars, which take the page's top shade.
+    expect(matching(code, /#[0-9a-f]{3,8}\b|\brgba?\(/i).sort()).toEqual(['app/layout.tsx', 'components/charts/Dial.tsx']);
+    expect(read('app/layout.tsx')).toContain(`themeColor: '${token('edge')}'`);
+  });
+});
+
+describe('the glass', () => {
+  it('is smooth: no grain, no textures, no pictures', () => {
+    // Lincoln, 25 Dec 2026: "modern and sleek as opposed to granular".
+    expect(css).not.toMatch(/url\(|repeating-/);
+    expect(matching(screens, /feTurbulence|feDiffuseLighting|<image\b|<img\b/)).toEqual([]);
+  });
+
+  it('only blurs live what floats over moving content', () => {
+    // Blurring every card as it scrolls is hard work for a phone. Cards are drawn.
+    const blurred = names(having((d) => d.startsWith('backdrop-filter: blur')));
+    expect(blurred).toEqual(['.floating', '.panel[open]', '.tabs.floating', '.top::before', 'dialog::backdrop']);
+    for (const r of having((d) => d.startsWith('backdrop-filter'))) {
+      expect(r.declarations.some((d) => d.startsWith('-webkit-backdrop-filter')), `${r.selectors}: older Safari`).toBe(true);
+    }
+  });
+
+  it('turns solid for people who ask for less transparency', () => {
+    const solid = rules.filter((r) => r.inside.includes('@media (prefers-reduced-transparency: reduce)'));
+    expect(names(solid)).toEqual(['.floating', '.panel[open]', '.top::before', ':root', 'dialog::backdrop']);
+    const shades = solid.flatMap((r) => r.declarations).filter((d) => /^--(float|sheet): #[0-9a-f]{6}$/.test(d));
+    expect(shades).toHaveLength(2);
+  });
+
+  it('stays still for people who ask for less motion', () => {
+    const still = rules.filter((r) => r.inside.includes('@media (prefers-reduced-motion: reduce)'));
+    expect(names(still)).toEqual(expect.arrayContaining(['*', '*::before', '*::after', '::view-transition-group(*)']));
+    expect(still[0].declarations).toEqual(['animation: none !important', 'transition: none !important']);
+    // A stylesheet can't stop motion that code starts, so the code has to ask first.
+    for (const f of matching(code, /\.animate\(|startViewTransition\(/)) expect(read(f), f).toContain('isCalm()');
+  });
+
+  it('gives Safari a flat page colour, which is all it paints beyond the page', () => {
+    const page = rules.find((r) => r.selectors.includes('html') && r.declarations.some((d) => d.startsWith('background')));
+    expect(page?.declarations).toContain('background: var(--color-edge)');
+  });
+});
+
+describe('graphs', () => {
+  it('never colours a line with a gradient', () => {
+    // Safari misplaces it once the page has scrolled, which drew the score's line
+    // in red. BandedLine draws the line once for each colour instead.
+    expect(matching(screens, /stroke(=|:)\s*\{?\s*[`'"]url\(/)).toEqual([]);
+  });
+
+  it('uses no chart library, and the browser’s own dialog for panels', () => {
+    // Recharts and Base UI went in December 2026, and with them half the script
+    // each page sends: about 250 kB to 120.
+    const { dependencies, devDependencies } = JSON.parse(fs.readFileSync(path.join(web, 'package.json'), 'utf8'));
+    expect(Object.keys({ ...dependencies, ...devDependencies }).filter((name) => /chart|d3|visx|base-ui|radix/.test(name))).toEqual([]);
+  });
+});
 
 describe('the "AI look" stays out', () => {
-  const ui = [...sourceFiles(path.join(src, 'app')), ...sourceFiles(path.join(src, 'components'))];
-  const styled = [...ui, path.join(src, 'lib/theme.ts'), path.join(src, 'lib/btc-view.ts')];
+  it('outlines nothing but the keyboard’s focus, and rules only graphs', () => {
+    const edged = having((d) => /^(border|outline)(-(top|right|bottom|left|width|style|color))?: (?!0$|none$)/.test(d));
+    expect(names(edged)).toEqual([
+      '.fold > summary::before', // the chevron: two sides of a small square
+      '.plot .base',
+      '.plot .gridline',
+      '.plot .mark',
+      '.plot .rule',
+      '.plot .spot',
+      '.spark .rule',
+      '.spark .warn',
+      ':focus-visible',
+    ]);
+  });
 
-  // Matched inside class strings only, so ordinary words in comments and copy pass.
-  const inClasses = (file: string) =>
-    [...fs.readFileSync(file, 'utf8').matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})|'((?:bg|text)-[^']*)'/g)]
-      .map((m) => m[1] ?? m[2] ?? m[3])
-      .join(' ');
+  it('draws no hairline round a card, only round what floats', () => {
+    const ringed = names(having((d) => /inset 0 0 0 /.test(d)));
+    expect(ringed).toEqual(['.floating', '.panel[open]']);
+  });
 
+  it('never writes in capitals or spaces letters out', () => {
+    expect(css).not.toMatch(/text-transform: *uppercase|letter-spacing: *(?!0[;\s])[\d.]/);
+  });
+
+  // Inside class strings only, so ordinary words in comments and copy pass.
+  const classes = (file: string) =>
+    [...read(file).matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\}|\{'([^']*)'\})/g)].map((m) => m[1] ?? m[2] ?? m[3]).join(' ');
   const banned: Array<[string, RegExp]> = [
-    ['an outline on a container', /(^|\s)border(-[a-z0-9/-]+)?(\s|$)/],
-    ['a ring', /(^|\s)ring(-[a-z0-9/-]+)?(\s|$)/],
-    ['a rule between rows', /(^|\s)divide-/],
-    ['an all-caps label', /(^|\s)uppercase(\s|$)/],
-    ['tracked-out text', /(^|\s)tracking-wid/],
-    ['a shadow', /(^|\s)shadow(-|\s|$)/],
-    ['a gradient', /(^|\s)bg-gradient/],
-    ['a raw palette colour instead of a token', /(^|\s)(bg|text)-(slate|sky|amber|red|emerald|green|orange|yellow|lime|pink|white|gray)(-|\/|\s|$)/],
-    // The nav bar's frosted canvas is the one translucent surface: glass is for chrome.
-    ['a tinted wash', /(^|\s)bg-(?!canvas\/)[a-z-]+\/\d/],
+    ['an outline or a rule between rows', /(^|\s)(border|ring|outline|divide)(-|\s|$)/],
+    ['a shadow or a gradient of its own', /(^|\s)(shadow|bg-gradient|bg-linear)(-|\s|$)/],
+    ['a tinted wash', /(^|\s)bg-[a-z-]+\/\d/],
+    ['a raw palette colour instead of a token', /(^|\s)(bg|text)-(slate|gray|zinc|red|orange|amber|yellow|lime|green|emerald|teal|sky|blue|violet|pink|white|black)(-|\/|\s|$)/],
+    ['capitals or spaced-out letters', /(^|\s)(uppercase|tracking-wid)/],
   ];
-
-  it('has no hover-only hints, which never show on a phone (use InfoTip)', () => {
-    // A title attribute on an HTML element (lowercase tag). Component props named title are fine.
-    const hint = /<[a-z][\w-]*\b[^<>]*\stitle=/;
-    const offenders = ui.filter((f) => hint.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(src, f));
-    expect(offenders).toEqual([]);
-  });
-
-  it('gives each page at most one solid status fill: its verdict', () => {
-    const solid = /<Fill\b|<Notice\b|levelSignalClass\(|text-ink/g;
-    for (const f of ui) {
-      const rel = path.relative(src, f);
-      const count = (fs.readFileSync(f, 'utf8').match(solid) ?? []).length;
-      if (rel === 'components/ui.tsx') continue; // where Fill and Notice are defined
-      // Pages pick their one standout; shared components never add another.
-      expect(count, rel).toBeLessThanOrEqual(rel.endsWith('page.tsx') ? 1 : 0);
-    }
-  });
-
   for (const [what, pattern] of banned) {
-    it(`has no ${what}`, () => {
-      const offenders = styled.filter((f) => pattern.test(inClasses(f))).map((f) => path.relative(src, f));
-      expect(offenders).toEqual([]);
+    it(`has no element with ${what}`, () => {
+      expect(screens.filter((f) => pattern.test(classes(f)))).toEqual([]);
     });
   }
+});
+
+describe('phones', () => {
+  it('has no hover-only hints, which never show on a phone', () => {
+    // A title on an HTML element (a lowercase tag). A component's own `title` is fine.
+    expect(matching(screens, /<[a-z][\w-]*\b[^<>]*\stitle=/)).toEqual([]);
+  });
+
+  it('makes everything you press at least 44 pixels tall', () => {
+    for (const target of ['.brand', '.tabs a', '.health', '.push', '.segments button', '.chips button', '.fold > summary', '.round']) {
+      const heights = rules
+        .filter((r) => r.selectors.includes(target))
+        .flatMap((r) => r.declarations)
+        .flatMap((d) => d.match(/^(?:min-)?height: (\d+)px$/)?.[1] ?? [])
+        .map(Number);
+      expect(heights.length, `${target} has a height`).toBeGreaterThan(0);
+      expect(Math.min(...heights), target).toBeGreaterThanOrEqual(44);
+    }
+  });
 });

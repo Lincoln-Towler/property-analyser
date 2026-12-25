@@ -16,7 +16,7 @@
 //    written for.
 //
 // 3. Changes-only scoring for the cash rate — the feed saves the rate on every
-//    run, which is how /audit can tell the feed is alive. But the engine's trend
+//    run, which is how the health check can tell the feed is alive. But the engine's trend
 //    compares the last two rows, so a repeat of the same rate reads as "stable"
 //    a week after a rise. The score therefore reads only the rows where the rate
 //    changed; charts and the audit still see every row.

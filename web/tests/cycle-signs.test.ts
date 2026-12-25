@@ -21,7 +21,6 @@ import {
   gapBelow,
   highSince,
   liveTreasuryYears,
-  logScale,
   monthlyAverage,
   monthlyWithExtremes,
   navSeries,
@@ -30,7 +29,6 @@ import {
   rbaSeries,
   sahmRule,
   shareOf,
-  thisCycleTops,
   treasurySpread,
   withSavedCopy,
   worldBankSeries,
@@ -341,12 +339,6 @@ describe('derived figures', () => {
     expect(monthlyWithExtremes(quiet).map((p) => p.date)).toEqual(['2010-01-04', '2010-01-05', '2010-01-29', '2010-02-26', '2010-03-01']);
   });
 
-  it('builds a log axis: 1-2-5 ticks over two decades or less, powers of ten beyond', () => {
-    expect(logScale(pts(['1960-01-01', 715.4], ['2026-10-01', 14508]))).toEqual({ domain: [500, 20000], ticks: [500, 1000, 2000, 5000, 10000, 20000] });
-    expect(logScale(pts(['1960-01-01', 35.27], ['2026-02-01', 5020]))).toEqual({ domain: [20, 10000], ticks: [100, 1000, 10000] });
-    expect(logScale(pts(['1960-01-01', 0.91], ['2026-01-01', 92.1]))).toEqual({ domain: [0.5, 100], ticks: [1, 10, 100] });
-  });
-
   it('compares the latest reading with the year before it', () => {
     const credit = pts(['2025-11-01', 6.9], ['2026-04-01', 7.5], ['2026-07-01', 7.5], ['2026-09-01', 7.0], ['2026-11-01', 6.4]);
     expect(pastYear(credit, 0.2)).toEqual({ dir: 'down', from: { date: '2026-07-01', value: 7.5 } });
@@ -357,44 +349,16 @@ describe('derived figures', () => {
   });
 });
 
-describe('order of tops', () => {
-  it('runs last time’s tops in date order, for the cascade', () => {
+describe('last time’s tops', () => {
+  it('run in date order, each with its source', () => {
     const dates = LAST_CYCLE_TOPS.map((t) => t.date);
     expect(dates).toEqual([...dates].sort());
     expect(LAST_CYCLE_TOPS.every((t) => t.source.length > 0)).toBe(true);
   });
-
-  it('names the publisher of a sign that could not be read', () => {
-    const rows = thisCycleTops(EMPTY);
-    expect(rows.map((r) => r.sign)).toEqual([
-      'US builders’ shares',
-      'Dwelling approvals',
-      'Dwellings commenced',
-      'Housing credit growth',
-      'Investor credit growth',
-      'Gold',
-      'Silver',
-      'Copper',
-      'Oil (Brent)',
-    ]);
-    expect(rows.every((r) => r.high === null && r.latest === null && r.gap === null)).toBe(true);
-    expect(rows[0].publisher).toBe('State Street');
-  });
-
-  it('measures this cycle from 2009, so 2008’s oil record doesn’t count', () => {
-    const brent = pts(['2008-07-01', 133.9], ['2026-10-01', 125], ['2026-11-01', 95.3]);
-    const oil = thisCycleTops({ ...EMPTY, brent }).find((r) => r.sign === 'Oil (Brent)');
-    expect(oil).toMatchObject({ high: { date: '2026-10-01', value: 125 }, gap: '−23.8%' });
-  });
-
-  it('measures credit growth’s fall in points', () => {
-    const housingCredit = pts(['2010-03-01', 8.2], ['2026-07-01', 7.5], ['2026-11-01', 6.4]);
-    expect(thisCycleTops({ ...EMPTY, housingCredit }).find((r) => r.sign === 'Housing credit growth')?.gap).toBe('−1.8 pts');
-  });
 });
 
 describe('cycleSignSources', () => {
-  it('gives /audit each source’s newest reading and limit', () => {
+  it('gives the health check each file’s newest reading and limit, by publisher', () => {
     const sources = cycleSignSources({
       ...EMPTY,
       xhb: pts(['2026-12-22', 94.8]),
@@ -404,17 +368,17 @@ describe('cycleSignSources', () => {
       copper: pts(['2026-11-01', 1]),
     });
     expect(sources).toEqual([
-      { name: 'Cycle signs: State Street (XHB)', latest: '2026-12-22', limitDays: 10 },
-      { name: 'Cycle signs: ABS building approvals', latest: null, limitDays: MAX_AGE_DAYS.building_approvals },
-      { name: 'Cycle signs: ABS building activity', latest: '2026-06-01', limitDays: 250 },
-      { name: 'Cycle signs: World Bank prices', latest: '2026-11-01', limitDays: 80 },
-      { name: 'Cycle signs: RBA credit (D1)', latest: null, limitDays: MAX_AGE_DAYS.credit_growth },
-      { name: 'Cycle signs: RBA bank bills (F1.1)', latest: null, limitDays: 75 },
-      { name: 'Cycle signs: RBA bond yields (F2.1)', latest: null, limitDays: 80 },
-      { name: 'Cycle signs: US Treasury yields', latest: null, limitDays: 10 },
-      { name: 'Cycle signs: ABS national balance sheet', latest: null, limitDays: 575 },
-      { name: 'Cycle signs: ABS household balance sheet', latest: null, limitDays: 575 },
-      { name: 'Cycle signs: ABS labour force', latest: null, limitDays: MAX_AGE_DAYS.unemployment_rate },
+      { publisher: 'The ABS', name: 'building approvals', latest: null, limitDays: MAX_AGE_DAYS.building_approvals },
+      { publisher: 'The ABS', name: 'building activity', latest: '2026-06-01', limitDays: 250 },
+      { publisher: 'The ABS', name: 'national balance sheet', latest: null, limitDays: 575 },
+      { publisher: 'The ABS', name: 'household balance sheet', latest: null, limitDays: 575 },
+      { publisher: 'The ABS', name: 'labour force', latest: null, limitDays: MAX_AGE_DAYS.unemployment_rate },
+      { publisher: 'The RBA', name: 'credit growth', latest: null, limitDays: MAX_AGE_DAYS.credit_growth },
+      { publisher: 'The RBA', name: 'bank bills', latest: null, limitDays: 75 },
+      { publisher: 'The RBA', name: 'bond yields', latest: null, limitDays: 80 },
+      { publisher: 'The World Bank', name: 'metal and oil prices', latest: '2026-11-01', limitDays: 80 },
+      { publisher: 'State Street', name: 'US home builders’ share prices', latest: '2026-12-22', limitDays: 10 },
+      { publisher: 'The US Treasury', name: 'bond yields', latest: null, limitDays: 10 },
     ]);
   });
 });
@@ -444,11 +408,11 @@ describe('the saved copy of the ABS figures', () => {
     expect(signs.approvals).toBe(live.approvals);
     expect(signs.unemployment).toBe(ABS_SAVED.unemployment);
     expect(signs.copper).toEqual([]);
-    // The live read it was given is left as it was, for /audit
+    // The live read it was given is left as it was, for the health check
     expect(live.unemployment).toEqual([]);
   });
 
-  it('stops using a series once the copy is older than /audit allows the live file to be', () => {
+  it('stops using a series once the copy is older than the health check allows the live file to be', () => {
     // The copy ends in Oct 2026 for approvals (a 110-day limit), Nov 2026 for the
     // labour force (95), and Jun 2026 for building activity (250) and the balance sheets (575)
     expect(withSavedCopy(EMPTY, at('2027-01-19')).saved).toEqual([...ABS_SIGNS]);

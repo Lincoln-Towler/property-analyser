@@ -25,12 +25,13 @@ Nothing on the website can change the data. The only writers are the n8n workflo
 
 | Page | Shows |
 |---|---|
-| `/` | Market score, four pillars, key indicators, commentary, score history |
-| `/indicators` | Each indicator against its target, with a history chart |
-| `/locations` | Locations ranked, and a head-to-head comparison |
-| `/cycle` | The 18.6-year Anderson cycle, anchored at 2008 |
-| `/btc` | BTC signal, price ladder, flags, Cowen summaries, recent flag changes |
-| `/audit` | Automation health, data freshness, and readings worth a second look |
+| `/` | Market score, four pillars, a tile per indicator, score history, the locations |
+| `/locations` | Locations ranked by any measure, and a head-to-head comparison |
+| `/locations/[slug]` | One location in full, with its projects |
+| `/cycle` | The 18.6-year Anderson cycle, anchored at 2008, and the late-cycle signs |
+| `/btc` | BTC signal, price bands, flags, Cowen summaries, recent flag changes |
+
+Tapping almost anything opens a panel with the details. The light at the top of every page opens the health check: automations, data freshness, and readings worth a second look.
 
 ## Tables
 

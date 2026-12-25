@@ -46,6 +46,10 @@ const ATTENTION_BOUNDS: Record<string, { min: number; max: number; unit: string 
 
 const DUPLICATE_WINDOW_DAYS = 21;
 
+/** The SQM feed saves a reading every Monday, so the same value two weeks running
+ *  means nothing moved, not that it was saved twice. */
+const fromWeeklyFeed = (p: PropertyPoint) => /^SQM (asking price|gross yield|vacancy rate)/.test(p.source ?? '');
+
 function daysBetween(a: string, b: string): number {
   return Math.abs(
     (new Date(a + 'T00:00:00Z').getTime() - new Date(b + 'T00:00:00Z').getTime()) / 86400000,
@@ -66,8 +70,8 @@ export function auditPropertyData(rows: PropertyPoint[]): PropertyAudit {
         value: row.value,
         note:
           row.value === 0
-            ? 'exactly 0 — may be a genuine thin-market reading or a failed scrape; check the source'
-            : `below ${bounds.min}${bounds.unit}`,
+            ? 'Exactly 0. It may be a genuine thin-market reading or a failed scrape, so check the source.'
+            : `Below ${bounds.min}${bounds.unit}.`,
       });
     } else if (row.value > bounds.max) {
       flags.push({
@@ -75,7 +79,7 @@ export function auditPropertyData(rows: PropertyPoint[]): PropertyAudit {
         metric: row.metric_name,
         date: row.date,
         value: row.value,
-        note: `above ${bounds.max}${bounds.unit} — plausible for a narrow sub-market sample, not for a whole city`,
+        note: `Above ${bounds.max}${bounds.unit}. Plausible for a narrow sub-market sample, not for a whole city.`,
       });
     }
   }
@@ -90,7 +94,7 @@ export function auditPropertyData(rows: PropertyPoint[]): PropertyAudit {
   }
   const duplicates: DuplicateSnapshot[] = [];
   for (const [key, list] of byKey) {
-    if (list.length < 2) continue;
+    if (list.length < 2 || list.every(fromWeeklyFeed)) continue;
     const dates = [...new Set(list.map((r) => r.date))].sort();
     if (dates.length < 2) continue;
     if (daysBetween(dates[0], dates[dates.length - 1]) > DUPLICATE_WINDOW_DAYS) continue;

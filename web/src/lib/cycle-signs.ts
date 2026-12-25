@@ -17,12 +17,13 @@
 //
 // history/ also holds a copy of the ABS's figures, saved on 23 Dec 2026, the day
 // before the ABS took its website offline. /cycle draws an ABS sign from it only
-// when the live read comes back empty, and says so under the chart. /audit is
-// still given the live read (withSavedCopy).
+// when the live read comes back empty, and says so beside the sign. The health
+// check is still given the live read (withSavedCopy).
 //
 // No server-only import, so the parsing is unit-testable. fetchCycleSigns is
-// only called from server pages.
+// only called on the server, by /cycle and by the health check on every page.
 
+import { cache } from 'react';
 import { MAX_AGE_DAYS, type SiteSource } from './feed-health';
 import type { DatedValue } from './location-facts';
 import { decodeXml, excelDate, readXlsx, type Cell, type Workbook } from './xlsx';
@@ -68,8 +69,6 @@ export interface CycleSigns {
   /** ABS Labour Force, Table 1: the unemployment rate, %, seasonally adjusted, monthly from Feb 1978. */
   unemployment: DatedValue[];
 }
-
-export type SignKey = keyof CycleSigns;
 
 // ---------- where each sign comes from ----------
 
@@ -391,9 +390,9 @@ export const ABS_SAVED: Record<AbsSign, DatedValue[]> = {
 
 /** The signs /cycle draws: today's reading of each, except that an ABS sign
  *  whose spreadsheet couldn't be read today comes from the saved copy, while
- *  the copy is no older than /audit allows the live file to be. `saved` names
- *  the signs drawn from the copy, so the page can say so. /audit is given the
- *  live read, not this, so it still shows the file as late. */
+ *  the copy is no older than the health check allows the live file to be. `saved`
+ *  names the signs drawn from the copy, so the page can say so. The health check
+ *  is given the live read, not this, so it still shows the file as late. */
 export function withSavedCopy(live: CycleSigns, now = new Date()): { signs: CycleSigns; saved: AbsSign[] } {
   const signs = { ...live };
   const saved: AbsSign[] = [];
@@ -401,7 +400,7 @@ export function withSavedCopy(live: CycleSigns, now = new Date()): { signs: Cycl
     const copy = ABS_SAVED[key];
     const newest = copy[copy.length - 1]?.date;
     if (live[key].length || !newest) continue;
-    // Counted the way /audit counts a reading's age (feed-health.ts)
+    // Counted the way the health check counts a reading's age (feed-health.ts)
     const ageDays = Math.floor((now.getTime() - Date.parse(newest)) / 86_400_000);
     if (ageDays > ABS_LIMIT_DAYS[key]) continue;
     signs[key] = copy;
@@ -465,23 +464,6 @@ export function monthlyWithExtremes(points: DatedValue[]): DatedValue[] {
   return points.filter((p) => keep.has(p));
 }
 
-/** A log axis for prices over decades. The range runs between steps of 1, 2
- *  and 5; ticks sit on those steps when it spans two decades or less, and on
- *  powers of ten beyond that, so they stay evenly spaced and few. */
-export function logScale(points: DatedValue[]): { domain: [number, number]; ticks: number[] } {
-  const values = points.map((p) => p.value).filter((v) => v > 0);
-  const [lo, hi] = [Math.min(...values), Math.max(...values)];
-  const steps: number[] = [];
-  for (let e = Math.floor(Math.log10(lo)) - 1; e <= Math.ceil(Math.log10(hi)) + 1; e++) {
-    for (const m of [1, 2, 5]) steps.push(Number((m * 10 ** e).toPrecision(6)));
-  }
-  const floor = steps.filter((s) => s <= lo).pop() ?? lo;
-  const ceiling = steps.find((s) => s >= hi) ?? hi;
-  const inRange = steps.filter((s) => s >= floor && s <= ceiling);
-  const wide = Math.log10(ceiling / floor) > 2;
-  return { domain: [floor, ceiling], ticks: wide ? inRange.filter((s) => Number.isInteger(Math.log10(s))) : inRange };
-}
-
 /** The last cycle's order of tops, United States, 2005–08. Fixed history, each
  *  date sourced in the research note. */
 export const LAST_CYCLE_TOPS: Array<{ sign: string; date: string; source: string }> = [
@@ -496,44 +478,14 @@ export const LAST_CYCLE_TOPS: Array<{ sign: string; date: string; source: string
   { sign: 'Oil', date: '2008-07-01', source: 'World Bank: $133.90 a barrel, still the record' },
 ];
 
-export interface TopRow {
-  sign: string;
-  /** Highest since 2009; null when the source couldn't be read. */
-  high: DatedValue | null;
-  latest: DatedValue | null;
-  /** '−24.5%', or null when it's at its high (or unknown). */
-  gap: string | null;
-  /** Who to name when it's missing. */
-  publisher: string;
-}
-
-/** This cycle's rows for the order of tops, in the research note's order. */
-export function thisCycleTops(s: CycleSigns): TopRow[] {
-  const rows: Array<[string, DatedValue[], 'pct' | 'pts', string]> = [
-    ['US builders’ shares', s.xhb, 'pct', 'State Street'],
-    ['Dwelling approvals', s.approvals, 'pct', 'ABS'],
-    ['Dwellings commenced', s.commenced, 'pct', 'ABS'],
-    ['Housing credit growth', s.housingCredit, 'pts', 'RBA'],
-    ['Investor credit growth', s.investorCredit, 'pts', 'RBA'],
-    ['Gold', s.gold, 'pct', 'World Bank'],
-    ['Silver', s.silver, 'pct', 'World Bank'],
-    ['Copper', s.copper, 'pct', 'World Bank'],
-    ['Oil (Brent)', s.brent, 'pct', 'World Bank'],
-  ];
-  return rows.map(([sign, points, unit, publisher]) => {
-    const h = highSince(points, CYCLE_FROM);
-    return { sign, publisher, high: h?.high ?? null, latest: h?.latest ?? null, gap: h ? gapBelow(h.high.value, h.latest.value, unit) : null };
-  });
-}
-
 /** The newest of several series' last readings; null when all are empty. */
 function newestOf(...series: DatedValue[][]): string | null {
   const ends = series.map((p) => p[p.length - 1]?.date).filter((d): d is string => Boolean(d));
   return ends.length ? ends.sort()[ends.length - 1] : null;
 }
 
-/** How old each ABS sign's newest figure may be before /audit calls its file
- *  late, by the rule below. The saved copy keeps to the same limits. */
+/** How old each ABS sign's newest figure may be before the health check calls its
+ *  file late, by the rule below. The saved copy keeps to the same limits. */
 const ABS_LIMIT_DAYS: Record<AbsSign, number> = {
   // The same release as the score's building approvals
   approvals: MAX_AGE_DAYS.building_approvals,
@@ -549,29 +501,29 @@ const ABS_LIMIT_DAYS: Record<AbsSign, number> = {
   unemployment: MAX_AGE_DAYS.unemployment_rate,
 };
 
-/** Each source's newest reading, for the health panel on /audit. Each limit is
- *  the longest normal wait for the next release plus a week or more, the rule
- *  MAX_AGE_DAYS follows; where the same release feeds the score, its limit is
- *  reused. The ABS files' limits are in ABS_LIMIT_DAYS, above. */
+/** Each file's newest reading, for the health check. Each limit is the longest
+ *  normal wait for the next release plus a week or more, the rule MAX_AGE_DAYS
+ *  follows; where the same release feeds the score, its limit is reused. The ABS
+ *  files' limits are in ABS_LIMIT_DAYS, above. */
 export function cycleSignSources(s: CycleSigns): SiteSource[] {
+  const [abs, rba, treasury] = ['The ABS', 'The RBA', 'The US Treasury'];
   return [
-    // A trading day's figure, out the same evening: 10 days covers US holidays
-    { name: 'Cycle signs: State Street (XHB)', latest: newestOf(s.xhb), limitDays: 10 },
-    { name: 'Cycle signs: ABS building approvals', latest: newestOf(s.approvals), limitDays: ABS_LIMIT_DAYS.approvals },
-    { name: 'Cycle signs: ABS building activity', latest: newestOf(s.commenced, s.houses), limitDays: ABS_LIMIT_DAYS.commenced },
-    // Monthly, out in the first days of the month after next: 65 days at most
-    { name: 'Cycle signs: World Bank prices', latest: newestOf(s.copper, s.gold, s.silver, s.brent), limitDays: 80 },
+    { publisher: abs, name: 'building approvals', latest: newestOf(s.approvals), limitDays: ABS_LIMIT_DAYS.approvals },
+    { publisher: abs, name: 'building activity', latest: newestOf(s.commenced, s.houses), limitDays: ABS_LIMIT_DAYS.commenced },
+    { publisher: abs, name: 'national balance sheet', latest: newestOf(s.landValue), limitDays: ABS_LIMIT_DAYS.landValue },
+    { publisher: abs, name: 'household balance sheet', latest: newestOf(s.landShare), limitDays: ABS_LIMIT_DAYS.landShare },
+    { publisher: abs, name: 'labour force', latest: newestOf(s.unemployment), limitDays: ABS_LIMIT_DAYS.unemployment },
     // The same monthly release as the score's credit growth
-    { name: 'Cycle signs: RBA credit (D1)', latest: newestOf(s.housingCredit, s.investorCredit), limitDays: MAX_AGE_DAYS.credit_growth },
+    { publisher: rba, name: 'credit growth', latest: newestOf(s.housingCredit, s.investorCredit), limitDays: MAX_AGE_DAYS.credit_growth },
     // A month's average, out on the first working day of the next: 62 days at most
-    { name: 'Cycle signs: RBA bank bills (F1.1)', latest: newestOf(s.bills), limitDays: 75 },
+    { publisher: rba, name: 'bank bills', latest: newestOf(s.bills), limitDays: 75 },
     // Month-end yields, out in the first week of the next month: 66 days at most
-    { name: 'Cycle signs: RBA bond yields (F2.1)', latest: newestOf(s.tenYear), limitDays: 80 },
-    // Each trading day, like XHB
-    { name: 'Cycle signs: US Treasury yields', latest: newestOf(s.usCurveDaily), limitDays: 10 },
-    { name: 'Cycle signs: ABS national balance sheet', latest: newestOf(s.landValue), limitDays: ABS_LIMIT_DAYS.landValue },
-    { name: 'Cycle signs: ABS household balance sheet', latest: newestOf(s.landShare), limitDays: ABS_LIMIT_DAYS.landShare },
-    { name: 'Cycle signs: ABS labour force', latest: newestOf(s.unemployment), limitDays: ABS_LIMIT_DAYS.unemployment },
+    { publisher: rba, name: 'bond yields', latest: newestOf(s.tenYear), limitDays: 80 },
+    // Monthly, out in the first days of the month after next: 65 days at most
+    { publisher: 'The World Bank', name: 'metal and oil prices', latest: newestOf(s.copper, s.gold, s.silver, s.brent), limitDays: 80 },
+    // A trading day's figure, out the same evening: 10 days covers US holidays
+    { publisher: 'State Street', name: 'US home builders’ share prices', latest: newestOf(s.xhb), limitDays: 10 },
+    { publisher: treasury, name: 'bond yields', latest: newestOf(s.usCurveDaily), limitDays: 10 },
   ];
 }
 
@@ -629,8 +581,9 @@ function read<T>(source: T | null, parse: (s: T) => DatedValue[]): DatedValue[] 
 }
 
 /** Every sign, each straight from its publisher. Never throws: a source that
- *  can't be reached or read comes back empty. */
-export async function fetchCycleSigns(now = new Date()): Promise<CycleSigns> {
+ *  can't be reached or read comes back empty. Read once per page, however many
+ *  parts of the page ask. */
+export const fetchCycleSigns = cache(async (now = new Date()): Promise<CycleSigns> => {
   const [approvals, activity, prices, nav, credit, moneyMarket, bonds, national, household, labourForce, ...treasury] = await Promise.all([
     linkFrom(SOURCE_PAGES.approvals, FILE_PATTERNS.approvals).then(workbook),
     linkFrom(SOURCE_PAGES.activity, FILE_PATTERNS.activity).then(workbook),
@@ -673,4 +626,4 @@ export async function fetchCycleSigns(now = new Date()): Promise<CycleSigns> {
     landShare: read(household, (b) => shareOf(absSeries(b, SERIES_IDS.householdLand), absSeries(b, SERIES_IDS.householdDwellings))),
     unemployment: read(labourForce, (b) => absSeries(b, SERIES_IDS.unemployment)),
   };
-}
+});

@@ -1,11 +1,10 @@
-export function SetupNotice() {
+/** Shown when the site has no database to read, as in a fresh checkout. */
+export function SetupNotice({ second = 'NEXT_PUBLIC_SUPABASE_ANON_KEY' }: { second?: string }) {
   return (
-    <div className="rounded-xl bg-surface p-8 text-sm text-secondary">
-      <h1 className="mb-2 text-lg font-semibold text-primary">Supabase not configured</h1>
-      <p>
-        Set <code className="rounded bg-tile px-1">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-        <code className="rounded bg-tile px-1">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> (see{' '}
-        <code className="rounded bg-tile px-1">web/.env.example</code>), then reload.
+    <div className="card mt-6">
+      <h1 className="text-xl">Supabase isn’t set up</h1>
+      <p className="mt-2 text-secondary">
+        Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>{second}</code> (see <code>web/.env.example</code>), then reload.
       </p>
     </div>
   );

@@ -119,6 +119,33 @@ export interface LocationDetail {
  *  past that (Wodonga's listings alone are 1,015 rows), so read them in pages. */
 const PAGE = 1000;
 
+type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
+
+async function readPages<T>(page: (from: number, to: number) => Page<T>): Promise<{ rows: T[]; error?: string }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) return { rows, error: error.message };
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PAGE) return { rows };
+  }
+}
+
+const FACT_COLUMNS = 'location, metric_name, detail, as_of, value, source, source_url';
+const PROJECT_COLUMNS =
+  'location, name, category, status, value_m, start_year, finish_year, distance_km, summary, source_name, source_url, checked_on';
+
+type At = { location: string };
+const fact = ({ location: _, ...row }: LocationFact & At): LocationFact => ({ ...row, value: Number(row.value) });
+const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const project = ({ location: _, ...p }: LocationProject & At): LocationProject => ({
+  ...p,
+  value_m: numOrNull(p.value_m),
+  distance_km: numOrNull(p.distance_km),
+  start_year: numOrNull(p.start_year),
+  finish_year: numOrNull(p.finish_year),
+});
+
 /** The slower figures and the checked projects behind one location's page.
  *  Returns null when Supabase env vars are absent. */
 export const getLocationDetail = cache(async (location: string): Promise<LocationDetail | null> => {
@@ -127,46 +154,56 @@ export const getLocationDetail = cache(async (location: string): Promise<Locatio
   if (!url || !anonKey) return null;
 
   const supabase = supabaseClient(url, anonKey);
-  const errors: LocationDetail['errors'] = {};
-
-  const facts: LocationFact[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const page = await supabase
-      .from('location_facts')
-      .select('metric_name, detail, as_of, value, source, source_url')
-      .eq('location', location)
-      .order('id', { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (page.error) {
-      errors.facts = page.error.message;
-      break;
-    }
-    for (const row of page.data ?? []) facts.push({ ...row, value: Number(row.value) });
-    if ((page.data ?? []).length < PAGE) break;
-  }
-
-  const projects = await supabase
-    .from('location_projects')
-    .select('name, category, status, value_m, start_year, finish_year, distance_km, summary, source_name, source_url, checked_on')
-    .eq('location', location)
-    .order('distance_km', { ascending: true });
-  if (projects.error) errors.projects = projects.error.message;
-
-  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  const [facts, projects] = await Promise.all([
+    readPages<LocationFact & At>((from, to) =>
+      supabase.from('location_facts').select(FACT_COLUMNS).eq('location', location).order('id', { ascending: true }).range(from, to),
+    ),
+    supabase.from('location_projects').select(PROJECT_COLUMNS).eq('location', location).order('distance_km', { ascending: true }),
+  ]);
   return {
-    facts,
-    projects: (projects.data ?? []).map((p) => ({
-      ...p,
-      value_m: num(p.value_m),
-      distance_km: num(p.distance_km),
-      start_year: num(p.start_year),
-      finish_year: num(p.finish_year),
-    })) as LocationProject[],
-    errors,
+    facts: facts.rows.map(fact),
+    projects: ((projects.data ?? []) as Array<LocationProject & At>).map(project),
+    errors: {
+      ...(facts.error ? { facts: facts.error } : {}),
+      ...(projects.error ? { projects: projects.error.message } : {}),
+    },
   };
 });
 
-/** The newest figure from each feed into location_facts, for /audit: SQM's
+export interface LocationsOverview {
+  byLocation: Record<string, { facts: LocationFact[]; projects: LocationProject[] }>;
+  errors: LocationDetail['errors'];
+}
+
+/** The same for every location at once, for the panels and the comparison graph.
+ *  Homes for sale are left out: they're most of the table, and only a location's
+ *  own page draws them. */
+export const getLocationsOverview = cache(async (): Promise<LocationsOverview | null> => {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) return null;
+
+  const supabase = supabaseClient(url, anonKey);
+  const [facts, projects] = await Promise.all([
+    readPages<LocationFact & At>((from, to) =>
+      supabase.from('location_facts').select(FACT_COLUMNS).neq('metric_name', 'listings').order('id', { ascending: true }).range(from, to),
+    ),
+    supabase.from('location_projects').select(PROJECT_COLUMNS).order('distance_km', { ascending: true }),
+  ]);
+  const byLocation: LocationsOverview['byLocation'] = {};
+  const at = (location: string) => (byLocation[location] ??= { facts: [], projects: [] });
+  for (const row of facts.rows) at(row.location).facts.push(fact(row));
+  for (const row of (projects.data ?? []) as Array<LocationProject & At>) at(row.location).projects.push(project(row));
+  return {
+    byLocation,
+    errors: {
+      ...(facts.error ? { facts: facts.error } : {}),
+      ...(projects.error ? { projects: projects.error.message } : {}),
+    },
+  };
+});
+
+/** The newest figure from each feed into location_facts, for the health check: SQM's
  *  asking-price history (Mondays) and DEWR's labour figures (monthly). One row
  *  each, so the 1,000-row limit doesn't apply. Null when Supabase isn't set up. */
 export const getLocationFactsDates = cache(async (): Promise<LocationFactsDates | null> => {

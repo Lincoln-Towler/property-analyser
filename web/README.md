@@ -6,13 +6,20 @@ The public site, and it's read-only by design: no login, no admin page, and noth
 
 | Route | Contents |
 |---|---|
-| `/` | Market score + gauge, confidence interval, four pillar sub-scores, key indicator tiles, auto-generated commentary, score-history sparkline |
-| `/indicators` | Config-driven card per indicator: current value, target, status, history chart with threshold line. Single-point indicators show an honest "no trend" card instead of a broken chart |
-| `/locations` | Locations ranked by score, regional divergence, head-to-head comparison. Prices are SQM asking prices |
-| `/cycle` | Anderson 18.6-year tracker (anchored **2008**, same as the score — Year 18/Crash as of 2026) |
-| `/btc` | BTC signal, price ladder, context flags, latest Cowen summaries, recent automatic flag changes |
-| `/audit` | Automation health, per-indicator freshness, point counts, source split, staleness flags (>90 days), property data quality |
+| `/` | Home: the market score, its meter and four pillars, the score since July, the land cycle, Bitcoin, a tile per indicator, and the locations |
+| `/locations` | Every asking price on one graph, and the locations ranked by whichever measure you pick. Any two can be compared. Prices are SQM asking prices |
+| `/locations/[slug]` | One location in full: its score, the EMPIRICAL checklist, long-run graphs and checked projects |
+| `/cycle` | Anderson's 18.6-year cycle (anchored at **2008**, the same as the score, so 2026 is Year 18, Crash) and the late-cycle signs |
+| `/btc` | The BTC signal, price and bands, context flags, Cowen summaries and recent flag changes |
 | `/api/snapshot` | Cron endpoint, not public: needs `CRON_SECRET`. Computes today's score and upserts into `market_score_history` |
+
+Most things open a panel with the details. The panel's name is in the address, so `/#interest_rate` opens the cash rate.
+
+The light in the header is the health check: automations, publishers' files, how old each reading is, and location figures worth a second look. It's on every page, at `#health`.
+
+`/indicators` and `/audit` were pages until December 2026. They redirect to `/` and `/#health`.
+
+How it all looks, and why, is in [DESIGN.md](DESIGN.md).
 
 ## Local dev
 
@@ -58,7 +65,7 @@ delta recorded.
 
 `../supabase/migrations/` owns the schema. Everything there is already applied to production, apart from the optional `0016`, and its header says so. To change production, back up first and add the next numbered file.
 
-The site reads with the public anon key, which can only read the market tables. `/btc`, `/audit` and `/api/snapshot` also use the service role, on the server only.
+The site reads with the public anon key, which can only read the market tables. The Bitcoin tables and `/api/snapshot` need the service role, on the server only. Without it, the site still works, minus Bitcoin.
 
 ## Entering data by hand
 

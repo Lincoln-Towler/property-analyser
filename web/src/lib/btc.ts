@@ -5,6 +5,7 @@
 
 import 'server-only';
 import { cache } from 'react';
+import { adelaideDay } from './format';
 import { supabaseClient } from './supabase';
 import type { BtcIndicatorKey } from './btc-indicators';
 
@@ -153,11 +154,11 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
     pct_to_support: numOrNull(r.pct_to_support),
   }));
 
-  // One point per day (the last reading that day): a re-run of the workflow can
-  // log a second reading on the same day.
+  // One point per day in Adelaide (the last reading that day): a re-run of the
+  // workflow can log a second reading on the same day.
   const byDay = new Map<string, BtcDailyPoint>();
   for (const e of entries) {
-    const date = e.logged_at.slice(0, 10);
+    const date = adelaideDay(e.logged_at);
     byDay.set(date, { date, price: e.price_usd, score: e.score });
   }
 

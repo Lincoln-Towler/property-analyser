@@ -1,153 +1,278 @@
-import { andersonState, type CyclePhase } from '@/lib/scoring/anderson';
-import { fetchCycleSigns, withSavedCopy } from '@/lib/cycle-signs';
-import { LateCycleSigns } from '@/components/CycleSigns';
-import { Markdown } from '@/components/Markdown';
-import { Card, PageHeader, SectionTitle } from '@/components/ui';
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { ABS_SAVED_ON, CYCLE_FROM, LAST_CYCLE_TOPS, fetchCycleSigns, withSavedCopy } from '@/lib/cycle-signs';
+import { cycleSentence, cycleTitle, currentCycle, phaseLabel, phaseNotes, phaseYears, theoryAdvice, whatComesNext, yearSpan } from '@/lib/cycle-view';
+import { SIGN_GROUPS, buildingWentFirst, orderOfTops, signViews, topsTitle, type SignView } from '@/lib/sign-view';
+import { dayOf, isoOfDay, nearest } from '@/lib/chart';
+import { countWord, fmtDate, fmtMonth, sentenceCase } from '@/lib/format';
+import type { AndersonState } from '@/lib/scoring/anderson';
+import { paint, vars, type Tone } from '@/lib/theme';
+import { Spark } from '@/components/charts/Spark';
+import { Wave } from '@/components/charts/Wave';
+import { Chevron } from '@/components/icons';
+import { Panel } from '@/components/Panels';
+import { SignPanel } from '@/components/SignPanel';
+import { Big, CardHead, Colophon, Dot, Facts, Fold, Pairs, PageTitle, PanelLink, SectionHead, Status } from '@/components/ui';
 
 export const revalidate = 3600;
+export const metadata: Metadata = { title: 'Cycle' };
 
-const PHASE_COLORS = ['#47c280', '#c8bc55', '#e08850', '#e96660', '#a8433f'];
+const SINCE = dayOf(CYCLE_FROM);
 
-function StatusMark({ status }: { status: CyclePhase['status'] }) {
-  if (status === 'completed') return <span className="text-tertiary">Done</span>;
-  if (status === 'in_progress') return <span className="font-medium text-caution">Now</span>;
-  if (status === 'approaching') return <span className="text-secondary">Next</span>;
-  return <span className="text-tertiary">Upcoming</span>;
+/** The short name on a phone, the full one everywhere else. */
+function Name({ sign: v }: { sign: SignView }) {
+  if (!v.short) return v.name;
+  return (
+    <>
+      <span className="short">{v.short}</span>
+      <span className="full">{v.name}</span>
+    </>
+  );
 }
 
-export default async function CyclePage() {
-  const s = andersonState(new Date());
-  // Display only: the late-cycle signs never reach the score (lib/cycle-signs.ts).
-  // An ABS sign that can't be read today comes from the saved copy, labelled.
-  const { signs, saved } = withSavedCopy(await fetchCycleSigns());
-  const pct = (s.cyclePosition / s.cycleLength) * 100;
-  const widths = s.phases.map((p) => (p.end - p.start) / s.cycleLength);
+/* ---------- the order of tops ---------- */
 
+/** A stretch of whole years, and where a day falls along it in percent. */
+function yearTrack(from: number, to: number) {
+  const [a, b] = [dayOf(`${from}-01-01`), dayOf(`${to}-01-01`)];
+  return { from, to, x: (day: number) => Number((((day - a) / (b - a)) * 100).toFixed(2)) };
+}
+type YearTrack = ReturnType<typeof yearTrack>;
+
+function Years({ track, step }: { track: YearTrack; step: number }) {
+  const years: number[] = [];
+  for (let y = Math.ceil(track.from / step) * step; y < track.to; y += step) years.push(y);
   return (
-    <div className="space-y-2.5">
-      <PageHeader title="Anderson cycle">
-        The 18.6-year cycle, anchored at {s.cycleStart} (GFC bottom), the same anchor the market score uses.
-      </PageHeader>
-
-      <Card>
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[40px] font-light leading-none tracking-tight">
-            Year {s.cyclePosition.toFixed(1)} <span className="text-sm font-normal tracking-normal text-tertiary">of {s.cycleLength}</span>
-          </h2>
-          <p className="text-[15px] font-medium">
-            {s.phaseName} <span className="font-normal text-secondary">· {s.phaseDescriptor}</span>
-          </p>
-        </div>
-
-        <div className="relative">
-          <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full">
-            {s.phases.map((p, i) => (
-              <div
-                key={p.name}
-                style={{
-                  width: `${widths[i] * 100}%`,
-                  background: PHASE_COLORS[i],
-                  opacity: p.status === 'completed' ? 0.45 : 1,
-                }}
-              />
-            ))}
-          </div>
-          <div
-            className="absolute -top-1 h-5 w-1 rounded-full bg-primary"
-            style={{ left: `calc(${pct}% - 2px)` }}
-            aria-hidden
-          />
-        </div>
-        <div className="mt-1.5 flex justify-between text-xs text-tertiary">
-          <span>{s.cycleStart}</span>
-          <span>{s.cycleEndYear}</span>
-        </div>
-
-        {/* Desktop: the phases side by side, tied to their slice of the bar by colour.
-            Equal columns: at true scale the two-year phases were too narrow for their notes. */}
-        <ol className="mt-4 hidden gap-2 md:grid" style={{ gridTemplateColumns: `repeat(${s.phases.length}, minmax(0, 1fr))` }}>
-          {s.phases.map((p, i) => (
-            <li key={p.name} className={`min-w-0 rounded-lg p-2 ${p.status === 'in_progress' ? 'bg-tile' : ''}`}>
-              <p className="flex items-center gap-1.5 text-sm font-medium leading-tight">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PHASE_COLORS[i] }} aria-hidden />
-                {p.name}
-              </p>
-              <p className="text-xs text-secondary">{p.descriptor}</p>
-              <p className="text-[11px] text-tertiary">{p.calendarRange}</p>
-              <ul className="mt-1 space-y-0.5 text-[11px] leading-snug text-tertiary">
-                {p.bullets.map((b) => (
-                  <li key={b}>{b}</li>
-                ))}
-              </ul>
-              <p className="mt-1 text-[11px]">
-                <StatusMark status={p.status} />
-              </p>
-            </li>
-          ))}
-        </ol>
-
-        {/* Mobile: the same steps as a vertical list. */}
-        <ol className="mt-4 space-y-1 md:hidden">
-          {s.phases.map((p, i) => (
-            <li key={p.name} className={`flex gap-3 rounded-lg p-2 ${p.status === 'in_progress' ? 'bg-tile' : ''}`}>
-              <span className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ background: PHASE_COLORS[i] }} aria-hidden />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-sm font-medium">
-                    {p.name} <span className="text-xs font-normal text-secondary">· {p.descriptor}</span>
-                  </p>
-                  <span className="text-xs">
-                    <StatusMark status={p.status} />
-                  </span>
-                </div>
-                <p className="text-xs text-tertiary">
-                  {p.calendarRange} · {p.bullets.join(' · ')}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </Card>
-
-      <LateCycleSigns signs={signs} saved={saved} />
-
-      <div className="grid gap-2.5 md:grid-cols-2">
-        {(
-          [
-            ['Warning signs to monitor', s.warningSigns],
-            ['What to watch next', s.whatToWatch],
-          ] as Array<[string, string[]]>
-        ).map(([title, items]) => (
-          <Card key={title} as="div">
-            <SectionTitle>{title}</SectionTitle>
-            <ul className="list-disc space-y-1 pl-4 text-sm text-secondary">
-              {items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </Card>
+    <div className="top-row years-row" aria-hidden>
+      <span />
+      <div className="years">
+        {years.map((y, i) => (
+          <span key={y} className={i % 2 ? 'odd' : undefined} style={{ left: `${track.x(dayOf(`${y}-01-01`))}%` }}>
+            {y}
+          </span>
         ))}
       </div>
-
-      <Card>
-        <SectionTitle>According to Anderson&apos;s theory</SectionTitle>
-        <p className="mb-3 text-sm text-secondary">
-          We are at roughly{' '}
-          <strong className="font-semibold text-primary">
-            year {s.cyclePosition.toFixed(1)} of the {s.cycleLength}-year cycle
-          </strong>{' '}
-          ({s.currentYear}), in the <strong className="font-semibold text-primary">{s.phaseName}</strong> phase ({s.phaseDescriptor}).
-          Predicted peak <strong className="font-semibold text-primary">{s.predictedPeakYear}</strong>; predicted downturn{' '}
-          <strong className="font-semibold text-primary">
-            {s.crashStartYear}–{s.crashEndYear}
-          </strong>
-          .
-        </p>
-        <Markdown text={s.recommendations.map((r) => `- ${r}`).join('\n')} />
-        <p className="mt-3 text-xs text-tertiary">
-          One theory among many. Historically accurate but not guaranteed, so use it as one input, not the only factor.
-        </p>
-      </Card>
     </div>
+  );
+}
+
+function TopRow({ sign: v, track }: { sign: SignView; track: YearTrack }) {
+  if (!v.points.length) {
+    return (
+      <div className="top-row">
+        <span className="name">
+          <Name sign={v} />
+          <small>not read today</small>
+        </span>
+      </div>
+    );
+  }
+  const topped = v.high ? `topped ${fmtMonth(isoOfDay(v.high[0]))}` : 'still at its high';
+  const at = v.high?.[0] ?? v.points[v.points.length - 1][0];
+  return (
+    <PanelLink to={v.key} className="top-row" label={`${v.name}, ${topped}${v.high ? `, now ${v.stands} from there` : ''}`}>
+      <span className="name">
+        <Name sign={v} />
+        <small>{topped}</small>
+      </span>
+      <span className="track" style={vars({ at: `${track.x(at)}%`, c: paint(v.tone) })}>
+        {v.high && <i />}
+        <b />
+      </span>
+      <span className="figure">{v.high ? v.stands.replace(' points', ' pts') : ''}</span>
+    </PanelLink>
+  );
+}
+
+/* ---------- a sign's tile ---------- */
+
+function SignTile({ sign: v, n, of }: { sign: SignView; n: number; of: number }) {
+  // Four to a row, or three; five go three then two. On a phone they go two to a
+  // row, so an odd one out takes the whole width.
+  const span = of === 4 ? 'span3' : of === 5 && n > 2 ? 'span6' : 'span4';
+  const size = `card tile ${span} ${of % 2 && !n ? 'wide' : ''}`;
+  if (!v.points.length) {
+    return (
+      <section className={size} style={vars({ n })}>
+        <CardHead>{v.name}</CardHead>
+        <p className="note mt-2 mb-5">
+          {v.publisher}’s {v.file} couldn’t be read today, so nothing is drawn.
+        </p>
+      </section>
+    );
+  }
+  const recent = v.points.filter(([day]) => day >= SINCE);
+  return (
+    <PanelLink to={v.key} className={size} style={vars({ n })} label={`${v.name}: ${v.reading}, ${v.when}. ${v.stands} ${v.standsMore ?? ''}`}>
+      <CardHead opens>
+        <Name sign={v} />
+      </CardHead>
+      <Big>{v.reading}</Big>
+      <span className="meta">
+        <Status tone={v.tone}>{v.stands}</Status>
+        {v.standsMore && <span>{v.standsMore}</span>}
+      </span>
+      <Spark
+        points={recent}
+        tone={v.tone}
+        split={v.high ? nearest(recent, v.high[0]) : null}
+        height={66}
+        log={v.log}
+        crossed={v.crossed}
+      />
+    </PanelLink>
+  );
+}
+
+/* ---------- panels ---------- */
+
+function PhasesPanel({ state }: { state: AndersonState }) {
+  const next = whatComesNext(state);
+  const marks: Record<string, [Tone, string]> = {
+    completed: ['steel', 'Done'],
+    in_progress: ['danger', 'Now'],
+    approaching: ['caution', 'Next'],
+    upcoming: ['steel', 'Later'],
+  };
+  return (
+    <Panel id="phases" title="The five phases">
+      <p>
+        Anderson counts {state.cycleLength} years from one low to the next. This one is counted from {state.cycleStart}
+        {state.cycleStart === 2008 && ', the bottom of the global financial crisis'}, the same year the market score uses.
+      </p>
+      <ol className="rows">
+        {state.phases.map((p) => (
+          <li key={p.start} className="row phase-row" aria-current={p.status === 'in_progress' ? 'step' : undefined}>
+            <Dot tone={marks[p.status][0]} />
+            <span className="name">
+              {phaseLabel(p)}, {phaseYears(p)}
+              <small>{phaseNotes(p)}</small>
+            </span>
+            <span className="figure">{marks[p.status][1]}</span>
+          </li>
+        ))}
+      </ol>
+      <Facts
+        items={[
+          ['Predicted peak', state.predictedPeakYear],
+          ['Downturn', yearSpan(state.crashStartYear, state.crashEndYear)],
+          ['Best time to buy', yearSpan(state.bestBuyStart, state.bestBuyEnd)],
+        ]}
+      />
+      <h3>Signs of this phase</h3>
+      <p>{state.warningSigns.map((w, i) => (i ? w[0].toLowerCase() + w.slice(1) : w)).join(', ')}.</p>
+      <h3>{next.title}</h3>
+      <p>{next.text}</p>
+      <h3>What the theory suggests now</h3>
+      <ul className="advice">
+        {theoryAdvice(state).map((a) => (
+          <li key={a.text}>
+            <Dot tone={a.tone} />
+            {a.text}
+          </li>
+        ))}
+      </ul>
+      <p className="note">One theory among many. It has fitted past cycles well, but nothing guarantees the next one. Not financial advice.</p>
+    </Panel>
+  );
+}
+
+function LastTimePanel() {
+  const track = yearTrack(2005, 2009);
+  return (
+    <Panel id="last-time" title="The tops of 2005–08">
+      <p>In the United States, builders’ shares topped three years before oil. Commodities came last, five to nine months after shares.</p>
+      <div className="mt-4">
+        {LAST_CYCLE_TOPS.map((t) => (
+          <div key={t.sign} className="top-row">
+            <span className="name">{t.sign}</span>
+            <span className="track" style={vars({ at: `${track.x(dayOf(t.date))}%`, c: paint('steel') })}>
+              <b />
+            </span>
+            <span className="figure">{fmtMonth(t.date)}</span>
+          </div>
+        ))}
+        <Years track={track} step={1} />
+      </div>
+      <h3>Bear in mind</h3>
+      <p>
+        The order has held in past cycles, but the lead times vary too much to time a peak. Australian building led by about a year in the
+        1980s and by four or five in the 2000s. Commodity tops alone don’t mark the end.
+      </p>
+      <p>Anderson’s and Patel’s paid newsletters aren’t used. This draws on their public work.</p>
+      <Fold title="Where each date comes from">
+        <Pairs items={LAST_CYCLE_TOPS.map((t): [ReactNode, ReactNode] => [t.sign, t.source])} />
+      </Fold>
+    </Panel>
+  );
+}
+
+/* ---------- the page ---------- */
+
+export default async function CyclePage() {
+  const state = currentCycle(new Date());
+  // Display only: the signs never reach the score (lib/cycle-signs.ts). An ABS
+  // sign that can't be read today comes from the saved copy, and says so.
+  const { signs, saved } = withSavedCopy(await fetchCycleSigns());
+  const views = signViews(signs, saved);
+  const tops = orderOfTops(views);
+  const newest = Math.max(dayOf('2026-01-01'), ...tops.flatMap((v) => v.points.slice(-1).map(([day]) => day)));
+  const track = yearTrack(2009, Number(isoOfDay(newest).slice(0, 4)) + 1);
+
+  return (
+    <>
+      <PageTitle title={cycleTitle(state)}>{cycleSentence(state)}</PageTitle>
+
+      <PanelLink to="phases" className="card wave-card">
+        <CardHead opens>The shape of a land cycle</CardHead>
+        <span className="note mt-0.5!">An illustration, not data</span>
+        <div className="mt-2">
+          <Wave state={state} full h={290} phoneH={230} />
+        </div>
+      </PanelLink>
+
+      <SectionHead
+        title={topsTitle(tops)}
+        side={
+          <PanelLink to="last-time" className="push">
+            How it went last time <Chevron />
+          </PanelLink>
+        }
+      >
+        {sentenceCase(countWord(tops.length))} signs that Anderson and Patel say come near a cycle’s end, in the order they topped.
+        {buildingWentFirst(tops) && ' Building went before commodities, as it did in 2005–08.'}
+      </SectionHead>
+      <section className="card">
+        {tops.map((v) => (
+          <TopRow key={v.key} sign={v} track={track} />
+        ))}
+        <Years track={track} step={5} />
+      </section>
+
+      {SIGN_GROUPS.map((group) => {
+        const own = views.filter((v) => v.group === group);
+        return (
+          <section key={group}>
+            <SectionHead title={group} />
+            <div className="deck tiles">
+              {own.map((v, n) => (
+                <SignTile key={v.key} sign={v} n={n} of={own.length} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      <Colophon>
+        Shown for context: none of these signs change the market score. Each one is its publisher’s own figures, read once a day.
+        {saved.length > 0 && ` The ABS website couldn’t be read today, so its figures come from a copy saved on ${fmtDate(ABS_SAVED_ON)}.`}
+      </Colophon>
+
+      <PhasesPanel state={state} />
+      <LastTimePanel />
+      {views.map((v) => (
+        <SignPanel key={v.key} sign={v} />
+      ))}
+    </>
   );
 }

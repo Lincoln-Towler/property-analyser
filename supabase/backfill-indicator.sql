@@ -61,7 +61,7 @@
 INSERT INTO public.economic_indicators (date, indicator_name, value, source)
 VALUES
     -- Date each reading the 1st of its month, or of its quarter's last month.
-    -- date        indicator               value   source (be specific — it shows on /audit)
+    -- date        indicator               value   source (be specific: it shows in the site's health panel)
     ('2026-11-01', 'mortgage_stress_rate',  000.0, 'Roy Morgan Mortgage Stress Nov 2026')
 ON CONFLICT (date, indicator_name)
 DO UPDATE SET value = EXCLUDED.value, source = EXCLUDED.source;
@@ -70,5 +70,6 @@ DO UPDATE SET value = EXCLUDED.value, source = EXCLUDED.source;
 -- SELECT date, value, source FROM economic_indicators_combined
 -- WHERE indicator_name = 'mortgage_stress_rate' ORDER BY date;
 --
--- Then reload /audit — the indicator should drop out of the
--- "riding on data that can't move" panel once it has 2+ recent readings.
+-- Then open the site's health light (top right of any page) once the site has
+-- refreshed, within the hour. The reading is under "Each indicator's readings", and
+-- the light no longer says one is due.

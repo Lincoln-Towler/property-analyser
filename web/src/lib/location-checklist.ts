@@ -20,7 +20,7 @@ import {
   type LocationFact,
   type LocationProject,
 } from './location-facts';
-import { fmtMonthYear } from './format';
+import { fmtMonthYear, monthName } from './format';
 
 export type CheckStatus = 'pass' | 'fail' | 'waiting';
 
@@ -35,11 +35,9 @@ export interface Check {
   source: string;
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
 /** '2026-06-30' → 'June 2026' */
 export function fmtMonthLong(iso: string): string {
-  return `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+  return `${monthName(iso)} ${iso.slice(0, 4)}`;
 }
 
 /** 'February to October 2019', or 'October 2017 to August 2018' across years. */
@@ -185,15 +183,4 @@ function lowRisk(facts: LocationFact[]): Check {
   if (!fall) return { ...base, status: 'pass', finding: 'Asking prices haven’t fallen', source: since };
   const when = fmtMonthRange(fall.peak.date, fall.trough.date);
   return { ...base, status: fall.pct < 20 ? 'pass' : 'fail', finding: `Fell ${pct1(fall.pct)}, ${when}`, source: since };
-}
-
-/** "5 of the 5 with data pass; 4 are waiting for data." */
-export function checklistSummary(checks: Check[]): string {
-  const pass = checks.filter((c) => c.status === 'pass').length;
-  const waiting = checks.filter((c) => c.status === 'waiting').length;
-  const decided = checks.length - waiting;
-  if (!decided) return 'All nine are waiting for data.';
-  const wait = waiting ? `; ${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for data` : '';
-  const result = decided === 1 ? `The one test with data ${pass ? 'passes' : 'fails'}` : `${pass} of the ${decided} with data pass`;
-  return `${result}${wait}.`;
 }

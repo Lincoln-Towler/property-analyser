@@ -18,7 +18,7 @@ import {
   type LocationFact,
   type LocationProject,
 } from '../src/lib/location-facts';
-import { checklistSummary, empiricalChecklist, fmtMonthLong, fmtMonthRange } from '../src/lib/location-checklist';
+import { empiricalChecklist, fmtMonthLong, fmtMonthRange } from '../src/lib/location-checklist';
 import { areaLabel, joinNames, locationFromSlug, locationSlug, ordinal, rankText, shortName, verdictSentence } from '../src/lib/location-page';
 
 // The rules as they were written before the breakdown existed, kept here so the
@@ -327,7 +327,6 @@ describe('the EMPIRICAL checklist', () => {
     expect(by['Low risk']).toMatchObject({ status: 'pass', finding: 'Fell 11.8%, October 2017 to August 2018', source: 'SQM, since 2017' });
     expect(fmtMonthRange('2019-02-28', '2019-10-31')).toBe('February to October 2019');
     for (const name of ['Market size', 'Capital growth', 'Acceleration']) expect(by[name].status).toBe('waiting');
-    expect(checklistSummary(checks)).toBe('6 of the 6 with data pass; 3 are waiting for data.');
   });
 
   it('fails what the figures fail, and waits when a location has none', () => {
@@ -335,14 +334,10 @@ describe('the EMPIRICAL checklist', () => {
     expect(tooSmall.find((c) => c.name === 'Population')!.status).toBe('fail');
     expect(tooSmall.find((c) => c.name === 'Infrastructure')).toMatchObject({ status: 'fail', finding: 'None committed or being built within 35 km' });
     expect(tooSmall.find((c) => c.name === 'Rental market')!.status).toBe('waiting');
-    expect(checklistSummary(tooSmall)).toBe('0 of the 2 with data pass; 7 are waiting for data.');
-
-    const rentalsOnly = empiricalChecklist({ facts: [], projects: [], propertyRows: ROWS });
-    expect(checklistSummary(rentalsOnly)).toBe('The one test with data passes; 8 are waiting for data.');
+    expect(tooSmall.filter((c) => c.status === 'waiting')).toHaveLength(7);
 
     const nothing = empiricalChecklist({ facts: [], projects: [], propertyRows: [] });
     expect(nothing.every((c) => c.status === 'waiting')).toBe(true);
-    expect(checklistSummary(nothing)).toBe('All nine are waiting for data.');
   });
 
   it('names a capital city’s area, and says why DEWR has nothing for it', () => {
