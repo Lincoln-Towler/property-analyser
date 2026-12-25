@@ -274,22 +274,26 @@
 /* ---------- columns ---------- */
 .columns {
   position: absolute;
-  inset: 0 -8px 0 0;
+  inset: 0;
   display: flex;
   align-items: flex-end;
   gap: var(--gap, 2px);
 }
+/* Each column has an equal share of the width and stands in the middle of it,
+   over its own label. */
 .column {
   position: relative;
   flex: 1;
   display: flex;
   flex-direction: column-reverse;
+  align-items: center;
   gap: 1px;
-  max-width: 64px;
   transition: opacity 0.2s;
 }
 .column i {
   flex: var(--v) 0 0;
+  width: 100%;
+  max-width: 64px;
   background: var(--c);
 }
 .column i:last-of-type {
@@ -587,6 +591,7 @@
   color: var(--color-tertiary);
 }
 .build {
+  container-type: inline-size;
   display: flex;
   gap: 3px;
   overflow: hidden;
@@ -607,6 +612,12 @@
 }
 .build i.start {
   color: var(--color-primary);
+}
+/* A step too narrow for its number leaves it to the list below. */
+@container (max-width: 400px) {
+  .build .thin {
+    font-size: 0;
+  }
 }
 .bands {
   display: grid;
@@ -930,9 +941,6 @@ main .plot svg,
   }
   .steps.flags > div {
     grid-template-columns: minmax(0, 1fr) 70px 38px;
-  }
-  .build .thin {
-    font-size: 0;
   }
   .bands {
     grid-template-columns: repeat(3, minmax(0, 1fr));

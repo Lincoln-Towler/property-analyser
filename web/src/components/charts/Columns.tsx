@@ -53,8 +53,10 @@ export function Columns({ label, rows, keys, value = 'count', tick = value, date
   const total = showValue(value, sum(row.values));
 
   // Labels under the columns. A phone gets every second or third, always with the newest.
+  // A number on top goes with its label, so a wide one never runs into the next.
   const named = rows.map((r, i) => ({ i, text: r.under })).filter((r) => r.text);
   const skip = Math.ceil((named.length * 46) / 242);
+  const roomy = new Set(named.filter((_, k) => (named.length - 1 - k) % skip).map(({ i }) => i));
 
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -104,13 +106,13 @@ export function Columns({ label, rows, keys, value = 'count', tick = value, date
               style={{ height: `${share(Math.abs(totals[i]))}%`, bottom: `${share(Math.min(totals[i], 0) - low)}%` }}
             >
               {keys.map((k, j) => r.values[j] !== 0 && <i key={k.name} style={vars({ v: `${(r.values[j] / totals[i]) * 100}%`, c: r.color ?? k.color })} />)}
-              {r.cap && <span className="cap">{r.cap}</span>}
+              {r.cap && <span className={roomy.has(i) ? 'cap roomy' : 'cap'}>{r.cap}</span>}
             </span>
           ))}
         </div>
-        {named.map(({ i, text }, k) => (
+        {named.map(({ i, text }) => (
           <span key={i} className="x-label" style={{ left: `${((i + 0.5) / n) * 100}%` }}>
-            <span className={(named.length - 1 - k) % skip ? 'roomy' : undefined}>{text}</span>
+            <span className={roomy.has(i) ? 'roomy' : undefined}>{text}</span>
           </span>
         ))}
         {at !== null && (

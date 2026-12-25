@@ -776,6 +776,7 @@ a.row:active {
   color: var(--color-secondary);
 }
 .pairs dd {
+  min-width: min-content;
   font-weight: 560;
   text-align: right;
 }
@@ -1129,9 +1130,17 @@ main > .card {
   }
 }
 @media (max-width: 1020px) {
-  .glance.span4,
-  .glance.span3 {
+  /* Four small tiles go two by two. */
+  .span3,
+  .glance.span4 {
     grid-column: span 6;
+  }
+  /* So do charts, and an odd one out takes a row of its own. */
+  .charts > :is(.span4, .span5, .span7) {
+    grid-column: span 6;
+  }
+  .charts > .odd {
+    grid-column: 1 / -1;
   }
   .glance.span5 {
     grid-column: 1 / -1;
@@ -1204,8 +1213,19 @@ main > .card {
     margin-top: 0;
     padding-right: 0;
     overflow: hidden;
-    font-size: 25px;
+    font-size: 23px;
     text-overflow: ellipsis;
+  }
+  .under .state {
+    display: block;
+    margin-top: 3px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--color-secondary);
+  }
+  .under .state > span {
+    display: none;
   }
   .health {
     padding: 0 14px;

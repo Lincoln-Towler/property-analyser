@@ -44,8 +44,9 @@ export function Status({ tone, children }: { tone: Tone; children: ReactNode }) 
 }
 
 /** A page's heading. On a phone it moves up beside the health light. `back` adds
- *  the way out of a page that sits under another. */
-export function PageTitle({ title, back, children }: { title: ReactNode; back?: { href: string; label: string }; children?: ReactNode }) {
+ *  the way out of a page that sits under another, and `state` is where a place is:
+ *  after its name, or under it on a phone. */
+export function PageTitle({ title, state, back, children }: { title: ReactNode; state?: string; back?: { href: string; label: string }; children?: ReactNode }) {
   return (
     <header className="title">
       {back ? (
@@ -53,7 +54,15 @@ export function PageTitle({ title, back, children }: { title: ReactNode; back?: 
           <Link href={back.href} aria-label={back.label} className="round">
             <BackIcon />
           </Link>
-          <h1>{title}</h1>
+          <h1>
+            {title}
+            {state && (
+              <span className="state">
+                <span>, </span>
+                {state}
+              </span>
+            )}
+          </h1>
         </div>
       ) : (
         <h1>{title}</h1>

@@ -26,7 +26,7 @@ import {
   type ProjectStatus,
 } from '@/lib/location-facts';
 import { empiricalChecklist, fmtMonthLong, fmtMonthRange } from '@/lib/location-checklist';
-import { areaLabel, fullName, locationFromSlug, locationSlug, rankText, shortName, verdictSentence } from '@/lib/location-page';
+import { areaLabel, fullName, locationFromSlug, locationSlug, rankText, shortName, stateOf, verdictSentence } from '@/lib/location-page';
 import { dayOf, toPoints } from '@/lib/chart';
 import { countWord, fmtDate, fmtMonth, fmtPriceCompact, fmtSigned, sentenceCase } from '@/lib/format';
 import { LOCATION_GOOD, paint, paintFill, scoreTone, vars, type Tone } from '@/lib/theme';
@@ -68,8 +68,9 @@ const signedWhole = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${whole(M
 const pct = (n: number) => `${Math.abs(n).toFixed(1)}%`;
 
 /** A card, so many of the page's 12 columns wide. */
-function Tile({ span, children }: { span: 4 | 5 | 6 | 7 | 12; children: ReactNode }) {
-  return <section className={`card span${span}`}>{children}</section>;
+/** `odd` marks the third of three, which has a row to itself where there's only room for two. */
+function Tile({ span, odd = false, children }: { span: 4 | 5 | 6 | 7 | 12; odd?: boolean; children: ReactNode }) {
+  return <section className={`card span${span}${odd ? ' odd' : ''}`}>{children}</section>;
 }
 
 /* ---------- the score ---------- */
@@ -189,14 +190,14 @@ function ListingsCard({ months, name }: { months: ListingMonth[]; name: string }
 
 /* ---------- people and jobs ---------- */
 
-function JobsCard({ rates, area }: { rates: DatedValue[]; area: string }) {
+function JobsCard({ rates, area, span }: { rates: DatedValue[]; area: string; span: 4 | 6 }) {
   const latest = rates[rates.length - 1];
   const before = rates.find((r) => r.date.slice(0, 7) === `${Number(latest.date.slice(0, 4)) - 1}${latest.date.slice(4, 7)}`);
   const [now, then] = [latest, before].map((r) => (r ? Math.round(r.value * 10) / 10 : null));
   const tone: Tone = then === null || now === then ? 'steel' : now! < then ? 'go' : 'reduce';
   const unit = then === null ? fmtMonth(latest.date) : now === then ? 'the same as a year ago' : `${now! < then ? 'down' : 'up'} from ${then.toFixed(1)}% a year ago`;
   return (
-    <Tile span={4}>
+    <Tile span={span}>
       <CardHead>Unemployment</CardHead>
       <Big unit={unit}>{latest.value.toFixed(1)}%</Big>
       <div className="mt-4">
@@ -361,7 +362,7 @@ function ApprovalsCard({ rows, area, span }: { rows: ReturnType<typeof approvals
   const average = earlier.length ? earlier.reduce((s, r) => s + r.value, 0) / earlier.length : null;
   const ratio = average ? latest.value / average : null;
   return (
-    <Tile span={span}>
+    <Tile span={span} odd={span === 4}>
       <CardHead>Non-residential building approved</CardHead>
       <Big unit={`in the year to June ${latest.date.slice(0, 4)}`}>{projectCost(latest.value)}</Big>
       <div className="mt-4">
@@ -474,14 +475,14 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
 
   return (
     <>
-      <PageTitle title={fullName(location)} back={{ href: '/locations', label: 'All locations' }}>
+      <PageTitle title={name} state={stateOf(location)} back={{ href: '/locations', label: 'All locations' }}>
         {verdictSentence(me.metrics, rows, listings?.changePct ?? null)}
       </PageTitle>
 
       {detail?.errors.facts && <Notice status="danger">The long-run figures couldn’t be read, so they’re missing: {detail.errors.facts}</Notice>}
       {detail?.errors.projects && <Notice status="danger">The projects couldn’t be read, so they’re missing: {detail.errors.projects}</Notice>}
 
-      <div className="deck">
+      <div className="deck charts">
         <ScoreCard me={me} all={all} />
         {prices.length > 1 && <PriceCard prices={prices} name={name} tone={scoreTone(me.score, LOCATION_GOOD)} />}
 
@@ -502,7 +503,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
         {listings && <ListingsCard months={months} name={name} />}
         {mix && <WorkCard mix={mix} wide={!listings} />}
         {people && <PeopleCard facts={facts} area={area} span={small} />}
-        {jobs && <JobsCard rates={factSeries(facts, 'unemployment_rate')} area={area} />}
+        {jobs && <JobsCard rates={factSeries(facts, 'unemployment_rate')} area={area} span={small} />}
         {approvals.length > 0 && <ApprovalsCard rows={approvals} area={area} span={small} />}
       </div>
 
