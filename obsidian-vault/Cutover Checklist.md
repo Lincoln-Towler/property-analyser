@@ -21,7 +21,7 @@ The old password is stored in Streamlit Cloud's secrets, so it should be treated
 
 - [ ] Open [Supabase](https://supabase.com/dashboard) → project `property-analyzer` → **Project Settings** → **Database**
 - [ ] Click **Reset database password**, then **Generate a password**, and save it in your password manager
-- [ ] The next morning, check that `/audit` still says everything ran on schedule
+- [ ] The next morning, open the site's health light (top right of any page) and check that every automation ran on schedule
 
 ### 2. Delete the Streamlit app
 

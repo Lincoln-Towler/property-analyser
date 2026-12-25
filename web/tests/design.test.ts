@@ -181,7 +181,8 @@ describe('graphs', () => {
   });
 
   it('uses no chart library, and the browser’s own dialog for panels', () => {
-    // Recharts and Base UI went in December 2026. Every page got lighter for it.
+    // Recharts and Base UI went in December 2026, and with them half the script
+    // each page sends: about 250 kB to 120.
     const { dependencies, devDependencies } = JSON.parse(fs.readFileSync(path.join(web, 'package.json'), 'utf8'));
     expect(Object.keys({ ...dependencies, ...devDependencies }).filter((name) => /chart|d3|visx|base-ui|radix/.test(name))).toEqual([]);
   });

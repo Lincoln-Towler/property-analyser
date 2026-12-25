@@ -47,11 +47,11 @@ Two workflows fill `location_facts`, the long-run figures behind each `/location
 How they work:
 - Every run sends each location's whole history, one save per location. Rows upsert on `(location, metric_name, detail, as_of)`, so a rerun only refreshes values. The ABS and DEWR revise earlier figures, and DEWR asks for its latest release to be used for every period.
 - Nothing is ever deleted, and gaps aren't filled. A source that fails skips that location's figures from it; the step's `missing` says why.
-- **DEWR's file moves every quarter**, so *Find newest DEWR file* reads its address from [DEWR's page](https://www.dewr.gov.au/employment-research/resources/salm-smoothed-lga-datafiles-asgs-2025). If DEWR moves the page itself, `/audit` shows the ABS and DEWR line as late.
+- **DEWR's file moves every quarter**, so *Find newest DEWR file* reads its address from [DEWR's page](https://www.dewr.gov.au/employment-research/resources/salm-smoothed-lga-datafiles-asgs-2025). If DEWR moves the page itself, the site's health check shows the ABS and DEWR line as late.
 - **User agent:** DEWR's site drops requests whose user agent says "axios" (the library behind n8n's HTTP step), and the ABS refuses requests with none. So the ABS and DEWR fetches send `Mozilla/5.0 (property-analyser feed)`.
 - `location_facts` dates each figure at the end of its period (the month's or quarter's last day, 30 June for a financial year, Census night), not the first day like the rule below. See `supabase/migrations/0023_location_pages_tables.sql`.
 - **The locations** are listed once, in `src/code/locations.js`, and both workflows use it: SQM's query, the ABS area and DEWR's code. Port Adelaide is in the City of Port Adelaide Enfield (45890).
-- `/audit` has a line for each: *Location pages: SQM history* is late after 21 days without a new week; *Location pages: ABS and DEWR* after 250 days without a new DEWR quarter.
+- The site's health check (the light at the top of every page) has a line for each: *Location pages: SQM history* is late after 21 days without a new week; *Location pages: ABS and DEWR* after 250 days without a new DEWR quarter.
 
 **Try them without n8n.** This fetches the same public sources, runs the exact code inside the built workflow files, and prints what would be saved. It writes nothing:
 
@@ -66,7 +66,7 @@ node ../../supabase/loaders/location_facts.mjs "Wodonga VIC" --summary   # the h
 1. **Location Data (SQM):** open it in n8n, select all and delete, then **… → Import from File…** and pick `n8n/workflows/Location Data (SQM).json`. Check both Supabase steps show the *Supabase account* credential, then **Save** and **Publish**. It should now have a second row of steps, *Build location facts (SQM)* → *Save to location_facts*, and its *Locations* step gives 44 items. If those steps are missing, it's an older copy of the file.
 2. **Location Facts (ABS, DEWR)** is new: **Create Workflow**, then **… → Import from File…** and pick `n8n/workflows/Location Facts (ABS, DEWR).json`. Check *Save to location_facts* shows the *Supabase account* credential, then **Save** and **Publish**, which turns its schedule on.
 3. **Load everything now** rather than waiting for the schedules: open each workflow and click **Execute workflow**. The SQM one takes about a minute (44 pages, 1.5 seconds apart), the ABS and DEWR one about 20 seconds.
-4. **Check:** in each run, the *Save to location_facts* step should show 11 items. Then `/locations/sydney-nsw` should show Sydney's asking prices and homes for sale, and `/audit` should list both *Location pages* lines as on schedule. The site refreshes within the hour.
+4. **Check:** in each run, the *Save to location_facts* step should show 11 items. Then `/locations/sydney-nsw` should show Sydney's asking prices and homes for sale, and the site's health check (the light at the top of every page) should list both *Location pages* lines as on schedule. The site refreshes within the hour.
 
 ## BTC flag changes apply automatically
 
@@ -89,7 +89,7 @@ Added in December 2026. *Economic Indicators* has a ninth row: *Fetch household 
 2. Click **Execute workflow**. *Save household debt* should show 8 items. If it shows none, open *Fetch household debt (BIS)*:
    - An error in its output (a 503 status, for example) means the BIS's service was down. The next morning's run will try again.
    - If it has the BIS's figures instead, *Parse household debt* turned them down. Its reason, starting "Household debt skipped:", is in the editor's **Logs** panel, not in the step itself. Ask Claude to look.
-3. Household debt on `/indicators` should then have an extra, earlier reading: March 2025, 112.5%. The site refreshes within the hour.
+3. Household debt on the site's Home page should then have an extra, earlier reading: March 2025, 112.5%. Tap its tile to see it. The site refreshes within the hour.
 
 ## Credentials (in n8n only, never in this repo)
 

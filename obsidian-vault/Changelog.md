@@ -1,5 +1,30 @@
 # Changelog
 
+## December 2026 - Frosted glass redesign
+
+### The whole site rebuilt in frosted glass (25 Dec)
+- **Why:** Lincoln asked for "nice graphs, minimal but useful look at first glance and clickable items to draw the more intricate details out", in frosted glass on grey with vibrant colours, and with nothing granular about it.
+- **Four tabs instead of six pages:** Home, Locations, Cycle and Bitcoin, in a bar at the thumb on a phone. Indicators became part of Home. Audit became a small health light at the top of every page. Old links still work.
+- **A look, then a tap.** Each page opens on a number, a word and a graph. Tapping almost anything opens a glass panel with the rest: how the score is made step by step, every indicator, every late-cycle sign, any two locations side by side, each Bitcoin level.
+- **New graphs, drawn by the site itself.** The shading shows the gap between a reading and its target. Drag across one, or use the arrow keys, to read any point.
+- **Shorter on a phone:** the Cycle page went from 12 screens to 4.4, and Bitcoin from 7.3 to 3.3.
+- **Lighter:** each page sends about 120 kB of script instead of 250. The Recharts and Base UI libraries are gone.
+- **No score change.** The scoring engine and its settings are untouched, and the parity tests still pass.
+
+**What reads differently, on purpose:**
+- **One rule for every status,** taken from the scoring engine: On target, Watch, Past warning, or Below target. Before, two pages could word the same reading differently.
+- **The spread between locations** is now the gap between the scores on the page: 45 points, Perth's 90 less Sydney's 45. The old page said 50, from a different formula.
+- **Dates and times** are Adelaide's.
+- **Bitcoin** says at the top when its price is more than a day old, or when a level has drifted from the average it's named after.
+- **The health light** turns amber when a hand-entered figure is due or a publisher is offline, as the ABS is until 4 Jan 2027, and red when an automation stops.
+- **Readings saved twice:** 42, all from February's import. The old page said 64, because it counted SQM repeating the same figure from one week to the next.
+- **The Sahm rule's gauge** turns red past its line of 0.5, the way an indicator does past its warning. It used to have no colour on purpose, so it couldn't pass for a second verdict beside the market's meter.
+- **The count of daily scores saved is gone.** It was read from a list that stops at 180, so it would have been wrong from about 12 January. The date of the newest one is shown instead.
+
+**Checked:** every page and every panel at seven widths from 360 to 1440, and in the iPhone simulator's Safari, which showed two faults Chrome didn't. 1,757 pieces of text measured for contrast there; the faintest is 5.3 to 1, where 4.5 is needed. Not yet checked on a real iPhone.
+
+The rules, with the reasons, are in `web/DESIGN.md`.
+
 ## December 2026 - Late-cycle signs
 
 ### /cycle shows the ABS's signs from a saved copy while its website is offline (24 Dec)

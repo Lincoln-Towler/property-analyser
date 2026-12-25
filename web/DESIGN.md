@@ -1,243 +1,277 @@
 # Property Analyser — Design
 
-The site uses the borderless system from `WeatherApp/DESIGN.md` (adopted there
-in October 2026), adapted to the web in November 2026. The goal is the one
-Lincoln described: full, filled cards and none of the "AI look", meaning no
-outlines on containers, no glow, no gradients and no shouting labels.
+Frosted glass on cool grey, adopted in December 2026. It replaced the borderless
+system the site had used since November.
+
+The brief is Lincoln's (25 Dec 2026): "nice graphs, minimal but useful look at
+first glance and clickable items to draw the more intricate details out. modern,
+minimal, aesthetic, apple style frosted glass, greys background with vibrant
+indicators". And on the first mockup, whose glass had a grain in it: "a little
+more glass like and not graphite like … more modern and sleek as opposed to
+granular".
 
 `tests/design.test.ts` checks most of what follows. If a check fails, fix the
 design, not the check.
 
 ## Principles
 
-1. **Tone separates, lines never do.** Surfaces step up in lightness: canvas,
-   then surface (cards), then tile (things inside cards), then raised (popups).
-   No borders, rings, dividers, shadows or gradients. The one outline on the
-   site is the keyboard focus ring.
-2. **Rows, not tiles.** A value is a label/value row inside a card. Group rows
-   under a heading that sits inside its card. Only use a tile when the thing is
-   a unit of its own, like a location's score in Head to head or a flag
-   category on `/btc`.
-3. **One standout per page.** Each page gets at most one solid status fill: its
-   verdict. On the dashboard that's the meter and the signal chip under it, on
-   `/btc` it's the verdict card, and on `/audit` it's the health chip.
-   Everything else shows status as coloured text. Warnings go inside the card
-   they qualify, not in a block above it. When every status shouts, none of
-   them stands out.
-4. **Hints have to work on a phone.** A `title` tooltip only shows on hover, so
-   phone users never see it. Use `InfoTip` (tap to read) when an explanation
-   adds something the page doesn't already say, and use it sparingly. If every
-   cell in a table needs the same note, put the note in the page intro instead.
-   That's why stale dates on `/locations` are plain text.
-5. **Sentence case and plain words.** Write "Light buy", not "LIGHT_BUY" or
-   "LIGHT BUY". No letter-spaced capitals. Numbers use tabular figures so
-   columns line up.
+1. **One look, then a tap.** A page answers its question at first glance, with a
+   number, a word and a graph. Everything else is one tap away in a glass panel.
+   If you don't need a detail to read the page, it belongs in the panel.
+2. **Smooth glass.** Light comes from straight above and fades on the way down.
+   No grain, no texture, no diagonal streaks.
+3. **Light separates, lines don't.** A card shows itself by its paler top edge,
+   which is gone 64 pixels down. Nothing runs down its sides, because that reads
+   as an outline, and outlines are the "AI look" Lincoln asked to be rid of.
+   There are no rules between rows and no capitals or spaced-out letters.
+4. **Colour means something.** The greys stay quiet so a status can be vibrant.
+   One rule decides each status (below), and the colour always comes with a word.
+5. **Say it once, in plain words, from the data.** Headlines are worked out from
+   the figures, so they can't go out of date. Each indicator has one name.
+   Sentence case, and "Light buy", never "LIGHT_BUY".
+6. **Made for a thumb.** Tabs at the bottom, panels that pull away, and at least
+   44 pixels to press. Nothing depends on hovering.
+7. **Honest graphs.** A real time axis, straight or stepped lines, the target
+   drawn where it is. An illustration says that it is one.
 
-## Tokens
+## The four tabs
 
-They're defined once in `src/app/globals.css` (`@theme`), and charts read them
-from `src/lib/theme.ts`, which a test keeps in sync.
+| Tab | Answers | On the page | In its panels |
+|---|---|---|---|
+| Home `/` | How is the market? | The score, its meter and four pillar gauges. The score since July, the land cycle and Bitcoin. A tile per indicator, the heaviest first and largest. The locations | How the score is made, its history, each pillar, each indicator |
+| Locations `/locations` | Where looks best? | Every asking price on one graph, and the list, ranked by whichever measure you pick | Any two side by side, each location at a glance |
+| Cycle `/cycle` | Where are we in the 18.6 years? | The wave, the order things topped out in, and the late-cycle signs in four groups | Each sign with its history, the phases, last time |
+| Bitcoin `/btc` | What does the signal say? | The price over its averages and bands, how firmly the band holds, how the score is made, the flags, the videos | Every price level, each group of flags, each video, what changed |
 
-| Token | Value | Use |
+Each location also has its own page (`/locations/wodonga-vic`). The header's
+light says whether the data feeds are healthy, on every page, and opens the full
+check. `/indicators` and `/audit` are gone, and their old links still land in the
+right panel (`next.config.ts`).
+
+## Glass
+
+From back to front:
+
+- **The sky** (`.sky`): cool grey, lit from above the window and faintly from
+  below it. It stays put while the page scrolls.
+- **Cards** (`.card`): white at 16.5% along the top, down to 6%, with a lit rim
+  that fades out by 64 pixels and a soft lens inside. **They don't blur anything.**
+  Blurring dozens of cards as they scroll is hard work for a phone, and there's
+  nothing behind them but smooth sky, so it wouldn't show.
+- **Floating glass** (`.floating`: the tabs, the health light, a graph's tooltip):
+  a live blur, because the page moves behind it. The header softens the page as
+  it slides under.
+- **The panel** (`.panel`): the deepest blur, 48 pixels, over a dimmed page.
+
+Two things sit in the glass: a **well** (black at 27%) is sunk into it, for tracks
+and fact boxes, and a **chip** (white at 13%) is raised out of it, for buttons and
+the selected tab. A chip is only 1.5 to 1 against a card, so a button never relies
+on its shape alone: it always has words, an arrow or both.
+
+The values are variables at the top of `app/glass.css`: `--sky`, `--glass`,
+`--rim`, `--lens`, `--float` and `--sheet`. **Lighter glass means fainter text**,
+so measure again if you raise any of them (see Contrast).
+
+## Colour
+
+Every value lives once, in `app/globals.css` (`@theme`). Code names a colour and
+never spells it: `paint('buy')` in `lib/theme.ts` gives `var(--color-buy)`.
+
+| Token | Value | For |
 |---|---|---|
-| canvas | `#0b0e13` | page background |
-| surface | `#171a1e` | cards |
-| tile | `#24272a` | inside a card: open rows, the price marker, selects |
-| raised | `#313437` | popups |
-| primary | `#f2f5f7` | headings and values |
-| secondary | white at 62% | labels and body text |
-| tertiary | white at 48% | captions and units |
-| ink | `#0b0e13` | text on a solid status fill |
-| accent | `#7aa6f0` | links, chart lines, focus ring |
-| avg | `#ab97e6` | the BTC 200-week average line and its value |
-| realized | `#de85b0` | the BTC realized price line and its value |
+| primary | `#f6f7f9` | figures, names, headings |
+| secondary | the same at 84% | sentences |
+| tertiary | the same at 72% | notes, units, axis labels |
+| ink | `#111417` | text on a solid colour |
+| danger | `#ff6257` | past its warning line; Wait |
+| danger-fill | `#ff554a` | the same red for large shapes, where the lighter one looks washed out |
+| reduce | `#ff9326` | Caution |
+| caution | `#ffb928` | Watch; Hold |
+| light-buy | `#e3dc3a` | Moderate buy; Light buy |
+| buy | `#93e05a` | Buy |
+| go | `#32d65c` | On target; Strong buy |
+| max-buy | `#22e0a8` | Bitcoin's strongest signal |
+| steel | `#c9ced8` | a line with no status, such as a sign still at its high |
+| avg, realized | `#b9a2ff`, `#ff8fc4` | Bitcoin's 200-week average and realized price. avg is also the second line in a pair |
+| accent | `#5fe0d0` | keyboard focus, and nothing else |
 
-Each step from canvas to raised adds 0.052 OKLab lightness, so every step
-looks the same size.
+### Status
 
-The status colours run from sell to maximum buy: danger `#e96660`, reduce
-`#e08850`, caution `#e0a847`, light-buy `#c8bc55`, buy `#8fc060`, go
-`#47c280`, max-buy `#3fd0a6`. Charts read them as hex from `STATUS_HEX` in
-`lib/theme.ts`.
+`readingStatus` in `lib/scoring/ui-helpers.ts` is the one rule, used everywhere.
+It asks the scoring engine's own classifier, so a page can't disagree with the
+score:
 
-avg and realized were added in December 2026 so the BTC chart's three lines
-can be told apart. They share the accent's OKLCH lightness (0.72), so no line
-shouts over another.
+- **On target** (go), **Watch** (caution) or **Past warning** (danger).
+- **Below target** (danger) when the engine marks a reading down but it hasn't
+  reached its warning line yet.
 
-### Measured contrast
+The late-cycle signs have no target. They're steel at their high and orange once
+they've come off it. A yield curve or the Sahm rule turns red only past the line
+that matters: zero, or 0.5.
 
-- Ink on every status fill is at least 6:1 (ink on danger, the lowest, is 6.01:1).
-- Every status colour as text is at least 4.5:1 on a card and on a tile.
-  Danger was `#de5c57` until 18 Nov 2026 and read only 4.13:1 on a tile, the
-  background of an open row. It was lightened in OKLCH (L 0.64 → 0.67, same hue
-  and chroma) to 4.67:1.
-- Secondary and tertiary text are at least 4.5:1 on a tile.
-- The chart-line colours work as text too: accent 7.10:1 on a card and 6.11:1
-  on a tile, avg 6.90:1 and 5.93:1, realized 6.72:1 and 5.78:1.
-- On raised (popups): primary is 11.44:1 and secondary 5.90:1, but tertiary is
-  only 4.18:1. So popups use secondary text.
-- **Tone alone can't mark a control.** A tile is only 1.16:1 against a card,
-  well under the 3:1 that WCAG 1.4.11 asks of a control's edge. That's the
-  same reason the glass style fails elsewhere (see the top-level `CLAUDE.md`).
-  So a control has to say what it is through its text: a label, a chevron, an
-  underline. The select in Head to head has a label above and a chevron. The
-  `InfoTip` triggers have a dotted underline.
+### Contrast
+
+Measured on the finished pages, not worked out from the tokens, because
+see-through glass is as pale as whatever is behind it.
+
+| Where | Lowest found | Needed |
+|---|---|---|
+| Phone, in Safari: every kind of page and 11 panels, 1,757 pieces of text | 5.3 to 1 | 4.5 |
+| Desktop, 1440 to 2560 wide: the meter's "40", in the meter's own glow | 4.7 to 1 | 4.5 |
+| Desktop panels | 6.5 to 1 | 4.5 |
+| Graph lines: red, at the top of a graph just under the header | 3.1 to 1 | 3 |
+| Dark text on a solid colour: on red | 5.8 to 1 | 4.5 |
+
+The palest glass found under each kind of text is pinned in `design.test.ts`.
+
+**To measure again:** list every piece of text with its box and colour, hide the
+text, take a full-size PNG, and compare each colour with what's behind it (the
+darkest tenth, the middle and the palest tenth of the pixels in its box). Scroll
+so that cards pass just under the header, where the glass is palest, and try a
+very wide window. A shrunken or JPEG screenshot smears bright shapes into the
+background and reads too low.
+
+**What it caught:** the sky's light was once sized by the window's width. On a
+2560-pixel window it reached down behind the cards, and the meter's numbers fell
+to 3.4 to 1. Both lights now stop at a share of the window's height.
 
 ## Type
 
-The system font stack (SF Pro on Apple devices). Sizes in use:
+The system font: SF Pro on Apple devices. Figures are tabular, so columns line up.
 
-- **56px light:** the dashboard score, the page's one big number.
-- **40px light:** the cycle year.
-- **15px semibold:** card headings (`SectionTitle`).
-- **13–14px:** rows and status text.
-- **11–12px:** captions, axis labels and popups.
+| Computer | Phone | For |
+|---|---|---|
+| 76–112px | 84px | the market score |
+| 52px | 46px | the big figure in a panel |
+| 46px | 42px | the figure on the two heaviest indicators' tiles |
+| 34px | 28px | a card's figure |
+| 40px | 31px | page titles |
+| 26px | 24px | section headings |
+| 15–16px | the same | sentences, rows, card headings |
+| 13–14px | the same | notes, units, axis labels. Nothing is smaller than 13 |
 
-## Components (`src/components/`)
+The classes are in `app/glass.css`. In a component, use `.big`, `.unit` and `.note`
+rather than one-off sizes.
 
-- **`ui.tsx`:** `Card`, `PageHeader`, `SectionTitle`, `Row`, `Bar` (a thin
-  0–100 bar), `Fill` (the solid verdict chip), `Notice` (a solid block, kept
-  for error states), `StatusText`, `StaleDate` and `DataStamp`. These are
-  server-safe, with no hooks and no Base UI.
-- **`ScoreGauge.tsx`:** the market meter, which Lincoln asked to bring back on
-  18 Nov 2026. It's a half dial with the six signal bands, separated by small
-  gaps. The band holding the score is lit and the rest are dimmed to 28%. It
-  has tick marks, with the band boundaries labelled outside the arc so the
-  needle never covers them. A wide needle has a blunt tip and a short tail. A
-  faint trail runs back to the score 30 days ago. The numbers sit under the
-  dial in HTML: the score, the chip, the 30-day change and the distance to the
-  bands either side. The needle sweeps up from zero with a small overshoot,
-  then the band lights up. It's pure CSS, off for reduced motion, and adds no
-  JavaScript.
-- **`BtcWhy.tsx`:** the two graphics in the BTC "Why" card, plain HTML bars
-  with no JavaScript. One shows the price in the band that set the score,
-  inside the range the band holds in. The other shows the band score, what the
-  flags took off (faded red) or added (faded green), and the score. A row
-  under each bar repeats its numbers, with a small square in the bar's colour
-  as its key. A status colour may fill a bar like this, because it is a mark
-  in a graphic with no text on it (`signalBarClass`); it is not a second
-  verdict.
-- **Location pages** (`/locations/[slug]`) follow the same pattern. The one
-  solid verdict is the "Market now" block, filled with the score's tone.
-  - **`LocationScoreBuild.tsx`:** one bar from 0 to 100, like `BtcWhy`. The
-    starting 50 is primary at 25%, each reading's points are go, and anything
-    a reading took off is faded danger. A row per reading gives its value, its
-    date when it's old, its points and what the next band up would give
-    ("Over 5% gives +10").
-  - **`EmpiricalChecklist.tsx`:** nine tiles spelling EMPIRICAL. Each letter
-    is coloured by its result (go for pass, danger for fail, tertiary while
-    waiting) with a small mark under it, and screen readers hear "Economy:
-    Pass". The letter carries the colour because a tile's tone alone can't
-    mark anything (see Measured contrast). A row per test gives the finding,
-    the rule and the source. On wider screens the rows run in two columns,
-    read downwards, so the letters stay in order.
-  - **`LocationHistory.tsx`:** the page's charts. Asking prices since 2009,
-    with the worst fall shaded in danger at 8% and named above it.
-    Unemployment. Homes for sale stacked by how long they've been listed:
-    accent shades under 90 days, warn shades over, with the latest counts as
-    the key. Non-residential approvals as labelled bars.
-- **Late-cycle signs** (`/cycle`, `CycleSigns.tsx`) are context, not
-  verdicts, so they use no status colour. The page's one solid fill stays
-  where it was.
-  - **`OrderOfTops.tsx`:** two timelines drawn in plain SVG and HTML, with no
-    chart library. Last time's tops (2005–08) are secondary dots joined by a
-    dashed cascade. This cycle's rows run from the high since 2009 (an accent
-    dot) to the latest reading (a ring in primary), with the fall from the
-    high on the right. The dots sit at percentages along the track, so the
-    text keeps its size at any width. On a phone the side columns narrow,
-    dates shorten to "Jul '05" and every other year is named.
-  - **`SignChart.tsx`:** the long-run charts. Past land-cycle peaks are shaded
-    at 8% and named in the gutter. Turning points are ringed in primary, with
-    their labels haloed in the card's colour. A dot and value mark where each
-    line ends, and a second line is in avg. Commodity prices use a log axis,
-    in four small charts. The yield curves fill their inverted spells below
-    zero in accent at 35%, stronger than the 8% peak shading because it's
-    the reading itself, and with no status colour, since an inversion is a
-    sign to read, not a verdict. Australia's and the US's sit side by side
-    and stack on a phone.
-  - **Bar strip:** a yearly figure can carry thin accent bars underneath, on
-    the same time axis, such as each year's change in land value. The strip
-    then carries the year ticks, and the peak shading runs through it, so the
-    falls after each peak line up with it. Its range is fitted to the nearest
-    5%, so small falls still show.
-  - Peak rings are labelled with the value alone, as the shading above names
-    the period, which keeps labels short enough to clear it on a phone. A
-    peak is shaded only when at least half of it is on the chart.
-  - **`SahmGauge.tsx`:** a half-circle in plain SVG from 0 to 1.5 points:
-    accent from 0 to the reading on a track in the raised tone, the rule's
-    0.5 line as a primary tick, and a primary needle. No status colours, so
-    it can't read as a second verdict beside the dashboard's meter. A small
-    chart of the reading since 1979 sits beside it, with 0.5 dashed across,
-    and the two stack on a phone.
-  - Each sign shows its latest reading as a 28px figure, its publisher as a
-    link and "What happened last time" as a tap-to-read hint. A source that
-    can't be read says so in place of its chart.
-- **`InfoTip.tsx`:** a tap-to-read explanation, built on Base UI's Popover. The
-  trigger has a dotted underline, and the popup sits on raised with secondary
-  text and a width capped to fit a phone. It closes on Escape or an outside
-  tap and returns focus to the trigger.
-- **Charts (Recharts):** no axis lines, a faint grid (white at 7%), the line in
-  accent or primary, and target or signal zones filled at 8% with their names
-  in the gutter.
-- **The BTC chart** is the richest chart on the site:
-  - Each band of the ladder is tinted at 8% in the signal it gives with today's
-    flags, and the band that set the score at 18%. A key under the chart names
-    the colours. There's no grid, because the tints and level lines already
-    mark the prices.
-  - Level lines take their band's colour: dotted, or dashed and stronger for
-    the score's band. Their labels sit in the right-hand gutter, spread at
-    least 12.5px apart (`spreadLabels`), with a short leader where a label had
-    to move.
-  - Three lines: price in accent (solid), the 200-week average in avg
-    (dashed) and the realized price in realized (dotted). The legend above the
-    chart gives today's value of each, and a dot marks where each line ends.
-    The 200-week average is also labelled at its end, with a halo in the
-    card's colour so it reads where the price line passes behind it.
-  - 400px tall on a computer and 304px on a phone.
-- **Link tiles** ("Useful links" on /btc): a tile with the link's name, the
-  site it goes to and an accent ↗. The arrow and the site's name are what mark
-  it as a link out, since a tile's tone alone can't (see Measured contrast).
-  On hover it rises one tone to raised, so its small text is secondary, not
-  tertiary, which reads only 4.18:1 there. The links live in
-  `src/lib/useful-links.ts`, and a test keeps every address on https.
-- **Nav:** the only see-through surface, canvas at 80% with blur, so content
-  can be seen scrolling under it.
+## Layout
 
-## Libraries
+A `.deck` is 12 columns with 14-pixel gaps, on a page up to 1,272 wide.
 
-These follow the lessons of *UI Libraries for Claude Code (Ban the AI Look)*:
-let a library handle behaviour and accessibility, and apply your own look on
-top.
+| Width | What changes |
+|---|---|
+| over 1180 | the whole hero in one row |
+| up to 1180 | the pillar gauges move below the meter |
+| up to 1020 | small tiles two by two, a location's graphs in pairs, an odd one out full width |
+| up to 760 | a phone: tabs at the bottom, panels become sheets, small tiles two by two with short names (`.short` and `.full`) |
+| up to 374 | half-width tiles use 25px figures, so six digits clear the number beside them |
 
-- **Base UI (`@base-ui/react`, pinned to 1.9.0)** is the foundation for
-  anything that has behaviour: popovers, menus, dialogs, selects and tabs. It's
-  unstyled, so it takes these tokens with nothing to undo. Don't hand-build
-  focus trapping, outside-click handling or positioning.
-- **Import Base UI only in the client components that use it.** If a shared
-  file like `ui.tsx` imports it, every page that imports that file loads it.
-  Measured: `/audit` went from 102 kB to 142 kB first-load JS when `ui.tsx`
-  imported `InfoTip`.
-- **Not shadcn/ui.** Its default look (borders, rings, shadows) is exactly what
-  this system removes. Base UI gives the same behaviour without that look.
-- **Specialist libraries were considered and skipped.** The site is read-only
-  and cached hourly, so none of them has a job to do yet:
-  - Sonner (toasts): there's nothing to confirm.
-  - Vaul (drawers): there's nothing to open.
-  - cmdk (command palette): six pages don't need one.
-  - NumberFlow (animated numbers): numbers don't change while a page is open.
+After any layout change, look at 360, 390, 700, 800, 1060 and 1320. A rule for
+tablets once squeezed the location pages into two columns on phones.
 
-  Revisit them only if the site gains the problem they solve.
-- **When asking Claude for UI work,** name the library and part ("use Base UI's
-  Popover") and point at this file.
+## Panels
 
-## Don'ts
+One `<dialog>` for the whole site sits in the layout (`Panels.tsx`). A page puts
+`<Panel id="history" title="…">` anywhere, and
+`<PanelLink to="history" className="card">` opens it.
 
-These are all things that were removed.
+- **The address holds which panel is open** (`/#interest_rate`). So the phone's
+  back button closes it, it can be bookmarked, and one panel can open another,
+  with a way back.
+- **It grows out of the card you tapped** (a View Transition). With no card to grow
+  from, it fades in, or slides up on a phone. There it's a sheet: pull it down to
+  throw it away.
+- **It's the browser's own dialog,** which handles focus, Escape and the page
+  behind, so there's no library to load.
+- **Its content isn't drawn until it's open,** so a page with 15 panels is no slower
+  to show. It does travel with the page, so keep an eye on the size: Home is 63 kB
+  zipped, Cycle 100.
 
-- Border, ring, divide and shadow classes, and gradient backgrounds.
-- Tinted washes behind content, like `bg-red-500/10`. Use a solid fill or
-  coloured text.
-- Solid chips on every row. One verdict per page.
-- `title` tooltips.
-- All-caps or letter-spaced labels.
-- Raw Tailwind palette colours like `text-green-400`. Use the tokens.
+Two traps, both met:
+
+- Only add to the history through `history.pushState` and `replaceState`, with a
+  fresh object. Next.js keeps its own notes in `history.state` and reloads the page
+  if they're missing.
+- A View Transition waits for the browser to draw another frame. When none came,
+  the panel never opened. It now goes without the effect after 250 milliseconds.
+
+## Graphs
+
+They're our own SVG (`components/charts/`), on geometry tested in
+`lib/chart.ts`. They're drawn on the server, so they're there before any script
+is, and in percentages, so nothing moves as the page loads.
+
+- **`Spark`:** the small line in a tile. No axes, no script.
+- **`Plot`:** the full graph in a panel. Drag across it, or use the arrow keys, to
+  read any point. `RangedPlot` adds a choice of how far back.
+- **`Columns`:** amounts that belong to a period, stacked when they have parts.
+- **`Dial`:** the market meter: a half dial, a wide needle, the current band lit
+  and glowing. `SahmDial` is the same gauge for the Sahm rule.
+- **`Wave`:** the shape of a land cycle, with this year on it. It says it's an
+  illustration.
+
+The rules:
+
+- **The shading shows the gap** between the line and its target, or the line it
+  shouldn't cross. That gap is what the status is about. With neither, the shading
+  just fades out.
+- The target is a green zone. The warning is a dashed red line, named by what the
+  settings call it: warning, danger, oversupply.
+- A line coloured by its value (the score, Bitcoin) changes colour where it crosses
+  into the next band.
+- Lines are 2 to 3 pixels, thinner only for the faint ones kept for company. The
+  grid is a hairline.
+- Labels go where there's room, clear of the line (`placeLabel`), at phone width as
+  well.
+- One vertical axis, always. Two measures get two graphs.
+- An indicator's, a sign's and Bitcoin's readings are also listed under their graph,
+  folded away (`Figures`).
+
+## Components
+
+- **`ui.tsx`:** the pieces every page is built from, with no script: `PanelLink`,
+  `Status`, `PageTitle`, `SectionHead`, `CardHead`, `Big`, `Meter`, `ScoreSteps`,
+  `Facts`, `Pairs`, `Fold`, `Figures`, `Notice`, `Source`, `StaleDate` and
+  `Colophon`.
+- **Panels:** `ScorePanels`, `IndicatorPanel`, `LocationPanel`, `SignPanel` and
+  `BtcPanels`.
+- **`DataHealth`:** the header's light and the check behind it.
+- **`PlaceRanking`** and **`HeadToHead`:** the locations list and any two compared.
+- **`LevelLadder`:** Bitcoin's price levels, with today's price among them.
+- **`Letters`:** the nine EMPIRICAL tests.
+- **`TabBar`, `GlassLight`:** the tabs, and the light that follows a mouse.
+
+`Notice` is a solid block of colour. Keep it for something broken or missing. A
+page never uses one for ordinary news.
+
+## Safari
+
+The phone this is for is an iPhone, and Safari has its own ways:
+
+- **A gradient on a line goes astray** once the page has scrolled, if the line's
+  width doesn't scale. The score's line turned red. `BandedLine` draws the line once
+  per colour, each cut to its own stripe. Never give a line a gradient `stroke`.
+- **It paints the strip behind the clock with the page's flat background colour**
+  and ignores everything else. So `html` has a flat colour, matching the top of the
+  sky.
+- **It cuts fixed backgrounds off at its toolbar,** but lets the page itself carry
+  on behind. So `body::before` paints the page too, in the shade at the foot of the
+  sky.
+
+## Preferences
+
+- **Less motion:** nothing moves. A stylesheet can't stop motion started by code, so
+  that asks `isCalm()` first.
+- **Less transparency:** the floating glass and the panels turn solid.
+- **Keyboard:** everything that can be tapped can be reached with Tab, with a bright
+  ring. Focus goes into a panel and comes back to what opened it.
+
+## Things that were tried and removed
+
+- Grain, a silver version, a diagonal light edge, a streak across the background.
+- A glow behind the meter that turned it muddy brown.
+- Labels sitting on the lines they name, and names cut off on small phones.
+- `title` tooltips, which never show on a phone.
+- A warning line drawn below a graph that didn't reach it. A tile now draws it only
+  when it's in view, and the panel always does.
+- Recharts and Base UI. The site needs neither, and without them each page sends
+  half the script it did: about 120 kB instead of 250.
