@@ -918,6 +918,23 @@ a.row:active {
 .fold[open] > summary::before {
   transform: translateY(-2px) rotate(45deg);
 }
+.fold > p {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-secondary);
+}
+.fold > h4 {
+  margin-top: 18px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.fold > .pairs {
+  margin-top: 8px;
+}
+.fold > .pairs + p {
+  margin-top: 16px;
+}
 
 /* A status message across the page, for when something is broken. */
 .notice {
@@ -1013,6 +1030,10 @@ dialog::backdrop {
 }
 .panel-body > :is(.plot, .facts, .figures, .rows, .pairs, .segments, .fold, .push, .deck, .steps, .stack, .log) {
   margin-top: 18px;
+}
+/* In a panel, a row's words line up with the text above. Its highlight sits outside. */
+.panel-body .row {
+  margin: 0 -12px;
 }
 
 /* A long panel fades where it scrolls under its heading, and at the foot while
@@ -1352,9 +1373,10 @@ main > .card {
     display: inline;
   }
 
-  .row {
+  .row,
+  .panel-body .row {
     min-height: 58px;
-    margin: 0 -4px;
+    margin: 0 -6px;
     padding: 6px;
   }
   .home-row {

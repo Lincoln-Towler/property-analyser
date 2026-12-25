@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
+import { DataHealth } from '@/components/DataHealth';
 import { GlassLight } from '@/components/GlassLight';
 import { PanelRoot } from '@/components/Panels';
 import { TabBar } from '@/components/TabBar';
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               Property Analyser
             </Link>
             <TabBar />
+            <DataHealth />
           </header>
           <main className="wrap">{children}</main>
         </PanelRoot>

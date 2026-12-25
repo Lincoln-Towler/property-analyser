@@ -1,12 +1,26 @@
 // Display formatting shared by every page, so dates, money and indicator
 // values read the same everywhere. Pure functions — safe in server and
 // client components. Dates are parsed from their ISO parts rather than via
-// Date objects so a 'YYYY-MM-DD' never shifts a day across time zones.
+// Date objects so a 'YYYY-MM-DD' never shifts a day across time zones. A full
+// timestamp is shown as the day it was in Adelaide.
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+const ADELAIDE = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Adelaide', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** The day it was in Adelaide, as 'YYYY-MM-DD'. The morning's Bitcoin reading is
+ *  stored as '2026-12-24T19:31:08+00:00', which is 25 Dec there. A plain date is
+ *  already a day, so it's left alone. */
+export function adelaideDay(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}[T ]\d/.test(iso)) return iso;
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  const parts = Object.fromEntries(ADELAIDE.formatToParts(at).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 function isoParts(iso: string): [number, number, number] | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(adelaideDay(iso));
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }
 

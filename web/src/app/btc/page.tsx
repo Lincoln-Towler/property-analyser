@@ -146,8 +146,8 @@ export default async function BtcPage() {
   const notes = signalNotes({ latest, levels, flagTotal, avg200w: indicators?.avg200w ?? null });
 
   const watched = videos.filter((v) => v.status === 'analysed').slice(0, 3);
-  const firstDay = daily[0].date;
-  const since = `Since ${monthName(firstDay)}${firstDay.slice(0, 4) === latest.logged_at.slice(0, 4) ? '' : ` ${firstDay.slice(0, 4)}`}`;
+  const [firstDay, lastDay] = [daily[0].date, daily[daily.length - 1].date];
+  const since = `Since ${monthName(firstDay)}${firstDay.slice(0, 4) === lastDay.slice(0, 4) ? '' : ` ${firstDay.slice(0, 4)}`}`;
   // The colours on the price line, lowest first, for its key.
   const colours = steps.map((s) => paint(s.tone));
 

@@ -1,6 +1,7 @@
-// Pure logic behind the "Automation health" panel on /audit. Nothing checks the
-// feeds by hand any more, and they once died unnoticed for months, so the site
-// has to say when one stops. Display only: nothing here touches the score.
+// Pure logic behind the health light in the header and the panel it opens. Nothing
+// checks the feeds by hand any more, and they once died unnoticed for months, so
+// the site has to say when one stops. health-view.ts puts what's found here into
+// words. Display only: nothing here touches the score.
 
 import { INDICATORS_CONFIG } from './scoring/config';
 import type { PropertyPoint, SeriesMap } from './scoring/engine';
@@ -58,9 +59,11 @@ export interface LocationFactsDates {
   error?: string;
 }
 
-/** A source the site reads from its publisher itself, rather than through an
- *  n8n feed: the late-cycle signs on /cycle (lib/cycle-signs.ts). */
+/** A file the site reads from its publisher itself, rather than through an n8n
+ *  feed: the late-cycle signs on /cycle (lib/cycle-signs.ts). */
 export interface SiteSource {
+  /** As a sentence starts: 'The ABS'. */
+  publisher: string;
   name: string;
   /** The newest reading in the publisher's file; null when it couldn't be read. */
   latest: string | null;
@@ -76,20 +79,23 @@ export interface JobHealth {
   ok: boolean;
 }
 
+export type SourceHealth = Omit<JobHealth, 'schedule'> & { publisher: string };
+
 export interface LateIndicator {
   indicator: string;
-  displayName: string;
   latest: string | null;
   ageDays: number | null;
   manual: boolean;
 }
 
 export interface FeedHealth {
+  /** The n8n workflows, and the site's own daily score. */
   jobs: JobHealth[];
+  /** The files the site reads from their publishers. */
+  sources: SourceHealth[];
   late: LateIndicator[];
   failedVideos: { title: string; attempts: number }[];
-  failedChanges: { flag_key: string; note: string | null }[];
-  healthy: boolean;
+  failedChanges: { flag: string; note: string | null }[];
 }
 
 function ageInDays(iso: string | null | undefined, now: Date): number | null {
@@ -104,10 +110,13 @@ function newest(dates: (string | null | undefined)[]): string | null {
   return known.length ? known[known.length - 1] : null;
 }
 
-function job(name: string, schedule: string, latest: string | null, limitDays: number, now: Date): JobHealth {
+function check(name: string, latest: string | null, limitDays: number, now: Date): Omit<JobHealth, 'schedule'> {
   const ageDays = ageInDays(latest, now);
-  return { name, schedule, latest, ageDays, ok: ageDays !== null && ageDays <= limitDays };
+  return { name, latest, ageDays, ok: ageDays !== null && ageDays <= limitDays };
 }
+
+/** The two feeds into location_facts. */
+export const LOCATION_PAGE_JOBS = ['Location pages: SQM history', 'Location pages: ABS and DEWR'] as const;
 
 export function buildFeedHealth(input: {
   series: SeriesMap;
@@ -123,24 +132,26 @@ export function buildFeedHealth(input: {
   const { series, propertyData, scoreHistory, btc, locationFacts, siteSources = [], now } = input;
   const latestOf = (name: string) => newest((series[name] ?? []).map((p) => p.date));
 
+  const job = (name: string, schedule: string, latest: string | null, limitDays: number): JobHealth => ({ ...check(name, latest, limitDays, now), schedule });
   // The cash rate is saved with the date of each run, so it shows the workflow itself ran
   const jobs: JobHealth[] = [
-    job('Economic indicators', 'Daily 7:00am', latestOf('interest_rate'), 9, now),
-    job('Location data (SQM)', 'Mondays 7:15am', newest(propertyData.filter((p) => p.metric_name === 'median_price').map((p) => p.date)), 21, now),
+    job('Economic indicators', 'Daily at 7 am', latestOf('interest_rate'), 9),
+    job('Location data (SQM)', 'Mondays at 7:15 am', newest(propertyData.filter((p) => p.metric_name === 'median_price').map((p) => p.date)), 21),
   ];
   if (locationFacts) {
     // The location pages' long-run figures (location_facts). The Monday run saves
     // a new week of SQM asking prices each time, which shows it's still saving;
     // the monthly run is only as fresh as DEWR's latest quarter.
-    jobs.push(job('Location pages: SQM history', 'Mondays 7:15am', locationFacts.sqm, 21, now));
-    jobs.push(job('Location pages: ABS and DEWR', '1st of each month', locationFacts.dewr, DEWR_MAX_AGE_DAYS, now));
+    const [sqm, dewr] = LOCATION_PAGE_JOBS;
+    jobs.push(job(sqm, 'Mondays at 7:15 am', locationFacts.sqm, 21));
+    jobs.push(job(dewr, '1st of each month. The date is DEWR’s newest quarter, which comes out months later.', locationFacts.dewr, DEWR_MAX_AGE_DAYS));
   }
-  jobs.push(job('Daily score snapshot', 'Daily', newest(scoreHistory.map((s) => s.score_date)), 2, now));
+  jobs.push(job('Daily score', 'Each morning', newest(scoreHistory.map((s) => s.score_date)), 2));
   if (btc) {
-    jobs.push(job('Cowen videos to BTC flags', 'Daily 8:30am', newest(btc.videos.map((v) => v.published_at)), 10, now));
-    jobs.push(job('BTC signal', 'Daily', btc.latest?.logged_at ?? null, 2, now));
+    jobs.push(job('Bitcoin signal', 'Each morning', btc.latest?.logged_at ?? null, 2));
+    jobs.push(job('Cowen’s videos to Bitcoin flags', 'Daily at 8:30 am. The date is his newest video.', newest(btc.videos.map((v) => v.published_at)), 10));
   }
-  for (const s of siteSources) jobs.push(job(s.name, 'Read daily by the site', s.latest, s.limitDays, now));
+  const sources = siteSources.map((s) => ({ ...check(s.name, s.latest, s.limitDays, now), publisher: s.publisher }));
 
   const late: LateIndicator[] = [];
   for (const [indicator, config] of Object.entries(INDICATORS_CONFIG)) {
@@ -148,7 +159,7 @@ export function buildFeedHealth(input: {
     const latest = latestOf(indicator);
     const ageDays = ageInDays(latest, now);
     if (latest === null || ageDays === null || ageDays > maxAgeDays(indicator, latest)) {
-      late.push({ indicator, displayName: config.display_name, latest, ageDays, manual: MANUAL_INDICATORS.has(indicator) });
+      late.push({ indicator, latest, ageDays, manual: MANUAL_INDICATORS.has(indicator) });
     }
   }
 
@@ -157,17 +168,7 @@ export function buildFeedHealth(input: {
     .map((v) => ({ title: v.title, attempts: v.attempts }));
   const failedChanges = (btc?.changes ?? [])
     .filter((c) => c.status === 'failed')
-    .map((c) => ({ flag_key: c.flag_key, note: c.apply_note }));
+    .map((c) => ({ flag: c.flag_label ?? c.flag_key, note: c.apply_note }));
 
-  return {
-    jobs,
-    late,
-    failedVideos,
-    failedChanges,
-    healthy:
-      jobs.every((j) => j.ok) &&
-      late.every((l) => l.manual) &&
-      failedVideos.length === 0 &&
-      failedChanges.length === 0,
-  };
+  return { jobs, sources, late, failedVideos, failedChanges };
 }

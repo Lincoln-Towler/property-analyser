@@ -203,7 +203,7 @@ export const getLocationsOverview = cache(async (): Promise<LocationsOverview | 
   };
 });
 
-/** The newest figure from each feed into location_facts, for /audit: SQM's
+/** The newest figure from each feed into location_facts, for the health check: SQM's
  *  asking-price history (Mondays) and DEWR's labour figures (monthly). One row
  *  each, so the 1,000-row limit doesn't apply. Null when Supabase isn't set up. */
 export const getLocationFactsDates = cache(async (): Promise<LocationFactsDates | null> => {
