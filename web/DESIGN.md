@@ -277,7 +277,9 @@ The rules:
   `lib/score-moves.ts`, which compares what each day's snapshot saved about itself.
 - **`LevelLadder`:** Bitcoin's price levels, with today's price among them.
 - **`Letters`:** the nine EMPIRICAL tests.
-- **`TabBar`, `GlassLight`:** the tabs, and the light that follows a mouse.
+- **`TabBar`, `GlassLight`:** the tabs, and the light that follows a mouse. Tapping
+  the tab you're on goes back to the top, as in an iPhone app: that's `NavLink`, in
+  `TabBar.tsx`, since Next.js stopped doing it in version 16.
 - **The icon:** `app/icon.svg`, the meter at rest. `apple-icon.png`, `favicon.ico` and
   the two in `public/` are pictures of it, so draw them again if it changes. Its
   colours are tokens spelt out, because an icon can't read the stylesheet, and a
@@ -317,10 +319,11 @@ in twice. Two things have caused it:
   it `/`. So the server left the Home tab unlit, the browser lit it, and Home was
   drawn twice on every visit. A build on your own computer never does this. Ask
   `isCurrentTab` (`lib/tabs.ts`), and after a deploy, check the live page too.
-- **A fault in the React that Next.js 15 carries.** When part of a page arrives a
-  moment late, React can lose its place. It's rare on the live site. On the dev
-  server it's common when the computer is busy: a red "1 Issue" badge that says
-  "Hydration failed". If it goes away on a reload, it's this. Next.js 16 has the fix.
+- **A fault in the React that Next.js 15 carried,** gone since the site moved to 16.
+  When part of a page arrived a moment late, React could lose its place. Holding
+  pages back part-way on purpose set it off in 97 of 936 loads on 15 and none of
+  1,090 on 16. So if the dev server shows a red "Hydration failed" badge now, the
+  server and the browser really do disagree about something.
 
 ## Preferences
 
@@ -342,5 +345,5 @@ in twice. Two things have caused it:
 - Eleven lines on the Locations graph with only one of them named.
 - A warning line drawn below a graph that didn't reach it. A tile now draws it only
   when it's in view, and the panel always does.
-- Recharts and Base UI. The site needs neither, and without them each page sends
-  half the script it did: about 120 kB instead of 250.
+- Recharts and Base UI. The site needs neither, and dropping them halved the script
+  each page sends, from about 250 kB to 120. Next.js 16 then added about 30.
