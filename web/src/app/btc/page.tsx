@@ -143,7 +143,8 @@ export default async function BtcPage() {
   const averages = indicators ? indicatorsOnDates(indicators.series, daily.map((d) => d.date)) : [];
   const line = (key: 'avg200w' | 'realized') => toPoints(daily.flatMap((d, i) => (averages[i]?.[key] == null ? [] : [{ date: d.date, value: averages[i][key]! }])));
   const [average, realized] = [line('avg200w'), line('realized')];
-  const notes = signalNotes({ latest, levels, flagTotal, avg200w: indicators?.avg200w ?? null });
+  const live = indicators && { '200w_avg': indicators.avg200w, realized_price: indicators.realized };
+  const notes = signalNotes({ latest, levels, flagTotal, live, now: new Date() });
 
   const watched = videos.filter((v) => v.status === 'analysed').slice(0, 3);
   const [firstDay, lastDay] = [daily[0].date, daily[daily.length - 1].date];
@@ -237,8 +238,9 @@ export default async function BtcPage() {
           )
         }
       >
-        {sentenceCase(countWord(active))} flags, updated each morning from Benjamin Cowen’s new videos. Together they can move the score by {BTC_MODIFIER_CAP} at
-        most.
+        {active === 0
+          ? 'No flags right now. They come from Benjamin Cowen’s new videos, checked each morning.'
+          : `${sentenceCase(countWord(active))} ${active === 1 ? 'flag' : 'flags'}, updated each morning from Benjamin Cowen’s new videos. Together they can move the score by ${BTC_MODIFIER_CAP} at most.`}
       </SectionHead>
       <div className="deck tiles">
         {groups.map((g, n) => (

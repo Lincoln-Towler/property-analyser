@@ -2,8 +2,8 @@
 // are unit-testable). Signal thresholds mirror get_btc_signal() in Supabase.
 
 import type { BtcContextFlag, BtcFlagChange, BtcKeyLevel, BtcLogEntry } from './btc';
-import type { BtcIndicatorKey } from './btc-indicators';
-import { fmtSigned, fmtUsd, sentenceCase } from './format';
+import { BTC_INDICATOR_LABEL, type BtcIndicatorKey } from './btc-indicators';
+import { adelaideDay, fmtDayMonth, fmtSigned, fmtUsd, sentenceCase } from './format';
 import type { Tone } from './theme';
 
 /** get_btc_signal() caps the flags' combined effect at ±this many points
@@ -239,12 +239,13 @@ const SIGNAL_TONES: Record<string, Tone> = {
   BUY: 'buy',
   'STRONG BUY': 'go',
   'MAX BUY': 'max-buy',
+  'AGGRESSIVE BUY': 'max-buy',
 };
 
 /** The signal's colour. Accepts both the stored level labels ('LIGHT_BUY') and
- *  get_btc_signal() text ('CAUTION / REDUCE'). */
+ *  get_btc_signal() text ('CAUTION / REDUCE'). A name it doesn't know stays grey. */
 export function signalTone(signal: string): Tone {
-  return SIGNAL_TONES[signal.replace(/_/g, ' ').split(' / ')[0]] ?? 'max-buy';
+  return SIGNAL_TONES[signal.replace(/_/g, ' ').split(' / ')[0]] ?? 'steel';
 }
 
 /** The signal's short name: 'CAUTION / REDUCE' → 'Caution', 'STRONG_BUY' → 'Strong buy'. */
@@ -360,23 +361,30 @@ export function flagsSentence(modifier: number): string {
 }
 
 /**
- * Things worth knowing about today's reading, when there are any: flags that have
- * changed since it, a price that no longer matters, and the cue to plan a selling
- * side (Lincoln's decision, December 2026: buy and hold until then).
+ * Things worth knowing about today's reading, when there are any: a price that's
+ * out of date, flags that have changed since it, a price that no longer matters, a
+ * level its own average has left behind, and the cue to plan a selling side
+ * (Lincoln's decision, December 2026: buy and hold until then).
  */
 export function signalNotes({
   latest,
   levels,
   flagTotal,
-  avg200w,
+  live,
+  now,
 }: {
   latest: BtcLogEntry;
   levels: BtcKeyLevel[];
   /** The active flags' sum, before the cap. */
   flagTotal: number;
-  avg200w: number | null;
+  /** The live averages, or null when Coin Metrics can't be reached. */
+  live: Record<BtcIndicatorKey, number | null> | null;
+  now: Date;
 }): string[] {
   const notes: string[] = [];
+  // Readings come once a morning, so yesterday's is normal until today's arrives.
+  const days = (Date.parse(adelaideDay(now.toISOString())) - Date.parse(adelaideDay(latest.logged_at))) / 86_400_000;
+  if (days >= 2) notes.push(`This price is from ${fmtDayMonth(latest.logged_at)}. No reading has arrived since.`);
   const counted = capModifiers(flagTotal);
   if (latest.base_score !== null && latest.modifier_total !== null && latest.modifier_total !== counted) {
     const next = effectiveScore(latest.base_score, flagTotal);
@@ -387,6 +395,13 @@ export function signalNotes({
   if (everywhere) {
     notes.push(`With the flags counting as ${fmtSigned(counted)}, the signal is ${signalName(everywhere)} at every price.`);
   }
+  for (const level of levels) {
+    const drift = levelDrift(level, live);
+    if (!drift || Math.abs(drift.pct) <= BTC_DRIFT_WARN_PCT) continue;
+    const gap = `${Math.abs(drift.pct)}% ${drift.pct > 0 ? 'above' : 'below'}`;
+    notes.push(`The ${BTC_INDICATOR_LABEL[drift.key].toLowerCase()} is now ${fmtUsd(drift.live)}, ${gap} the ${fmtUsd(level.level_usd)} level named after it, so that level needs moving.`);
+  }
+  const avg200w = live?.['200w_avg'] ?? null;
   if (avg200w !== null && latest.price_usd > avg200w) {
     notes.push(
       `Bitcoin is back above its 200-week average, ${fmtUsd(avg200w)}. These levels were set for buying in a downturn and have no plan for selling, so it’s time to design one.`,

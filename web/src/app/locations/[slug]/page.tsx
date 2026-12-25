@@ -75,9 +75,9 @@ function Tile({ span, odd = false, children }: { span: 4 | 5 | 6 | 7 | 12; odd?:
 
 /* ---------- the score ---------- */
 
-function ScoreCard({ me, all }: { me: ScoredLocation; all: ScoredLocation[] }) {
+function ScoreCard({ me, all, alone }: { me: ScoredLocation; all: ScoredLocation[]; alone: boolean }) {
   return (
-    <Tile span={5}>
+    <Tile span={alone ? 12 : 5}>
       <CardHead>Score</CardHead>
       <Big unit="out of 100">{me.score}</Big>
       <p className="unit mt-1">{rankText(all, me.location)}</p>
@@ -483,7 +483,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
       {detail?.errors.projects && <Notice status="danger">The projects couldn’t be read, so they’re missing: {detail.errors.projects}</Notice>}
 
       <div className="deck charts">
-        <ScoreCard me={me} all={all} />
+        <ScoreCard me={me} all={all} alone={prices.length < 2} />
         {prices.length > 1 && <PriceCard prices={prices} name={name} tone={scoreTone(me.score, LOCATION_GOOD)} />}
 
         <Tile span={12}>
