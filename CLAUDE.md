@@ -30,6 +30,11 @@ npm run build
 
 CI (`.github/workflows/web-ci.yml`) runs test, typecheck and build on every change under `web/`.
 
+**Next.js 16** (since 25 Dec 2026, with React 19.3):
+- Much has changed since 15. The docs for the exact version installed are in `web/node_modules/next/dist/docs/`, so read the page you need there first.
+- If `next dev` or `next build` stops to say the installed version has a known security hole, tell Lincoln. Running the same command again within five minutes carries on. It only stops for coding agents and people at a terminal, so it can't hold up Vercel or CI.
+- `next dev` writes `web/AGENTS.md` each time it runs. Git ignores it.
+
 The parity fixtures come from running the original Python. Regenerate them only when you change scoring on purpose: `python3 tests/generate_fixtures.py tests/fixtures/golden.json` (run from `web/`). Then commit the scoring change on its own, with the score delta recorded.
 
 n8n workflows (Node 22 for the tests, Python 3 for the builders; neither needs dependencies):

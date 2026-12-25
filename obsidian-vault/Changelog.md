@@ -1,5 +1,18 @@
 # Changelog
 
+## December 2026 - Next.js 16
+
+### The site runs on the newest Next.js, the framework it's built with (25 Dec)
+- **Why:** version 15.5.20 has 17 published security holes, three of them rated critical, and 16.5.3 has none. Some may never have affected a read-only site like this one, but updating closes them all. React, which draws the pages, moved to 19.3 with it.
+- **Pages no longer draw themselves twice.** When part of a page arrived late, version 15 could throw the page away and start again, so the cards slid in a second time. On a slow connection, about 1 visit in 60 to the Cycle page did it.
+- **How we know:** pages were held back part-way on purpose, at every point they can be split. Version 15 drew them again in 97 of 936 loads, and version 16 in none of 1,090. In the iPhone simulator's Safari it was 4 of 60, then none of 60.
+- **Nothing else looks different.** Every word, size, colour and position was compared, on all 15 pages and in every panel, at phone and computer width.
+- **Heavier, but no slower.** A first visit to Home downloads 411 kB instead of 366, mostly because Next.js and React themselves have grown. On a slow 4G phone it still answers a tap about 0.2 seconds sooner.
+- **Put back by hand:** tapping the tab you're already on goes back to the top. Version 16 stopped doing that by itself. It also downloaded the page on screen a second time in the background, and now it doesn't.
+- **No score change:** 37.2 on both versions, and the daily job would save exactly the same figures.
+
+**Checked:** the same 33 taps and addresses on both versions, at phone and computer size; tapping the tabs with no connection; the hourly refresh, including while the database is down; the error page; and by touch in the iPhone simulator's Safari, in the browser and from the home screen. Not yet checked on the live site or a real iPhone.
+
 ## December 2026 - Frosted glass redesign
 
 ### A second look at the redesign, and everything it found fixed (25 Dec)
