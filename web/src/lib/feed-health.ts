@@ -77,9 +77,11 @@ export interface JobHealth {
   latest: string | null;
   ageDays: number | null;
   ok: boolean;
+  /** The table that couldn't be read, so there's no telling whether this ran. */
+  unread?: 'locations' | 'bitcoin';
 }
 
-export type SourceHealth = Omit<JobHealth, 'schedule'> & { publisher: string };
+export type SourceHealth = Omit<JobHealth, 'schedule' | 'unread'> & { publisher: string };
 
 export interface LateIndicator {
   indicator: string;
@@ -110,18 +112,16 @@ function newest(dates: (string | null | undefined)[]): string | null {
   return known.length ? known[known.length - 1] : null;
 }
 
-function check(name: string, latest: string | null, limitDays: number, now: Date): Omit<JobHealth, 'schedule'> {
+function check(name: string, latest: string | null, limitDays: number, now: Date): Omit<JobHealth, 'schedule' | 'unread'> {
   const ageDays = ageInDays(latest, now);
   return { name, latest, ageDays, ok: ageDays !== null && ageDays <= limitDays };
 }
-
-/** The two feeds into location_facts. */
-export const LOCATION_PAGE_JOBS = ['Location pages: SQM history', 'Location pages: ABS and DEWR'] as const;
 
 export function buildFeedHealth(input: {
   series: SeriesMap;
   propertyData: PropertyPoint[];
   scoreHistory: { score_date: string }[];
+  /** Null when Bitcoin's tables couldn't be read. They need the server's own key. */
   btc: Pick<BtcData, 'latest' | 'videos' | 'changes'> | null;
   /** Null when Supabase isn't set up; the two location-page feeds are left out. */
   locationFacts?: LocationFactsDates | null;
@@ -132,7 +132,11 @@ export function buildFeedHealth(input: {
   const { series, propertyData, scoreHistory, btc, locationFacts, siteSources = [], now } = input;
   const latestOf = (name: string) => newest((series[name] ?? []).map((p) => p.date));
 
-  const job = (name: string, schedule: string, latest: string | null, limitDays: number): JobHealth => ({ ...check(name, latest, limitDays, now), schedule });
+  const job = (name: string, schedule: string, latest: string | null, limitDays: number, unread?: JobHealth['unread']): JobHealth => ({
+    ...check(name, latest, limitDays, now),
+    schedule,
+    ...(unread && { unread }),
+  });
   // The cash rate is saved with the date of each run, so it shows the workflow itself ran
   const jobs: JobHealth[] = [
     job('Economic indicators', 'Daily at 7 am', latestOf('interest_rate'), 9),
@@ -142,15 +146,14 @@ export function buildFeedHealth(input: {
     // The location pages' long-run figures (location_facts). The Monday run saves
     // a new week of SQM asking prices each time, which shows it's still saving;
     // the monthly run is only as fresh as DEWR's latest quarter.
-    const [sqm, dewr] = LOCATION_PAGE_JOBS;
-    jobs.push(job(sqm, 'Mondays at 7:15 am', locationFacts.sqm, 21));
-    jobs.push(job(dewr, '1st of each month. The date is DEWR’s newest quarter, which comes out months later.', locationFacts.dewr, DEWR_MAX_AGE_DAYS));
+    const unread = locationFacts.error ? 'locations' : undefined;
+    jobs.push(job('Location pages: SQM history', 'Mondays at 7:15 am', locationFacts.sqm, 21, unread));
+    jobs.push(job('Location pages: ABS and DEWR', '1st of each month. The date is DEWR’s newest quarter, which comes out months later.', locationFacts.dewr, DEWR_MAX_AGE_DAYS, unread));
   }
   jobs.push(job('Daily score', 'Each morning', newest(scoreHistory.map((s) => s.score_date)), 2));
-  if (btc) {
-    jobs.push(job('Bitcoin signal', 'Each morning', btc.latest?.logged_at ?? null, 2));
-    jobs.push(job('Cowen’s videos to Bitcoin flags', 'Daily at 8:30 am. The date is his newest video.', newest(btc.videos.map((v) => v.published_at)), 10));
-  }
+  const unread = btc ? undefined : 'bitcoin';
+  jobs.push(job('Bitcoin signal', 'Each morning', btc?.latest?.logged_at ?? null, 2, unread));
+  jobs.push(job('Cowen’s videos to Bitcoin flags', 'Daily at 8:30 am. The date is his newest video.', newest((btc?.videos ?? []).map((v) => v.published_at)), 10, unread));
   const sources = siteSources.map((s) => ({ ...check(s.name, s.latest, s.limitDays, now), publisher: s.publisher }));
 
   const late: LateIndicator[] = [];

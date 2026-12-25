@@ -25,12 +25,12 @@ function Light({ tone, count, noun, state }: { tone: Tone; count: number; noun: 
   );
 }
 
-function Rows({ rows, late }: { rows: HealthRow[]; late: Tone }) {
+function Rows({ rows }: { rows: HealthRow[] }) {
   return (
     <div className="rows mt-2">
       {rows.map((r) => (
         <div key={r.name} className="row phase-row">
-          <Dot tone={r.ok ? 'go' : late} />
+          <Dot tone={r.tone} />
           <span className="name whitespace-normal">
             {r.name}
             <small>{r.note}</small>
@@ -77,10 +77,10 @@ export async function DataHealth() {
         )}
 
         <h3>Automations</h3>
-        <Rows rows={automations} late="danger" />
+        <Rows rows={automations} />
 
         <h3>Files the Cycle page reads each day</h3>
-        <Rows rows={sources} late="caution" />
+        <Rows rows={sources} />
 
         {trendless.rows.length > 0 && (
           <>

@@ -24,6 +24,11 @@ const ABS_OFF: FeedHealth = { ...GOOD, sources: [source('The ABS', 'building app
 const COPY: CopyInUse = { publisher: 'The ABS', savedOn: '2026-12-23', complete: true };
 const STRESS_DUE = { indicator: 'mortgage_stress_rate', latest: '2026-10-01', ageDays: 120, manual: true };
 
+/** Two automations fill each of these tables, so they go unread in pairs. */
+const unread = (table: NonNullable<JobHealth['unread']>, ...names: string[]): JobHealth[] => names.map((name) => ({ ...job(name, false, null), unread: table }));
+const FACTS_DOWN: FeedHealth = { ...GOOD, jobs: [...GOOD.jobs, ...unread('locations', 'Location pages: SQM history', 'Location pages: ABS and DEWR')] };
+const BITCOIN_DOWN: FeedHealth = { ...GOOD, jobs: [...GOOD.jobs, ...unread('bitcoin', 'Bitcoin signal', 'Cowen’s videos to Bitcoin flags')] };
+
 const says = (h: FeedHealth, more?: Parameters<typeof healthIssues>[1]) => healthIssues(h, more).map((i) => i.text);
 /** The light as it reads in the header: "1 source offline". */
 const light = (h: FeedHealth, more?: Parameters<typeof healthIssues>[1]) => {
@@ -47,7 +52,8 @@ describe('the light', () => {
   it('is red when something needs a person', () => {
     expect(light({ ...GOOD, jobs: [job('Economic indicators', false, '2026-12-10')] })).toEqual(['danger', '1 thing to check']);
     expect(light({ ...ABS_OFF, failedVideos: [{ title: 'Risk', attempts: 3 }] })).toEqual(['danger', '2 things to check']);
-    expect(light(GOOD, { factsError: 'permission denied' })[0]).toBe('danger');
+    expect(light(FACTS_DOWN)).toEqual(['danger', '1 thing to check']);
+    expect(light(BITCOIN_DOWN)).toEqual(['danger', '1 thing to check']);
   });
 });
 
@@ -85,11 +91,11 @@ describe('what it says is wrong', () => {
     expect(says({ ...GOOD, jobs: [job('Economic indicators', false, '2026-12-01')], late })).toHaveLength(1);
   });
 
-  it('counts an unreadable location table as one fault, not three', () => {
-    const jobs = [job('Economic indicators'), job('Location pages: SQM history', false, null), job('Location pages: ABS and DEWR', false, null)];
-    expect(says({ ...GOOD, jobs }, { factsError: 'permission denied' })).toEqual([
+  it('counts a table it can’t read as one fault, and doesn’t say its automations stopped', () => {
+    expect(says(FACTS_DOWN, { factsError: 'permission denied' })).toEqual([
       'The location pages’ figures couldn’t be read, so their two automations can’t be checked (permission denied).',
     ]);
+    expect(says(BITCOIN_DOWN)).toEqual(['Bitcoin’s tables couldn’t be read, so its two automations can’t be checked.']);
   });
 
   it('lists videos and flag changes that failed', () => {
@@ -158,14 +164,25 @@ describe('the panel', () => {
     expect(view(GOOD).lead).toBe('Every automation has run on schedule, and every source is up to date.');
     expect(view(ABS_OFF).lead).toBe('Every automation has run on schedule.');
     expect(view({ ...GOOD, jobs: [job('A', false), job('B'), job('C')] }).lead).toBe('One of the three automations is late.');
+    // It never says more than it checked
+    expect(view(BITCOIN_DOWN).lead).toBe('Every automation that could be checked has run on schedule.');
+  });
+
+  it('shows each automation as on time, late or not checked', () => {
+    const { automations } = view({ ...BITCOIN_DOWN, jobs: [job('Daily score'), job('Location data (SQM)', false, '2026-11-27'), BITCOIN_DOWN.jobs[3]] });
+    expect(automations.map((r) => [r.tone, r.figure])).toEqual([
+      ['go', '24 Dec'],
+      ['danger', 'Late, 27 Nov'],
+      ['steel', 'Not checked'],
+    ]);
   });
 
   it('has a row for each publisher, those with something wrong first', () => {
     const h = { ...GOOD, sources: [source('State Street', 'US home builders’ share prices', '2026-12-23'), source('The ABS', 'building approvals', null)] };
     expect(view(h).sources).toEqual([
-      { name: 'The ABS', note: 'Building approvals', ok: false, figure: 'Offline' },
+      { name: 'The ABS', note: 'Building approvals', tone: 'caution', figure: 'Offline' },
       // Only the first letter changes, so "US" keeps its capitals
-      { name: 'State Street', note: 'US home builders’ share prices', ok: true, figure: '23 Dec' },
+      { name: 'State Street', note: 'US home builders’ share prices', tone: 'go', figure: '23 Dec' },
     ]);
   });
 

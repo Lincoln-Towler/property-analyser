@@ -15,7 +15,12 @@ import { buildAudit } from './scoring/engine';
 /** Null when the site has no database to read, as in a fresh checkout. */
 export const getHealth = cache(async (): Promise<(HealthView & { checkedAt: string }) | null> => {
   const now = new Date();
-  const [data, btc, locationFacts, signs] = await Promise.all([getSiteData(), getBtcData(), getLocationFactsDates(), fetchCycleSigns()]);
+  // Bitcoin's tables have their own key, so that read can fail on its own
+  const bitcoin = getBtcData().catch((error: unknown) => {
+    console.error('The data health check couldn’t read Bitcoin’s tables.', error);
+    return null;
+  });
+  const [data, btc, locationFacts, signs] = await Promise.all([getSiteData(), bitcoin, getLocationFactsDates(), fetchCycleSigns()]);
   if (!data) return null;
   const { saved } = withSavedCopy(signs, now);
   const view = healthView({

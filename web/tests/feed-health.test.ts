@@ -123,10 +123,14 @@ describe('buildFeedHealth', () => {
     expect(light(h)).toBe('danger');
   });
 
-  it('still works when the Bitcoin data is unavailable', () => {
+  it('says Bitcoin’s two automations went unchecked when its tables can’t be read', () => {
     const h = buildFeedHealth({ ...base, btc: null });
-    expect(h.jobs).toHaveLength(5);
-    expect(light(h)).toBe('go');
+    expect(h.jobs.filter((j) => j.unread).map((j) => [j.name, j.unread])).toEqual([
+      ['Bitcoin signal', 'bitcoin'],
+      ['Cowen’s videos to Bitcoin flags', 'bitcoin'],
+    ]);
+    expect(h.jobs.filter((j) => j.ok)).toHaveLength(5);
+    expect(light(h)).toBe('danger');
   });
 
   it('flags the location pages\' SQM history when the Monday run stops saving it', () => {
@@ -146,10 +150,14 @@ describe('buildFeedHealth', () => {
     expect(light(stopped)).toBe('danger');
   });
 
-  it('counts location_facts with nothing in it, or unreadable, as late', () => {
-    const h = buildFeedHealth({ ...base, locationFacts: { sqm: null, dewr: null, error: 'permission denied' } });
-    expect(h.jobs.filter((j) => j.name.startsWith('Location pages')).map((j) => j.ok)).toEqual([false, false]);
-    expect(light(h)).toBe('danger');
+  it('tells location_facts with nothing in it from location_facts it couldn’t read', () => {
+    const pages = (error?: string) => {
+      const h = buildFeedHealth({ ...base, locationFacts: { sqm: null, dewr: null, error } });
+      expect(light(h)).toBe('danger');
+      return h.jobs.filter((j) => j.name.startsWith('Location pages')).map((j) => [j.ok, j.unread]);
+    };
+    expect(pages()).toEqual([[false, undefined], [false, undefined]]);
+    expect(pages('permission denied')).toEqual([[false, 'locations'], [false, 'locations']]);
   });
 
   it('leaves the location-page feeds out when they can\'t be read at all', () => {

@@ -118,7 +118,8 @@ function FlagCard({ group: g, most, n }: { group: FlagGroup; most: number; n: nu
 
 export default async function BtcPage() {
   const data = await getBtcData();
-  if (!data) return <SetupNotice />;
+  // Bitcoin's tables are closed to the public key
+  if (!data) return <SetupNotice second="SUPABASE_SERVICE_ROLE_KEY" />;
   const { levels, flags, latest, daily, videos, changes } = data;
   if (!latest) {
     return (

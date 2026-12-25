@@ -4,7 +4,7 @@
 // database. Display only: nothing here touches the score.
 
 import type { SiteData } from './data';
-import { LOCATION_PAGE_JOBS, type FeedHealth, type SourceHealth } from './feed-health';
+import type { FeedHealth, SourceHealth } from './feed-health';
 import { adelaideDay, countWord, fmtDate, fmtDayMonth, fmtPriceCompact, isoToTs, sentenceCase } from './format';
 import { joinNames, shortName } from './location-page';
 import type { PropertyAudit } from './property-audit';
@@ -31,7 +31,8 @@ export interface HealthRow {
   name: string;
   note: string;
   figure: string;
-  ok: boolean;
+  /** Steel when it couldn't be checked. */
+  tone: 'go' | 'caution' | 'danger' | 'steel';
 }
 
 export interface HealthView {
@@ -119,11 +120,14 @@ export function healthIssues(h: FeedHealth, { factsError, copy = null }: { facts
   const danger = (text: string): HealthIssue => ({ tone: 'danger', text });
   const issues: HealthIssue[] = [];
 
-  // One table feeds two of the automations, so if it can't be read that's one fault
-  const unreadable = (name: string) => Boolean(factsError) && (LOCATION_PAGE_JOBS as readonly string[]).includes(name);
-  if (factsError) issues.push(danger(`The location pages’ figures couldn’t be read, so their two automations can’t be checked (${factsError}).`));
+  // Two automations fill each of these, but if they can't be read that's one fault
+  const unread = new Set(h.jobs.map((j) => j.unread));
+  if (unread.has('locations')) {
+    issues.push(danger(`The location pages’ figures couldn’t be read, so their two automations can’t be checked${factsError ? ` (${factsError})` : ''}.`));
+  }
+  if (unread.has('bitcoin')) issues.push(danger('Bitcoin’s tables couldn’t be read, so its two automations can’t be checked.'));
   for (const j of h.jobs) {
-    if (j.ok || unreadable(j.name)) continue;
+    if (j.ok || j.unread) continue;
     issues.push(danger(`${j.name}: ${j.latest ? `nothing new since ${fmtDate(j.latest)}` : 'nothing saved'}, so it may have stopped.`));
   }
 
@@ -226,10 +230,11 @@ export function healthView({
   now: Date;
 }): HealthView {
   const issues = healthIssues(health, { factsError, copy });
-  const late = health.jobs.filter((j) => !j.ok).length;
+  const checked = health.jobs.filter((j) => !j.unread);
+  const late = checked.filter((j) => !j.ok).length;
   const lead = late
     ? `${sentenceCase(countWord(late))} of the ${countWord(health.jobs.length)} automations ${late === 1 ? 'is' : 'are'} late.`
-    : `Every automation has run on schedule${issues.length ? '' : ', and every source is up to date'}.`;
+    : `Every automation${checked.length < health.jobs.length ? ' that could be checked' : ''} has run on schedule${issues.length ? '' : ', and every source is up to date'}.`;
 
   const stuck = audit.filter((a) => a.weight > 0 && !a.can_trend);
   return {
@@ -239,15 +244,15 @@ export function healthView({
     automations: health.jobs.map((j) => ({
       name: j.name,
       note: j.schedule,
-      ok: j.ok,
-      figure: `${j.ok ? '' : 'Late, '}${j.latest ? fmtDayMonth(j.latest) : 'no data'}`,
+      tone: j.unread ? 'steel' : j.ok ? 'go' : 'danger',
+      figure: j.unread ? 'Not checked' : `${j.ok ? '' : 'Late, '}${j.latest ? fmtDayMonth(j.latest) : 'no data'}`,
     })),
     sources: byPublisher(health.sources).map(({ publisher, files, late: behind }) => {
       const newest = files.flatMap((f) => (f.latest ? [f.latest] : [])).sort().at(-1);
       return {
         name: publisher,
         note: capital(joinNames(files.map((f) => f.name))),
-        ok: behind.length === 0,
+        tone: behind.length ? 'caution' : 'go',
         figure: !newest ? 'Offline' : `${behind.length ? 'Late, ' : ''}${fmtDayMonth(newest)}`,
       };
     }),
