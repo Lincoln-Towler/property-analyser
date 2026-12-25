@@ -137,17 +137,20 @@ export function buildFeedHealth(input: {
     schedule,
     ...(unread && { unread }),
   });
+  // SQM's newest week has always ended on the Friday ten days before the run (every
+  // Monday from 2 Nov to 21 Dec 2026), so without a word about it both look late.
+  const sqmRun = 'Mondays at 7:15 am. The date is SQM’s newest week, about ten days old by then.';
   // The cash rate is saved with the date of each run, so it shows the workflow itself ran
   const jobs: JobHealth[] = [
     job('Economic indicators', 'Daily at 7 am', latestOf('interest_rate'), 9),
-    job('Location data (SQM)', 'Mondays at 7:15 am', newest(propertyData.filter((p) => p.metric_name === 'median_price').map((p) => p.date)), 21),
+    job('Location data (SQM)', sqmRun, newest(propertyData.filter((p) => p.metric_name === 'median_price').map((p) => p.date)), 21),
   ];
   if (locationFacts) {
     // The location pages' long-run figures (location_facts). The Monday run saves
     // a new week of SQM asking prices each time, which shows it's still saving;
     // the monthly run is only as fresh as DEWR's latest quarter.
     const unread = locationFacts.error ? 'locations' : undefined;
-    jobs.push(job('Location pages: SQM history', 'Mondays at 7:15 am', locationFacts.sqm, 21, unread));
+    jobs.push(job('Location pages: SQM history', sqmRun, locationFacts.sqm, 21, unread));
     jobs.push(job('Location pages: ABS and DEWR', '1st of each month. The date is DEWR’s newest quarter, which comes out months later.', locationFacts.dewr, DEWR_MAX_AGE_DAYS, unread));
   }
   jobs.push(job('Daily score', 'Each morning', newest(scoreHistory.map((s) => s.score_date)), 2));

@@ -9,9 +9,11 @@ import {
   frame,
   gapEdge,
   isoOfDay,
+  lineBeside,
   linePath,
   logTicks,
   nearest,
+  nearestLine,
   niceTicks,
   placeLabel,
   toPoints,
@@ -39,6 +41,12 @@ describe('frame', () => {
     const f = frame([points], { pad: 0 });
     expect([f.x(0), f.x(5), f.x(10)]).toEqual([0, 50, 100]);
     expect([f.y(20), f.y(15), f.y(10)]).toEqual([0, 50, 100]);
+  });
+
+  it('can share a timeline with other graphs', () => {
+    const f = frame([points], { days: [-10, 30], pad: 0 });
+    expect([f.from, f.to]).toEqual([-10, 30]);
+    expect([f.x(0), f.x(10), f.x(30)]).toEqual([25, 50, 100]);
   });
 
   it('makes room for a target the readings never reach', () => {
@@ -152,6 +160,73 @@ describe('nearest', () => {
   it('finds the reading closest to where the finger is', () => {
     expect([-5, 0, 4, 6, 50, 60, 999].map((d) => nearest(points, d))).toEqual([0, 0, 0, 1, 1, 2, 2]);
     expect(nearest([[7, 1]], 3)).toBe(0);
+  });
+});
+
+describe('nearestLine', () => {
+  const level = (v: number): Point[] => [
+    [0, v],
+    [100, v],
+  ];
+  // Three flat lines, at 10%, 50% and 52% of the way down
+  const lines = [level(90), level(50), level(48)];
+  const f = frame(lines, { include: [0, 100], pad: 0 });
+  const size = { width: 300, height: 200 };
+  const at = (x: number, y: number, lit?: number) => nearestLine(lines, f, { x, y }, size, lit);
+
+  it('finds the line that looks closest', () => {
+    expect([at(50, 0), at(50, 28), at(50, 32), at(50, 49), at(50, 53), at(50, 100)]).toEqual([0, 0, 1, 1, 2, 2]);
+  });
+
+  it('measures to the line itself, not to its readings, however steep it is', () => {
+    const steep: Point[] = [
+      [0, 0],
+      [49, 0],
+      [51, 100],
+      [100, 100],
+    ];
+    // Halfway up the climb and a few pixels to its left, with a flat line just above
+    expect(nearestLine([steep, level(56)], f, { x: 48.6, y: 50 }, size)).toBe(0);
+  });
+
+  it('keeps the lit line until another is clearly closer', () => {
+    // Between lines 1 and 2, four pixels apart: whichever is lit stays lit
+    expect([at(50, 51, 1), at(50, 51, 2)]).toEqual([1, 2]);
+    // but every line can still be reached, even from its neighbour
+    expect([at(50, 52, 1), at(50, 50, 2)]).toEqual([2, 1]);
+  });
+
+  it('skips a line with nothing drawn', () => {
+    expect(nearestLine([[], [[50, 50]], level(90)], f, { x: 50, y: 50 }, size)).toBe(2);
+  });
+});
+
+describe('lineBeside', () => {
+  const lines: Point[][] = [
+    [
+      [0, 10],
+      [10, 30],
+    ],
+    [
+      [0, 20],
+      [10, 20],
+    ],
+    [],
+    [
+      [0, 20],
+      [10, 5],
+    ],
+  ];
+
+  it('steps to the next line up or down on that day', () => {
+    expect(lineBeside(lines, 0, 0, true)).toBe(1);
+    expect(lineBeside(lines, 0, 10, false)).toBe(1);
+    expect(lineBeside(lines, 1, 10, false)).toBe(3);
+  });
+
+  it('reaches both of two lines that meet, and stops at the ends', () => {
+    expect([lineBeside(lines, 1, 0, true), lineBeside(lines, 3, 0, false)]).toEqual([3, 1]);
+    expect([lineBeside(lines, 3, 0, true), lineBeside(lines, 0, 0, false)]).toEqual([3, 0]);
   });
 });
 

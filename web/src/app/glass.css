@@ -15,7 +15,7 @@
   --rim: linear-gradient(180deg, rgb(255 255 255 / 0.46) 0, rgb(255 255 255 / 0.1) 24px, transparent 64px);
   --lens: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 26px 40px -36px rgb(255 255 255 / 0.34), inset 0 -22px 34px -34px rgb(255 255 255 / 0.22);
   --lift: 0 26px 50px -36px rgb(4 6 10 / 0.72);
-  --float: rgb(58 63 73 / 0.42);
+  --float: rgb(70 75 86 / 0.5);
   --sheet: rgb(48 53 62 / 0.56);
   --hairline: rgb(255 255 255 / 0.09);
   --sunk: inset 0 2px 5px rgb(0 0 0 / 0.34), inset 0 -1px 0 rgb(255 255 255 / 0.09);
@@ -146,16 +146,18 @@ body::before {
 /* Where the browser can follow the scroll by itself, the header only softens once
    something is under it, and the name steps aside for the page. */
 @supports (animation-timeline: scroll()) {
-  @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  @media (min-width: 761px) {
     .top::before {
       animation: under-in linear both;
       animation-timeline: scroll(root);
       animation-range: 20px 90px;
     }
+    /* It fades even for people who ask for less motion, since nothing moves. Without
+       it, the page would slide under the name. */
     .brand {
-      animation: under-out linear both;
-      animation-timeline: scroll(root);
-      animation-range: 20px 90px;
+      animation: under-out linear both !important;
+      animation-timeline: scroll(root) !important;
+      animation-range: 20px 90px !important;
     }
   }
 }
@@ -171,11 +173,12 @@ body::before {
   }
 }
 
-/* Glass that floats over moving content, so it blurs what's behind it. */
+/* Glass that floats over moving content, so it blurs what's behind it. It dims it too:
+   a bright colour sliding under the tabs would drown their names. */
 .floating {
   background: var(--float);
-  -webkit-backdrop-filter: blur(26px) saturate(190%);
-  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(0.7);
+  backdrop-filter: blur(26px) saturate(190%) brightness(0.7);
   box-shadow: inset 0 1px 0 var(--hairline), inset 0 0 0 0.5px var(--hairline), 0 12px 32px -10px rgb(0 0 0 / 0.42);
 }
 
@@ -403,9 +406,6 @@ a.card:active {
   font-size: 14px;
   color: var(--color-secondary);
 }
-.legend .status {
-  color: inherit;
-}
 .colophon {
   max-width: 80ch;
   margin: 34px 6px 0;
@@ -497,7 +497,24 @@ a.card:active {
 }
 .hero > * {
   position: relative;
+}
+/* Tapping anywhere on the card opens how the score is made: the button's hit area
+   is the card itself (so nothing round the button may be positioned). The four
+   gauges sit on top, with panels of their own. */
+.hero > .words {
+  position: static;
+}
+.hero .push::after {
+  content: '';
+  position: absolute;
   z-index: 1;
+  inset: 0;
+}
+.hero .push:active {
+  transform: none;
+}
+.hero > .tubes {
+  z-index: 2;
 }
 .hero > .halo {
   position: absolute;
@@ -629,7 +646,7 @@ a.row:active {
   column-gap: 34px;
 }
 .home-row {
-  grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr) 76px minmax(84px, 0.7fr);
+  grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr) 76px minmax(84px, 0.7fr) 9px;
 }
 .pillar-row {
   grid-template-columns: minmax(0, 1.1fr) 70px minmax(90px, 1fr) 9px;
@@ -908,9 +925,25 @@ a.row:active {
 .figures :is(td, th):last-child {
   text-align: right;
 }
-.figures th {
+.figures :is(th, small) {
   font-size: 13px;
   color: var(--color-tertiary);
+}
+.figures small {
+  display: block;
+}
+
+/* Alternatives that share one place, as tall as the tallest, so what's below stays
+   put when another is shown. */
+.layers {
+  display: grid;
+}
+.layers > * {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.layers > [data-on] {
+  visibility: visible;
 }
 
 /* ---------- things that fold away ---------- */
@@ -1035,6 +1068,11 @@ dialog::backdrop {
 .panel-body .big {
   font-size: 52px;
 }
+.move-head .why {
+  margin-top: 1px;
+  font-size: 15px;
+  font-weight: 600;
+}
 .panel-body h3 {
   margin-top: 28px;
   font-size: 18px;
@@ -1047,7 +1085,7 @@ dialog::backdrop {
 .panel-body > .note {
   color: var(--color-tertiary);
 }
-.panel-body > :is(.plot, .facts, .figures, .rows, .pairs, .segments, .fold, .push, .deck, .steps, .stack, .log) {
+.panel-body > :is(.plot, .facts, .figures, .rows, .pairs, .segments, .fold, .push, .deck, .steps, .stack, .log, .layers) {
   margin-top: 18px;
 }
 /* In a panel, a row's words line up with the text above. Its highlight sits outside. */
@@ -1192,7 +1230,7 @@ main > .card {
   .top {
     position: static;
     grid-template-columns: 1fr auto;
-    padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+    padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
   }
   .top::before {
     display: none;
@@ -1267,8 +1305,8 @@ main > .card {
     transform: translateX(-50%);
   }
   .tabs.floating {
-    -webkit-backdrop-filter: blur(26px) saturate(150%) brightness(0.82);
-    backdrop-filter: blur(26px) saturate(150%) brightness(0.82);
+    -webkit-backdrop-filter: blur(26px) saturate(160%) brightness(0.72);
+    backdrop-filter: blur(26px) saturate(160%) brightness(0.72);
   }
   .tabs a {
     flex: 1;
@@ -1308,16 +1346,49 @@ main > .card {
     font-size: 24px;
   }
 
+  /* The score, its meter and all four gauges sit above the tab bar when the page
+     opens, in Safari with its toolbar showing. The heading and its arrow take the
+     free corners beside the meter. The meter takes the height that's left. */
   .hero {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+    --header: calc(max(12px, env(safe-area-inset-top)) + 56px);
+    --tab-bar: calc(env(safe-area-inset-bottom) + 88px);
+    --others: 370px; /* the rest of the card, down to the gauges' names */
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: start;
+    justify-items: center;
     gap: 0;
-    padding: 20px 18px 18px;
+    padding: 7px 18px 16px;
     text-align: center;
   }
+  .hero > .words {
+    display: contents;
+  }
+  .hero > .tubes,
+  .hero > .words > * {
+    grid-column: 1 / -1;
+  }
+  .hero > .words > .hd {
+    grid-area: 1 / 1;
+    justify-self: start;
+    min-height: 44px;
+  }
+  .hero > .words > .push {
+    grid-area: 1 / 2;
+    justify-content: end;
+    width: 44px;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .hero .push .chev {
+    width: 9px;
+    height: 15px;
+    color: var(--color-tertiary);
+  }
   .hero .dial {
-    order: -1;
+    grid-area: 1 / 1 / auto / -1;
+    width: clamp(220px, (100svh - var(--header) - var(--others) - var(--tab-bar)) * 1.672, 100%);
+    margin-top: 23px;
   }
   .hero > .halo {
     left: 38%;
@@ -1326,24 +1397,24 @@ main > .card {
     height: 260px;
     margin: -130px 0 0 -160px;
   }
-  .hero .hd {
-    justify-content: center;
-  }
   .score {
-    margin: 6px 0 0;
+    margin: 2px 0 0;
     font-size: 84px;
   }
   .verdict {
-    justify-content: center;
-    margin-top: 10px;
+    margin-top: 8px;
     font-size: 24px;
+    line-height: 1.2;
   }
   .hero .say {
-    margin: 8px auto 0;
+    max-width: 38ch; /* room for every band's advice on two lines */
+    margin-top: 6px;
     font-size: 15px;
+    text-wrap: balance;
   }
-  .hero .tubes {
-    margin-top: 20px;
+  .hero > .tubes {
+    justify-self: stretch;
+    margin-top: 16px;
   }
 
   /* Two square widgets side by side, as on a Home Screen. */
@@ -1421,7 +1492,7 @@ main > .card {
     padding: 6px;
   }
   .home-row {
-    grid-template-columns: 18px minmax(108px, 1fr) minmax(48px, 0.8fr) 78px;
+    grid-template-columns: 18px minmax(108px, 1fr) minmax(40px, 0.8fr) 72px 8px;
     gap: 10px;
   }
   .home-row .figure,
@@ -1451,15 +1522,25 @@ main > .card {
   .versus {
     gap: 12px;
   }
+  /* Room for "Port-Adelaide" at 360px. The text can't go under 16px, or iPhones zoom
+     in when it's tapped. */
   .picker {
-    padding: 0 12px;
+    gap: 0;
+    padding: 0 10px;
+  }
+  .picker .key-line {
+    width: 12px;
+    margin: 0;
   }
   .picker select {
-    margin: 0 -12px 0 -34px;
-    padding: 0 26px 0 33px;
+    margin: 0 -10px 0 -22px;
+    padding: 0 22px 0 29px;
+    letter-spacing: -0.02em;
   }
   .picker .chev {
-    right: 11px;
+    right: 9px;
+    width: 7px;
+    height: 12px;
   }
   .pillar-row {
     grid-template-columns: minmax(126px, 1.3fr) 61px minmax(66px, 1fr) 9px;
@@ -1522,10 +1603,37 @@ main > .card {
   }
 }
 
-/* The narrowest phones: a six-figure reading still clears the number beside it. */
+/* The narrowest phones: a six-figure reading still clears the number beside it, and
+   the gauges' names clear each other. */
 @media (max-width: 374px) {
   .tiles > :not(.lead, .wide) .big {
     font-size: 25px;
+  }
+  .hero > .tubes {
+    grid-template-columns: repeat(4, auto);
+  }
+}
+/* An iPhone set to show larger text is 320px wide. Small tiles go one to a row, the
+   lists, already in order, drop their numbers so the names fit, and a timeline names
+   one year. */
+@media (max-width: 350px) {
+  .tiles > :is(.span3, .span4) {
+    grid-column: 1 / -1;
+  }
+  .tiles > :not(.lead, .wide) .effect {
+    position: static;
+    margin: -4px 0 -4px auto;
+  }
+  .home-row {
+    grid-template-columns: minmax(110px, 1fr) minmax(36px, 0.5fr) 66px 8px;
+  }
+  .place-row {
+    grid-template-columns: minmax(0, 1fr) 50px 63px 8px;
+  }
+  :is(.home-row, .place-row) .rank,
+  .x-label .snug,
+  .years span:nth-child(-n + 2) {
+    display: none;
   }
 }
 

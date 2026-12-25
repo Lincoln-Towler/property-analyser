@@ -11,7 +11,7 @@ import { fullName, locationSlug, rankText, shortName } from '@/lib/location-page
 import { toPoints } from '@/lib/chart';
 import { fmtPriceCompact, fmtSigned } from '@/lib/format';
 import { showValue } from '@/lib/formats';
-import { LOCATION_GOOD, scoreTone, paintFill, vars } from '@/lib/theme';
+import { locationTone, paintFill, vars } from '@/lib/theme';
 import { RangedPlot } from './charts/Plot';
 import { Chevron } from './icons';
 import { Letters } from './Letters';
@@ -101,7 +101,7 @@ export function LocationPanel({ me, all, rows, facts, projects }: LocationPanelP
           </p>
           <RangedPlot
             label={`${name} asking price since ${prices[0].date.slice(0, 4)}, latest ${fmtPriceCompact(points[points.length - 1][1])}`}
-            lines={[{ points, tone: scoreTone(me.score, LOCATION_GOOD), width: 2.75 }]}
+            lines={[{ points, tone: locationTone(me.score), width: 2.75 }]}
             value="price"
             date="month"
             height={230}

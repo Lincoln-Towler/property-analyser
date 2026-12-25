@@ -4,7 +4,7 @@
 
 import type { PropertyPoint } from './scoring/engine';
 import type { LocationMetrics, ScoredLocation } from './scoring/location';
-import { fmtDayMonth } from './format';
+import { fmtDayMonth, joinNames } from './format';
 
 /** 'Wodonga VIC' → 'wodonga-vic', 'Port-Adelaide SA' → 'port-adelaide-sa'. */
 export function locationSlug(location: string): string {
@@ -48,12 +48,6 @@ export function ordinal(n: number): string {
   const tens = n % 100;
   if (tens >= 11 && tens <= 13) return `${n}th`;
   return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th'}`;
-}
-
-/** ['A'] → 'A', ['A', 'B'] → 'A and B', ['A', 'B', 'C'] → 'A, B and C'. */
-export function joinNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 /** Where a location ranks. A tie shares the higher place: three locations on

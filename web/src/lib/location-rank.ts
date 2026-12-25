@@ -2,8 +2,7 @@
 // sums the ranking up. Pure, so it's tested without a browser.
 
 import type { Point } from './chart';
-import { fmtPriceCompact, fmtSigned } from './format';
-import { joinNames } from './location-page';
+import { fmtPriceCompact, fmtSigned, joinNames } from './format';
 
 export type Measure = 'score' | 'growth' | 'yield' | 'vacancy' | 'days' | 'price';
 

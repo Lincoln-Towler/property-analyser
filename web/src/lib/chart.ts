@@ -36,12 +36,12 @@ export interface Frame {
 
 export function frame(
   series: ReadonlyArray<readonly Point[]>,
-  { include = [], pad = 0.06, log = false }: { include?: readonly number[]; pad?: number; log?: boolean } = {},
+  { include = [], pad = 0.06, log = false, days }: { include?: readonly number[]; pad?: number; log?: boolean; days?: readonly [from: number, to: number] } = {},
 ): Frame {
   const on = log ? Math.log10 : (v: number) => v;
   const off = log ? (v: number) => 10 ** v : (v: number) => v;
-  let from = Infinity;
-  let to = -Infinity;
+  // Its own first and last day, unless it shares a timeline with other graphs.
+  let [from, to] = days ?? [Infinity, -Infinity];
   let a = Infinity;
   let b = -Infinity;
   const reach = (v: number) => {
@@ -50,8 +50,7 @@ export function frame(
   };
   for (const points of series) {
     for (const [day, value] of points) {
-      from = Math.min(from, day);
-      to = Math.max(to, day);
+      if (!days) [from, to] = [Math.min(from, day), Math.max(to, day)];
       reach(value);
     }
   }
@@ -163,6 +162,45 @@ export function nearest(points: readonly Point[], day: number): number {
     else hi = mid;
   }
   return day - points[lo][0] < points[hi][0] - day ? lo : hi;
+}
+
+/** Which line runs closest to a spot, given in percent like everything else. Closeness
+ *  is measured in pixels, because on a phone two lines can be one pixel apart. The one
+ *  that's lit stays lit until another is clearly closer, so the light doesn't flicker
+ *  between two that run side by side. */
+export function nearestLine(
+  lines: ReadonlyArray<readonly Point[]>,
+  f: Frame,
+  spot: { x: number; y: number },
+  size: { width: number; height: number },
+  lit = -1,
+): number {
+  const across = size.width / 100;
+  const down = size.height / 100;
+  // From the spot to each stretch of the line between two readings.
+  const gaps = lines.map((points) => {
+    let least = Infinity;
+    for (let i = 1; i < points.length; i++) {
+      const ax = (f.x(points[i - 1][0]) - spot.x) * across;
+      const ay = (f.y(points[i - 1][1]) - spot.y) * down;
+      const dx = (f.x(points[i][0]) - spot.x) * across - ax;
+      const dy = (f.y(points[i][1]) - spot.y) * down - ay;
+      const along = clamp(-(ax * dx + ay * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      least = Math.min(least, Math.hypot(ax + along * dx, ay + along * dy));
+    }
+    return least;
+  });
+  const closest = gaps.indexOf(Math.min(...gaps));
+  return lit >= 0 && gaps[closest] >= gaps[lit] * 0.75 ? lit : closest;
+}
+
+/** The next line above or below this one on a given day, for the arrow keys. The top and
+ *  bottom ones stay where they are. */
+export function lineBeside(lines: ReadonlyArray<readonly Point[]>, lit: number, day: number, up: boolean): number {
+  const order = lines
+    .flatMap((points, line) => (points.length ? [{ line, value: points[nearest(points, day)][1] }] : []))
+    .sort((a, b) => a.value - b.value || a.line - b.line);
+  return order[order.findIndex(({ line }) => line === lit) + (up ? 1 : -1)]?.line ?? lit;
 }
 
 export type Side = 'left' | 'middle' | 'right';

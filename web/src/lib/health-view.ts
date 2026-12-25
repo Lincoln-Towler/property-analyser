@@ -5,8 +5,8 @@
 
 import type { SiteData } from './data';
 import type { FeedHealth, SourceHealth } from './feed-health';
-import { adelaideDay, countWord, fmtDate, fmtDayMonth, fmtPriceCompact, isoToTs, sentenceCase } from './format';
-import { joinNames, shortName } from './location-page';
+import { adelaideDay, countWord, fmtDate, fmtDayMonth, fmtPriceCompact, isoToTs, joinNames, sentenceCase } from './format';
+import { shortName } from './location-page';
 import type { PropertyAudit } from './property-audit';
 import type { IndicatorAudit } from './scoring/engine';
 import { indicatorLabel } from './scoring/ui-helpers';

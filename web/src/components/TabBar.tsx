@@ -7,6 +7,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { isCurrentTab } from '@/lib/tabs';
 import { BitcoinIcon, HomeIcon, PinIcon, WaveIcon } from './icons';
 import { isCalm } from './panel-drag';
 
@@ -36,7 +37,7 @@ export function TabBar() {
   return (
     <nav className="tabs floating" aria-label="Main">
       {TABS.map((tab) => {
-        const on = tab.href === '/' ? pathname === '/' : pathname.startsWith(tab.href);
+        const on = isCurrentTab(tab.href, pathname);
         return (
           <Link key={tab.href} href={tab.href} aria-current={on ? 'page' : undefined}>
             {on && <span ref={pill} className="pill" />}

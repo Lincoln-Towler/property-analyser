@@ -55,8 +55,11 @@ export function Columns({ label, rows, keys, value = 'count', tick = value, date
   // Labels under the columns. A phone gets every second or third, always with the newest.
   // A number on top goes with its label, so a wide one never runs into the next.
   const named = rows.map((r, i) => ({ i, text: r.under })).filter((r) => r.text);
+  const every = (n: number) => new Set(named.filter((_, k) => (named.length - 1 - k) % n).map(({ i }) => i));
   const skip = Math.ceil((named.length * 46) / 242);
-  const roomy = new Set(named.filter((_, k) => (named.length - 1 - k) % skip).map(({ i }) => i));
+  const roomy = every(skip);
+  // The narrowest phones have less room again, for the longer labels.
+  const snug = every(skip * Math.ceil((named.length / skip) * (46 / 200)));
 
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -112,7 +115,7 @@ export function Columns({ label, rows, keys, value = 'count', tick = value, date
         </div>
         {named.map(({ i, text }) => (
           <span key={i} className="x-label" style={{ left: `${((i + 0.5) / n) * 100}%` }}>
-            <span className={roomy.has(i) ? 'roomy' : undefined}>{text}</span>
+            <span className={roomy.has(i) ? 'roomy' : snug.has(i) ? 'snug' : undefined}>{text}</span>
           </span>
         ))}
         {at !== null && (

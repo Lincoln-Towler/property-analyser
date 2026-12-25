@@ -82,6 +82,17 @@
   width: 100%;
   height: 100%;
 }
+/* Any line here can be lit. The new one lights up at once, and the last one fades
+   back into the rest. */
+.plot[data-lines] {
+  cursor: pointer;
+}
+.plot[data-lines] svg g {
+  transition: opacity 0.3s;
+}
+.plot[data-lines] svg path {
+  transition: stroke 0.3s, stroke-width 0.3s;
+}
 .plot .gridline,
 .plot .base,
 .plot .rule,
@@ -167,6 +178,15 @@
 }
 .plot .end {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 26%, transparent);
+}
+/* A day worth stopping at. */
+.plot .stop {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--color-primary);
 }
 .plot .spot,
 .plot .mark {
@@ -366,11 +386,21 @@
   text-align: center;
   color: var(--color-secondary);
 }
+/* The arrow hangs off the number, so the number stays over the middle of its tube. */
 .tubes b {
+  position: relative;
   font-size: 21px;
   font-weight: 620;
   letter-spacing: -0.03em;
   color: var(--color-primary);
+}
+.tubes b svg {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 7px);
+  width: 7px;
+  height: 12px;
+  margin-top: -6px;
 }
 .tube {
   position: relative;
@@ -409,8 +439,116 @@
   width: 24px;
   height: 24px;
   margin-left: -12px;
-  color: rgb(18 19 21 / 0.82);
+  color: var(--color-tertiary);
   stroke-width: 2;
+}
+/* As high as the fill, and rising with it. */
+.tube > span {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(calc(100% - var(--p) * 100%) 0 0);
+  animation: uncover 1.3s var(--ease-spring) 0.15s backwards;
+}
+.tube > span svg {
+  color: rgb(18 19 21 / 0.82);
+}
+@keyframes uncover {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+}
+
+/* ---------- from 50 to the score ---------- */
+/* A step for every reading, then the swings and the cycle, each starting at the
+   level the last one ended. On a phone the readings are narrow and share a name. */
+.run {
+  container-type: inline-size;
+  display: block;
+  margin: 26px 0 20px;
+}
+.run-lanes,
+.run-names {
+  display: grid;
+  grid-template-columns: var(--tight);
+  gap: 2px;
+}
+.run-lanes {
+  position: relative;
+  height: 124px;
+}
+/* Neutral, all the way across, to see how far the score sits from it. */
+.run-lanes::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 var(--start);
+  height: 2px;
+  margin-bottom: -1px;
+  border-radius: 2px;
+  background: var(--color-hair);
+}
+.run-lanes > span {
+  position: relative;
+}
+.run-lanes i {
+  position: absolute;
+  inset: auto 0 var(--at);
+  height: max(6px, var(--size));
+  border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 86%, #fff), var(--c) 46%);
+  box-shadow: 0 10px 26px -4px color-mix(in srgb, var(--c) calc(var(--glow) * 100%), transparent);
+}
+.run-lanes .level {
+  height: 8px;
+  margin-bottom: -4px;
+}
+.run-lanes > :first-child .level {
+  box-shadow: none;
+}
+.run-lanes > :last-child .level {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c) calc(var(--glow) * 120%), transparent);
+}
+.run-names {
+  margin-top: 18px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--color-secondary);
+}
+.run-names b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  color: var(--color-primary);
+}
+.run-names .roomy {
+  display: none;
+}
+@container (min-width: 860px) {
+  .run[data-fits='medium'] :is(.run-lanes, .run-names) {
+    grid-template-columns: var(--roomy);
+    gap: 3px;
+  }
+  .run[data-fits='medium'] .run-names .roomy {
+    display: block;
+  }
+  .run[data-fits='medium'] .run-names .tight {
+    display: none;
+  }
+}
+@container (min-width: 1100px) {
+  .run[data-fits='wide'] :is(.run-lanes, .run-names) {
+    grid-template-columns: var(--roomy);
+    gap: 3px;
+  }
+  .run[data-fits='wide'] .run-names .roomy {
+    display: block;
+  }
+  .run[data-fits='wide'] .run-names .tight {
+    display: none;
+  }
 }
 
 /* ---------- the land cycle ---------- */
@@ -494,24 +632,6 @@
 }
 
 /* ---------- bars that show a share ---------- */
-/* One strip split by weight, so the score's make-up is a single glance. */
-.mix {
-  display: flex;
-  gap: 3px;
-  height: 12px;
-  margin: 0 2px 16px;
-}
-.mix i {
-  flex: var(--w) 0 0;
-  border-radius: 5px;
-  background: var(--c);
-}
-.mix i:first-child {
-  border-radius: 9px 5px 5px 9px;
-}
-.mix i:last-child {
-  border-radius: 5px 9px 9px 5px;
-}
 /* A 0 to 100 score: its bar, then its number. */
 .meter {
   display: flex;
@@ -739,32 +859,38 @@
   border-radius: 0 12px 12px 0;
 }
 
-/* ---------- when each sign topped ---------- */
+/* ---------- signs on one timeline ---------- */
+/* A row for each sign, all on the same years: the lines behind them run the whole
+   way down, so it's easy to see which topped first. */
+.tops {
+  position: relative;
+  padding-bottom: 28px;
+}
 .top-row {
   display: grid;
-  grid-template-columns: minmax(118px, 200px) minmax(0, 1fr) 76px;
+  grid-template-columns: 190px minmax(0, 1fr) 96px 10px;
   align-items: center;
-  gap: 14px;
-  min-height: 48px;
+  gap: 20px;
+  min-height: 68px;
   margin: 0 -10px;
   padding: 0 10px;
   border-radius: 14px;
 }
-.top-row .name {
-  font-weight: 600;
+.top-row :is(.name, .figure) {
+  font-weight: 620;
   letter-spacing: -0.012em;
 }
 .top-row .figure {
-  font-weight: 620;
   text-align: right;
 }
-.top-row.years-row {
-  min-height: 24px;
+.top-row :is(.figure, small) {
+  white-space: nowrap;
 }
 .top-row small {
   display: block;
   font-size: 13px;
   font-weight: 400;
+  letter-spacing: 0;
   color: var(--color-tertiary);
 }
 @media (hover: hover) {
@@ -772,41 +898,82 @@
     background: var(--color-chip);
   }
 }
-.track {
-  position: relative;
-  height: 12px;
-  border-radius: 12px;
-  background: var(--color-well);
-}
-.track i {
+/* Lies over the rows, so it must let taps through. */
+.years-row {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--at);
-  right: 0;
-  border-radius: 12px;
-  background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 30%, transparent));
-}
-.track b {
-  position: absolute;
-  top: 50%;
-  left: var(--at);
-  width: 18px;
-  height: 18px;
-  margin: -9px 0 0 -3px;
-  border-radius: 50%;
-  background: var(--c);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 26%, transparent);
+  inset: 0;
+  align-items: stretch;
+  pointer-events: none;
 }
 .years {
   position: relative;
-  height: 20px;
   font-size: 13px;
+  line-height: 1;
   color: var(--color-tertiary);
 }
 .years span {
   position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
   transform: translateX(-50%);
+}
+.years span::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 22px;
+  left: 50%;
+  width: 1px;
+  background: var(--color-hair);
+}
+.top-line {
+  position: relative;
+  display: block;
+  height: 48px;
+}
+.top-line svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.top-line path {
+  vector-effect: non-scaling-stroke;
+}
+.top-line .tail {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: linear-gradient(90deg, #000 var(--at), transparent var(--gone));
+  mask: linear-gradient(90deg, #000 var(--at), transparent var(--gone));
+}
+.top-line .peak,
+.track b {
+  position: absolute;
+  left: var(--at);
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--c, var(--color-steel));
+}
+.top-line .peak {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 26%, transparent), 0 0 18px color-mix(in srgb, var(--c) calc(var(--glow) * 130%), transparent);
+}
+.last-tops .top-row {
+  grid-template-columns: 190px minmax(0, 1fr) 76px;
+  min-height: 44px;
+}
+.track {
+  position: relative;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-hair);
+}
+.track b {
+  top: 50%;
 }
 
 /* ---------- EMPIRICAL ---------- */
@@ -925,11 +1092,20 @@ main .plot svg,
     height: var(--hp, var(--h, 118px));
   }
   .tubes {
-    gap: 8px;
+    gap: 4px;
+  }
+  .tubes a {
+    gap: 6px;
   }
   .hero .tube {
     width: min(100%, 64px);
-    height: 112px;
+    height: 84px;
+  }
+  .tube svg {
+    bottom: 9px;
+    width: 22px;
+    height: 22px;
+    margin-left: -11px;
   }
   .tubes b {
     font-size: 19px;
@@ -953,16 +1129,20 @@ main .plot svg,
     border-radius: 11px;
     font-size: 15px;
   }
-  .track {
-    margin-right: 10px;
-  }
-  .years .odd {
-    display: none;
-  }
   .top-row {
-    grid-template-columns: minmax(0, 112px) minmax(0, 1fr) 62px;
+    grid-template-columns: 110px minmax(0, 1fr) 62px 8px;
     gap: 10px;
-    font-size: 14px;
+    min-height: 60px;
+    font-size: 15px;
+  }
+  .top-line {
+    height: 40px;
+  }
+  .last-tops .top-row {
+    grid-template-columns: 136px minmax(0, 1fr) 68px;
+  }
+  .years span:nth-child(even) {
+    display: none;
   }
   .ladder > li:not(.opens),
   .ladder summary {

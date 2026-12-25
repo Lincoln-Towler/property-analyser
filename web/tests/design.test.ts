@@ -134,6 +134,14 @@ describe('colours', () => {
     expect(matching(code, /#[0-9a-f]{3,8}\b|\brgba?\(/i).sort()).toEqual(['app/layout.tsx', 'components/charts/Dial.tsx']);
     expect(read('app/layout.tsx')).toContain(`themeColor: '${token('edge')}'`);
   });
+
+  it('match in the icon and the home-screen app, which can’t read the stylesheet', () => {
+    const app = JSON.parse(read('app/manifest.webmanifest'));
+    expect(app).toMatchObject({ theme_color: token('edge'), background_color: token('canvas') });
+    for (const icon of app.icons) expect(fs.existsSync(path.join(web, 'public', icon.src)), icon.src).toBe(true);
+    const dial = [...read('app/icon.svg').matchAll(/Z" fill="(#\w{6})"\/>\n  (?=<path|<g)/g)].map((m) => m[1]);
+    expect(dial).toEqual(['danger-fill', 'caution', 'buy', 'go'].map(token));
+  });
 });
 
 describe('the glass', () => {
@@ -149,6 +157,15 @@ describe('the glass', () => {
     expect(blurred).toEqual(['.floating', '.panel[open]', '.tabs.floating', '.top::before', 'dialog::backdrop']);
     for (const r of having((d) => d.startsWith('backdrop-filter'))) {
       expect(r.declarations.some((d) => d.startsWith('-webkit-backdrop-filter')), `${r.selectors}: older Safari`).toBe(true);
+    }
+  });
+
+  it('dims what slides under the tabs, so their names stay readable', () => {
+    // At full brightness a green tile passing behind took a name down to 3.5:1.
+    for (const selector of ['.floating', '.tabs.floating']) {
+      const filters = rules.filter((r) => r.selectors.includes(selector)).flatMap((r) => r.declarations).filter((d) => /backdrop-filter: blur/.test(d));
+      expect(filters, selector).toHaveLength(2);
+      for (const d of filters) expect(Number(/brightness\((0\.\d+)\)/.exec(d)?.[1]), selector).toBeLessThanOrEqual(0.75);
     }
   });
 

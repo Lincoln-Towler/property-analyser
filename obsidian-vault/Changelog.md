@@ -2,6 +2,25 @@
 
 ## December 2026 - Frosted glass redesign
 
+### A second look at the redesign, and everything it found fixed (25 Dec)
+- **Why:** once the redesign was live, Lincoln asked for it to be reviewed and critiqued, then for all five findings to be fixed.
+- **On an iPhone, the tab bar covered the four gauges** when Home opened. The score and its gauges now fit above it on every iPhone except the SE, which is too short.
+- **Home says why the score moved.** The card names the biggest cause. In its panel, every change since July has a dot, and tapping one says what caused it.
+- **Home's numbers add up.** A new card shows the whole run from a neutral 50 to today's score, with the two steps the tiles can't show: big swings in vacancy, and the land cycle.
+- **The Cycle page draws each sign once,** as its real line on one shared timeline, in the order they topped. Nine of them used to appear twice.
+- **Every line on the Locations graph can name itself.** Touch one and it lights up. On a phone, ten of the eleven had no name.
+- **Smaller fixes:**
+  - A score has the same colour wherever it appears.
+  - The tabs' names stay readable when bright colours slide under them.
+  - "Port-Adelaide" fits in Compare, and every card, row and gauge that opens a panel has an arrow.
+  - The health panel explains why SQM's dates look ten days old.
+  - The pages fit an iPhone set to show larger text.
+  - There's an icon for browser tabs and the home screen.
+- **A fault the review missed:** on the live site, Home drew itself twice on every visit, from the redesign until this. Vercel calls the page `/index` when it rebuilds it, so the server and the browser disagreed about which tab to light. A local build doesn't do that, so it only showed on the live site.
+- **No score change:** display only.
+
+**Checked:** every kind of page and every panel at 12 widths from 320 to 1440 (996 panels opened), the other ten locations' pages at two, 3,082 pieces of text for contrast, and by touch in the iPhone simulator's Safari, in the browser and from the home screen. Not yet checked on a real iPhone.
+
 ### The whole site rebuilt in frosted glass (25 Dec)
 - **Why:** Lincoln asked for "nice graphs, minimal but useful look at first glance and clickable items to draw the more intricate details out", in frosted glass on grey with vibrant colours, and with nothing granular about it.
 - **Four tabs instead of six pages:** Home, Locations, Cycle and Bitcoin, in a bar at the thumb on a phone. Indicators became part of Home. Audit became a small health light at the top of every page. Old links still work.

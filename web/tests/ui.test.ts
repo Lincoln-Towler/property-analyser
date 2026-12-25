@@ -18,7 +18,7 @@ import {
   stripLeadingEmoji,
   tsToIso,
 } from '../src/lib/format';
-import { SIGNAL_BANDS, STATUS_META, bandDistances, crossingBands, paint, paintFill, scoreTone, signalBand, vars } from '../src/lib/theme';
+import { SIGNAL_BANDS, STATUS_META, bandDistances, crossingBands, locationTone, paint, paintFill, signalBand, vars } from '../src/lib/theme';
 import { signalForScore } from '../src/lib/scoring/engine';
 import { INDICATORS_CONFIG } from '../src/lib/scoring/config';
 import { classifyIndicator } from '../src/lib/scoring/commentary';
@@ -33,6 +33,7 @@ import {
   warningLine,
 } from '../src/lib/scoring/ui-helpers';
 import { groupByPublisher, sourcePublisher } from '../src/lib/sources';
+import { isCurrentTab } from '../src/lib/tabs';
 import { BTC_USEFUL_LINKS, linkHost } from '../src/lib/useful-links';
 
 describe('format', () => {
@@ -252,14 +253,27 @@ describe('colours', () => {
     expect(vars({ c: 'red', p: 0, gone: null })).toEqual({ '--c': 'red', '--p': 0 });
   });
 
-  it('start green higher for a location, whose score begins at 50', () => {
-    expect([39, 40, 59, 60].map((v) => scoreTone(v))).toEqual(['danger', 'caution', 'caution', 'go']);
-    expect([60, 70].map((v) => scoreTone(v, 70))).toEqual(['caution', 'go']);
+  it('start green at 70 for a location, whose score begins at 50', () => {
+    expect([39, 40, 69, 70].map(locationTone)).toEqual(['danger', 'caution', 'caution', 'go']);
   });
 
   it('turn a line red only past the value that matters', () => {
     expect(crossingBands({ at: 0, side: 'below' }).map((b) => b.tone)).toEqual(['danger', 'steel']); // a yield curve
     expect(crossingBands({ at: 0.5, side: 'above' }).map((b) => b.tone)).toEqual(['steel', 'danger']); // the Sahm rule
+  });
+});
+
+describe('the tab bar', () => {
+  const lit = (path: string) => ['/', '/locations', '/cycle', '/btc'].filter((href) => isCurrentTab(href, path));
+
+  it('lights one tab on every page', () => {
+    expect(['/', '/locations', '/locations/wodonga-vic', '/cycle', '/btc'].map(lit)).toEqual([['/'], ['/locations'], ['/locations'], ['/cycle'], ['/btc']]);
+    expect(lit('/no-such-page')).toEqual([]);
+  });
+
+  it('lights Home under the name Vercel gives it when it rebuilds the page', () => {
+    // If the server and the browser disagree here, the page is thrown away and redrawn on every visit
+    expect(lit('/index')).toEqual(['/']);
   });
 });
 

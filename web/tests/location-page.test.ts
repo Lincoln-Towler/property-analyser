@@ -19,7 +19,8 @@ import {
   type LocationProject,
 } from '../src/lib/location-facts';
 import { empiricalChecklist, fmtMonthLong, fmtMonthRange } from '../src/lib/location-checklist';
-import { areaLabel, joinNames, locationFromSlug, locationSlug, ordinal, rankText, shortName, verdictSentence } from '../src/lib/location-page';
+import { joinNames } from '../src/lib/format';
+import { areaLabel, locationFromSlug, locationSlug, ordinal, rankText, shortName, verdictSentence } from '../src/lib/location-page';
 
 // The rules as they were written before the breakdown existed, kept here so the
 // refactor can be checked against them.

@@ -4,7 +4,7 @@
 
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
-import { STATUS_META, paint, paintFill, scoreTone, vars, type StatusKind, type Tone } from '@/lib/theme';
+import { STATUS_META, paint, paintFill, vars, type StatusKind, type Tone } from '@/lib/theme';
 import { fmtAdelaideTime, fmtMonth, fmtSigned } from '@/lib/format';
 import { BackIcon, Chevron } from './icons';
 
@@ -72,8 +72,7 @@ export function PageTitle({ title, state, back, children }: { title: ReactNode; 
   );
 }
 
-/** A heading between groups of cards, with a line of explanation and room for a
- *  legend or a button. */
+/** A heading between groups of cards, with a line of explanation and room for a button. */
 export function SectionHead({ title, side, children }: { title: string; side?: ReactNode; children?: ReactNode }) {
   return (
     <div className="sec">
@@ -113,9 +112,9 @@ export function Big({ children, unit }: { children: ReactNode; unit?: ReactNode 
 }
 
 /** A 0 to 100 score as a bar and its number. */
-export function Meter({ score, good, className = '', children }: { score: number; good?: number; className?: string; children?: ReactNode }) {
+export function Meter({ score, tone, className = '', children }: { score: number; tone: Tone; className?: string; children?: ReactNode }) {
   return (
-    <span className={`meter ${className}`} style={vars({ c: paintFill(scoreTone(score, good)), p: score / 100 })}>
+    <span className={`meter ${className}`} style={vars({ c: paintFill(tone), p: score / 100 })}>
       <i />
       {children ?? score}
     </span>

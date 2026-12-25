@@ -29,7 +29,7 @@ import { empiricalChecklist, fmtMonthLong, fmtMonthRange } from '@/lib/location-
 import { areaLabel, fullName, locationFromSlug, locationSlug, rankText, shortName, stateOf, verdictSentence } from '@/lib/location-page';
 import { dayOf, toPoints } from '@/lib/chart';
 import { countWord, fmtDate, fmtMonth, fmtPriceCompact, fmtSigned, sentenceCase } from '@/lib/format';
-import { LOCATION_GOOD, paint, paintFill, scoreTone, vars, type Tone } from '@/lib/theme';
+import { locationTone, paint, paintFill, vars, type Tone } from '@/lib/theme';
 import { Columns } from '@/components/charts/Columns';
 import { Plot, RangedPlot } from '@/components/charts/Plot';
 import { Chevron } from '@/components/icons';
@@ -484,7 +484,7 @@ export default async function LocationPage({ params }: { params: Promise<{ slug:
 
       <div className="deck charts">
         <ScoreCard me={me} all={all} alone={prices.length < 2} />
-        {prices.length > 1 && <PriceCard prices={prices} name={name} tone={scoreTone(me.score, LOCATION_GOOD)} />}
+        {prices.length > 1 && <PriceCard prices={prices} name={name} tone={locationTone(me.score)} />}
 
         <Tile span={12}>
           <div className="hd">

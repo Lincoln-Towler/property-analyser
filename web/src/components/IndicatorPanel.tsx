@@ -14,7 +14,7 @@ export function IndicatorPanel({ view: v }: { view: IndicatorView }) {
   const { look, scored } = v;
   const reach = graphReach(v);
   const warned = warningInView(v, reach) ? v.warning! : null;
-  const none = Math.abs(v.effect) < 0.05;
+  const none = v.effect === 0;
   return (
     <Panel id={v.key} title={v.name}>
       <div className="big">{v.reading}</div>
