@@ -1,215 +1,361 @@
 import Link from 'next/link';
-import { getSiteData } from '@/lib/data';
-import { calculateMarketScoreV3, buildAudit } from '@/lib/scoring/engine';
-import type { IndicatorScore } from '@/lib/scoring/engine';
-import { buildCommentaryParts, type CommentaryFactor } from '@/lib/scoring/commentary';
-import { INDICATORS_CONFIG } from '@/lib/scoring/config';
-import { cycleCaption, indicatorLabel, riskNotice, scoreDaysAgo } from '@/lib/scoring/ui-helpers';
-import { STATUS_META, bandDistances, signalBand, scoreTone } from '@/lib/theme';
-import { fmtDate, fmtDayMonth, fmtIndicator, sentenceCase, stripLeadingEmoji } from '@/lib/format';
-import { ScoreHistoryChart } from '@/components/IndicatorChart';
-import { ScoreGauge } from '@/components/ScoreGauge';
+import { getSiteData, getLocationsOverview } from '@/lib/data';
+import { getBtcData } from '@/lib/btc';
+import { signalName, signalTone } from '@/lib/btc-view';
+import { calculateMarketScoreV3, type IndicatorScore } from '@/lib/scoring/engine';
+import { buildCommentaryParts } from '@/lib/scoring/commentary';
+import { riskNotice, scoreDaysAgo } from '@/lib/scoring/ui-helpers';
+import { scoreAllLocations, type ScoredLocation } from '@/lib/scoring/location';
+import { indicatorViews, tileReach, type IndicatorView } from '@/lib/indicator-view';
+import { askingPriceHistory, type LocationFact } from '@/lib/location-facts';
+import { locationSlug, placeOf, shortName, stateOf } from '@/lib/location-page';
+import { cycleSentence, cycleTitle, cycleYear, currentCycle, whatComesNext } from '@/lib/cycle-view';
+import { toPoints } from '@/lib/chart';
+import { countWord, fmtDayMonth, fmtPriceCompact, fmtSigned, fmtUsd, monthName, sentenceCase } from '@/lib/format';
+import { LOCATION_GOOD, paint, paintFill, scoreTone, signalBand, vars, type StatusKind } from '@/lib/theme';
+import { Dial } from '@/components/charts/Dial';
+import { Spark } from '@/components/charts/Spark';
+import { Wave } from '@/components/charts/Wave';
+import { Chevron } from '@/components/icons';
+import { IndicatorPanel } from '@/components/IndicatorPanel';
+import { LevelLadder } from '@/components/LevelLadder';
+import { LocationPanel } from '@/components/LocationPanel';
+import { Panel } from '@/components/Panels';
+import { HistoryPanel, PILLARS, PillarPanel, PillarTube, ScorePanel, bandReach, nextBandRule } from '@/components/ScorePanels';
 import { SetupNotice } from '@/components/SetupNotice';
-import { InfoTip } from '@/components/InfoTip';
-import { Bar, Card, DataStamp, Fill, SectionTitle } from '@/components/ui';
+import { Big, CardHead, Colophon, Dot, Meter, Notice, PanelLink, SectionHead, Status } from '@/components/ui';
 
 export const revalidate = 3600;
 
-const KEY_ROWS = ['interest_rate', 'household_debt_gdp', 'rental_vacancy_rate', 'mortgage_stress_rate'];
+/** The commentary's advice as two short sentences instead of one with a dash. */
+function twoSentences(text: string): string {
+  return text
+    .split(' — ')
+    .map((part) => sentenceCase(part))
+    .join('. ');
+}
 
-const PILLARS: Array<[string, 'affordability' | 'supply_demand' | 'financial_stress' | 'momentum', string]> = [
-  ['Affordability', 'affordability', 'cash rate, debt, mortgage stress'],
-  ['Supply and demand', 'supply_demand', 'vacancy, approvals, clearance'],
-  ['Financial health', 'financial_stress', 'unemployment, stress, credit'],
-  ['Momentum', 'momentum', 'direction of every indicator'],
-];
+/** A tile's size follows its weight, so the biggest tiles count for the most. */
+function tileSize(v: IndicatorView, all: IndicatorView[]): string {
+  if (v.weight >= 25) return 'span6 lead';
+  if (v.weight < 15) return 'span3';
+  // An odd number of small tiles leaves a gap on a phone, so the first goes full width.
+  const small = all.filter((x) => x.weight < 25);
+  return small.length % 2 && small[0] === v ? 'span4 wide' : 'span4';
+}
 
-function FactorColumn({ title, tone, items }: { title: string; tone: string; items: CommentaryFactor[] }) {
+function IndicatorTile({ view: v, all, n }: { view: IndicatorView; all: IndicatorView[]; n: number }) {
+  const lead = v.weight >= 25;
+  const none = Math.abs(v.effect) < 0.05;
+  const says = [
+    `${v.name} ${v.reading}`,
+    v.status?.label.toLowerCase(),
+    v.target && `target ${v.target}`,
+    none ? 'no effect on the score' : `${fmtSigned(v.effect)} points`,
+  ];
   return (
-    <div>
-      <h3 className={`mb-2 text-[13px] font-semibold ${tone}`}>
-        {title} <span className="font-normal text-tertiary">({items.length})</span>
-      </h3>
-      {items.length ? (
-        <ul className="space-y-2.5">
-          {items.map((f) => (
-            <li key={f.key} className="text-sm">
-              {f.display}
-              <span className="block text-xs text-secondary">{f.note}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-tertiary">None right now.</p>
-      )}
-    </div>
+    <PanelLink to={v.key} className={`card tile ${tileSize(v, all)}`} style={vars({ n })} label={says.filter(Boolean).join(', ')}>
+      <span className="hd">
+        {v.look.short ? (
+          <span>
+            <span className="short">{v.look.short}</span>
+            <span className="full">{v.name}</span>
+          </span>
+        ) : (
+          <span>{v.name}</span>
+        )}
+        <span className="effect">{none ? '0' : fmtSigned(v.effect)}</span>
+        <Chevron />
+      </span>
+      <span className="big">{v.reading}</span>
+      <span className="meta">
+        {v.status && <Status tone={v.status.tone}>{v.status.label}</Status>}
+        {v.shortTarget && <span>target {v.shortTarget}</span>}
+      </span>
+      <Spark
+        points={v.points}
+        tone={v.status?.tone}
+        step={v.look.step}
+        height={lead ? 104 : 66}
+        include={tileReach(v)}
+        zone={v.zone}
+        zoneLabel={lead ? (v.target ?? undefined) : undefined}
+        warn={v.warning?.value}
+        warnLabel={lead ? v.warning?.name : undefined}
+      />
+    </PanelLink>
   );
 }
 
-export default async function Dashboard() {
-  const data = await getSiteData();
+function LocationRow({ me, all, facts }: { me: ScoredLocation; all: ScoredLocation[]; facts: LocationFact[] }) {
+  const price = me.metrics.median_price?.value;
+  const growth = me.metrics.annual_growth?.value;
+  const tone = scoreTone(me.score, LOCATION_GOOD);
+  return (
+    <PanelLink to={locationSlug(me.location)} className="row home-row">
+      <span className="rank">{placeOf(all, me)}</span>
+      <span className="name">
+        {shortName(me.location)}
+        <small>{stateOf(me.location)}</small>
+      </span>
+      <span>
+        <Spark points={toPoints(askingPriceHistory(facts).slice(-61))} tone={tone} height={34} width={2} end={false} />
+      </span>
+      <span className="figure">
+        {price !== undefined && fmtPriceCompact(price)}
+        {growth !== undefined && <small>{fmtSigned(growth)}%</small>}
+      </span>
+      <Meter score={me.score} good={LOCATION_GOOD} />
+    </PanelLink>
+  );
+}
+
+const LEGEND: Array<[kind: StatusKind, words: string]> = [
+  ['danger', 'past warning'],
+  ['warning', 'to watch'],
+  ['success', 'on target'],
+];
+
+export default async function Home() {
+  const [data, btc, places] = await Promise.all([
+    getSiteData(),
+    // Home is still worth showing when Bitcoin's tables can't be read.
+    getBtcData().catch(() => null),
+    getLocationsOverview(),
+  ]);
   if (!data) return <SetupNotice />;
 
   const now = new Date();
-  const v3 = calculateMarketScoreV3(data.scoring, data.propertyData, now);
-  const parts = buildCommentaryParts(data.scoring, v3.score, now);
-  const ci = v3.breakdown.confidence_interval;
-  const sub = v3.breakdown.sub_scores;
-  const staleCount = buildAudit(data.series, now).filter((a) => a.point_count > 0 && a.stale).length;
-  const band = signalBand(v3.score);
-  const scores = (v3.breakdown.indicator_scores ?? {}) as Record<string, IndicatorScore>;
-  const caption = cycleCaption(
-    v3.breakdown.cycle_multiplier as number | undefined,
-    v3.breakdown.cycle_position as number | undefined,
-  );
-  const risks = ((v3.breakdown.risk_warnings as string[] | undefined) ?? []).map(riskNotice);
-  const indicatorCount = Object.keys(INDICATORS_CONFIG).length;
+  const result = calculateMarketScoreV3(data.scoring, data.propertyData, now);
+  if (result.breakdown.error) return <Notice status="danger">No indicator has a reading, so there’s no score today.</Notice>;
 
-  // What the meter's caption says: which way the score has moved in a month, and
-  // how close it is to the bands either side.
-  const previous = scoreDaysAgo(data.scoreHistory);
-  const change = previous ? v3.score - previous.score : null;
-  const trend =
-    previous && change !== null
-      ? Math.abs(change) < 0.05
-        ? `Unchanged since ${fmtDayMonth(previous.date)}`
-        : `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change).toFixed(1)} since ${fmtDayMonth(previous.date)}`
-      : null;
-  const near = bandDistances(v3.score);
-  const position = [
-    near.below && `${near.below.distance.toFixed(1)} above ${sentenceCase(near.below.label)}`,
-    near.above && `${near.above.distance.toFixed(1)} below ${sentenceCase(near.above.label)}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const { score } = result;
+  const band = signalBand(score);
+  const { scored, tracked } = indicatorViews(data, result, now);
+  const scores = (result.breakdown.indicator_scores ?? {}) as Record<string, IndicatorScore>;
+  const pillars = result.breakdown.sub_scores;
+  const risks = ((result.breakdown.risk_warnings as string[] | undefined) ?? []).map(riskNotice);
+  const advice = twoSentences(buildCommentaryParts(data.scoring, score, now).recommendation);
+
+  const history = data.scoreHistory;
+  const previous = scoreDaysAgo(history);
+  const rule = nextBandRule(score);
+
+  const cycle = currentCycle(now);
+  const { year, rest } = cycleYear(cycle);
+  const next = whatComesNext(cycle);
+
+  const flagTotal = btc?.flags.filter((f) => f.is_active).reduce((sum, f) => sum + f.score_modifier, 0) ?? 0;
+  const signal = btc?.latest?.signal;
+
+  const locations = scoreAllLocations(data.propertyData);
+  const factsOf = (location: string) => places?.byLocation[location]?.facts ?? [];
+  const half = Math.ceil(locations.length / 2);
+
+  // The strip and the tiles agree: worst first, each as wide as its weight.
+  const byStatus = LEGEND.map(([kind, words]) => ({ words, views: scored.filter((v) => v.status?.kind === kind) }));
+  const share = (views: IndicatorView[]) => Math.round(views.reduce((sum, v) => sum + v.share, 0));
 
   return (
-    <div className="space-y-2.5">
-      <h1 className="sr-only">Market score</h1>
-
-      <div className="grid gap-2.5 md:grid-cols-2">
-        <Card>
-          <SectionTitle
-            right={
-              ci?.level && (
-                <InfoTip label={`${ci.level} confidence`}>
-                  The engine puts the score somewhere from {ci.lower.toFixed(1)} to {ci.upper.toFixed(1)}. It only checks that every indicator
-                  has a reading, not how old each one is, so it can read high while some inputs are stale. Audit shows their ages.
-                </InfoTip>
-              )
-            }
-          >
-            Market score
-          </SectionTitle>
-          <ScoreGauge score={v3.score} previous={previous} />
-          <div className="mt-1 flex items-center justify-center gap-3">
-            <span className="text-[56px] font-light leading-none tracking-tight">{v3.score.toFixed(1)}</span>
-            <Fill fill={band.fill} className="px-3.5 py-1.5 text-[15px]">
-              {sentenceCase(stripLeadingEmoji(v3.signal))}
-            </Fill>
-          </div>
-          <div className="mt-3 space-y-0.5 text-center text-[13px] text-secondary">
-            {trend && <p>{trend}</p>}
-            <p>{position}</p>
-            {caption && <p className="pt-1 text-xs text-tertiary">{caption}</p>}
-          </div>
-          {risks.map((r) => (
-            <p key={r.text} className={`mt-2 text-sm font-medium ${STATUS_META[r.status].text}`}>
-              {r.text}
+    <>
+      <div className="deck">
+        <section className="card hero span12" style={vars({ c: paint(band.tone) })}>
+          <div className="halo" aria-hidden />
+          <div>
+            <h1 className="hd">Market score</h1>
+            <p className="score">{score.toFixed(1)}</p>
+            <p className="verdict">
+              <Dot tone={band.tone} />
+              {sentenceCase(band.label)}
             </p>
-          ))}
-        </Card>
-
-        <Card className="flex flex-col">
-          <SectionTitle right="Out of 100, higher is better">Four pillars</SectionTitle>
-          <div className="flex flex-1 flex-col justify-around gap-3">
-            {sub &&
-              PILLARS.map(([label, key, hint]) => {
-                const value = sub[key];
-                const tone = scoreTone(value);
-                return (
-                  <div key={key}>
-                    <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
-                      <span className="text-secondary">
-                        {label} <span className="hidden text-xs text-tertiary lg:inline">· {hint}</span>
-                      </span>
-                      <span className={`font-medium ${tone.text}`}>{value.toFixed(0)}</span>
-                    </div>
-                    <Bar value={value} fill={tone.bar} />
-                  </div>
-                );
-              })}
+            <p className="say">{advice}</p>
+            {risks.map((r) => (
+              <p key={r.text} className="mt-3 text-[15px] font-semibold">
+                {r.text}
+              </p>
+            ))}
+            <PanelLink to="score" className="push">
+              How it’s made <Chevron />
+            </PanelLink>
           </div>
-        </Card>
+          <Dial score={score} />
+          {pillars && (
+            <div className="tubes">
+              {PILLARS.map((p) => (
+                <PillarTube key={p.key} pillar={p} value={pillars[p.key]} />
+              ))}
+            </div>
+          )}
+        </section>
 
-        <Card>
-          <SectionTitle>Indicators</SectionTitle>
-          <div className="-mx-2 grid grid-cols-[minmax(0,1fr)_auto_2.5rem] gap-x-3 px-2 pb-1 text-[11px] font-medium text-tertiary">
-            <span />
-            <span className="text-right">Reading</span>
-            <span className="text-right">Score</span>
-          </div>
-          <ul className="-mx-2">
-            {KEY_ROWS.map((key) => {
-              const entry = scores[key];
-              return (
-                <li key={key}>
-                  <Link
-                    href={`/indicators#${key}`}
-                    className="grid grid-cols-[minmax(0,1fr)_auto_2.5rem] items-baseline gap-x-3 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-tile"
-                  >
-                    <span className="text-secondary">{indicatorLabel(key)}</span>
-                    <span className="text-right">
-                      {entry ? fmtIndicator(entry.value, INDICATORS_CONFIG[key].unit) : 'No data'}
-                    </span>
-                    <span className={`text-right font-medium ${entry ? scoreTone(entry.score).text : ''}`}>
-                      {entry ? entry.score : ''}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          <Link href="/indicators" className="mt-2 inline-block text-[13px] text-accent hover:underline">
-            All {indicatorCount} indicators
-          </Link>
-        </Card>
+        {history.length > 1 ? (
+          <PanelLink to="history" className="card glance span5" style={vars({ n: 1 })}>
+            <CardHead opens>Since {monthName(history[0].score_date)}</CardHead>
+            <Big
+              unit={
+                <>
+                  {previous && `since ${fmtDayMonth(previous.date)}. `}
+                  {rule && `${rule.label}.`}
+                </>
+              }
+            >
+              {previous ? fmtSigned(score - previous.score) : score.toFixed(1)}
+            </Big>
+            <Spark
+              points={toPoints(history.map((r) => ({ date: r.score_date, value: r.final_score })))}
+              bands
+              height={96}
+              include={bandReach(score)}
+              rule={rule?.at}
+              className="mr-1.5 mt-4"
+            />
+          </PanelLink>
+        ) : (
+          <section className="card glance span5">
+            <CardHead>Score history</CardHead>
+            <p className="note mt-2">{data.errors.scoreHistory ? 'Couldn’t be read just now.' : 'One reading is saved each day, so the line starts tomorrow.'}</p>
+          </section>
+        )}
 
-        {data.scoreHistory.length > 1 && (
-          <Card>
-            <SectionTitle right={`${data.scoreHistory.length} days`}>Score history</SectionTitle>
-            <ScoreHistoryChart points={data.scoreHistory.map((r) => ({ date: r.score_date, score: r.final_score }))} />
-          </Card>
+        <PanelLink to="cycle" className="card glance span4" style={vars({ n: 2 })}>
+          <CardHead opens>Land cycle</CardHead>
+          <Big unit={rest}>{year}</Big>
+          <Wave state={cycle} className="to-floor" />
+        </PanelLink>
+
+        {btc?.latest && signal ? (
+          <PanelLink to="btc" className="card glance span3" style={vars({ n: 3 })}>
+            <CardHead opens>Bitcoin</CardHead>
+            <Big>{fmtUsd(btc.latest.price_usd)}</Big>
+            <p className="mt-1.5 text-sm">
+              <Status tone={signalTone(signal)}>
+                {signalName(signal)}, {btc.latest.score.toFixed(1)}
+                <span className="wide-only"> out of 10</span>
+              </Status>
+            </p>
+            <Spark
+              points={toPoints(btc.daily.map((d) => ({ date: d.date, value: d.price })))}
+              tone={signalTone(signal)}
+              height={72}
+              className="to-floor mr-1.5 md:mt-3.5"
+            />
+          </PanelLink>
+        ) : (
+          <section className="card glance span3">
+            <CardHead>Bitcoin</CardHead>
+            <p className="note mt-2">No reading just now.</p>
+          </section>
         )}
       </div>
 
-      <Card>
-        <SectionTitle
-          right={
-            staleCount > 0 ? (
-              <Link href="/audit" className="text-caution hover:underline">
-                {staleCount} stale indicator{staleCount > 1 ? 's' : ''}, see Audit
-              </Link>
-            ) : undefined
-          }
-        >
-          Market commentary
-        </SectionTitle>
-        <div className="mb-5 rounded-lg bg-tile px-4 py-3">
-          <p className="text-sm">{parts.recommendation}</p>
-          <p className="mt-1 text-xs text-tertiary">
-            Year {parts.cyclePosition.toFixed(1)} of 18.6 ({parts.phase})
-          </p>
-        </div>
-        <div className="grid gap-5 md:grid-cols-3">
-          <FactorColumn title="Bearish" tone="text-danger" items={parts.bearish} />
-          <FactorColumn title="Bullish" tone="text-go" items={parts.bullish} />
-          <FactorColumn title="Neutral or watch" tone="text-primary" items={parts.neutral} />
-        </div>
-        <p className="mt-5 text-xs text-tertiary">Generated from the latest indicator data on {fmtDate(now.toISOString())}.</p>
-      </Card>
+      <SectionHead
+        title="What’s moving the score"
+        side={
+          <div className="legend">
+            {byStatus.map(({ words, views }, i) => (
+              <Status key={words} tone={(['danger', 'caution', 'go'] as const)[i]}>
+                {views.length} {words}
+              </Status>
+            ))}
+          </div>
+        }
+      >
+        Bigger tiles count for more. The number in the corner is what each one adds to, or takes from, a neutral 50.
+      </SectionHead>
+      <div className="mix" role="img" aria-label={`Share of the score: ${byStatus.map(({ words, views }) => `${share(views)}% ${words}`).join(', ')}`}>
+        {byStatus.flatMap(({ views }) => views).map((v) => (
+          <i key={v.key} style={vars({ w: v.weight, c: paintFill(v.status!.tone) })} />
+        ))}
+      </div>
+      <div className="deck tiles">
+        {scored.map((v, n) => (
+          <IndicatorTile key={v.key} view={v} all={scored} n={n} />
+        ))}
+      </div>
 
-      <DataStamp fetchedAt={data.fetchedAt} />
-    </div>
+      <SectionHead
+        title="Where it looks strongest"
+        side={
+          <Link href="/locations" className="push">
+            Compare them <Chevron />
+          </Link>
+        }
+      >
+        {sentenceCase(countWord(locations.length))} locations, scored on growth, yield, vacancy and days on market. The line is five years of asking prices.
+      </SectionHead>
+      {locations.length ? (
+        <div className="card p-4">
+          <div className="pair">
+            <div className="rows">
+              {locations.slice(0, half).map((l) => (
+                <LocationRow key={l.location} me={l} all={locations} facts={factsOf(l.location)} />
+              ))}
+            </div>
+            <div className="rows more">
+              {locations.slice(half).map((l) => (
+                <LocationRow key={l.location} me={l} all={locations} facts={factsOf(l.location)} />
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <Notice status="warning">
+          {data.errors.propertyData ? 'The locations couldn’t be read just now. The figures are still saved.' : 'No location has any figures yet.'}
+        </Notice>
+      )}
+
+      <Colophon fetchedAt={data.fetchedAt}>
+        One input among many, not financial advice. Figures from the Reserve Bank, the ABS, the BIS, SQM Research, Roy Morgan, Cotality and PropertyUpdate.
+      </Colophon>
+
+      <ScorePanel result={result} tracked={tracked} />
+      <HistoryPanel history={history} score={score} previous={previous} />
+      {pillars && PILLARS.map((p) => <PillarPanel key={p.key} pillar={p} value={pillars[p.key]} scores={scores} views={scored} />)}
+      {[...scored, ...tracked].map((v) => (
+        <IndicatorPanel key={v.key} view={v} />
+      ))}
+      <Panel id="cycle" title={cycleTitle(cycle)}>
+        <p>{cycleSentence(cycle)}</p>
+        <div className="mt-6">
+          <Wave state={cycle} full h={250} phoneH={200} />
+        </div>
+        <p className="note">An illustration of the typical shape, not data.</p>
+        <h3>{next.title}</h3>
+        <p>{next.text}</p>
+        <Link href="/cycle" className="push">
+          See the late-cycle signs <Chevron />
+        </Link>
+      </Panel>
+      {btc?.latest && (
+        <Panel id="btc" title="Bitcoin levels">
+          <p>
+            What the signal would say at each price, with today’s flags. The number on the right is the score out of 10.
+          </p>
+          <div className="mt-5">
+            <LevelLadder
+              levels={btc.levels}
+              price={btc.latest.price_usd}
+              score={btc.latest.score}
+              band={btc.latest.current_band}
+              modifier={flagTotal}
+            />
+          </div>
+          <Link href="/btc" className="push">
+            Open Bitcoin <Chevron />
+          </Link>
+          <p className="note">One reading a day, at about 6 am in Adelaide. Not financial advice.</p>
+        </Panel>
+      )}
+      {locations.map((l) => (
+        <LocationPanel
+          key={l.location}
+          me={l}
+          all={locations}
+          rows={data.propertyData.filter((r) => r.location === l.location)}
+          facts={factsOf(l.location)}
+          projects={places?.byLocation[l.location]?.projects ?? []}
+        />
+      ))}
+    </>
   );
 }

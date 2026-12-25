@@ -23,6 +23,21 @@ export function shortName(location: string): string {
   return location.replace(/\s+(NSW|VIC|QLD|SA|WA|TAS|NT|ACT)$/, '');
 }
 
+/** 'Newcastle NSW' → 'NSW'. */
+export function stateOf(location: string): string {
+  return location.slice(shortName(location).length).trim();
+}
+
+/** 'Newcastle NSW' → 'Newcastle, NSW', for a heading. */
+export function fullName(location: string): string {
+  return [shortName(location), stateOf(location)].filter(Boolean).join(', ');
+}
+
+/** A location's place among the others. A tie shares the higher place. */
+export function placeOf(scored: ScoredLocation[], me: ScoredLocation): number {
+  return scored.filter((s) => s.score > me.score).length + 1;
+}
+
 /** What to call the area the ABS and DEWR figures cover: 'Council area' for a
  *  town, 'Greater Sydney' for a capital city (the ABS's own name for it). */
 export function areaLabel(location: string, kind: 'council' | 'city' | null): string {

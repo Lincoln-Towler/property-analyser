@@ -1,35 +1,24 @@
-// UI helpers derived from config thresholds, ported from
-// indicator_target_text / indicator_progress_fraction / indicator_status.
+// What the site says about a reading, worked out from the config thresholds:
+// its target, its warning level and its status, in plain words.
 
 import type { IndicatorConfig } from './config';
+import { classifyIndicator } from './commentary';
 import { sentenceCase, stripLeadingEmoji } from '../format';
+import { SIDE_STATUS, STATUS_META, type StatusKind, type Tone } from '../theme';
 
+const amount = (v: number, unit: string) => `${v.toLocaleString('en-AU', { maximumFractionDigits: 2 })}${unit}`;
+
+/** The target in words: "under 2%", "2.5–4%", "240,000 or more". */
 export function indicatorTargetText(config: IndicatorConfig): string | null {
-  const unit = config.unit ?? '';
-  if (config.impact === 'inverse') {
-    if (config.optimal_below !== undefined) return `<${config.optimal_below}${unit}`;
-    if (config.healthy_below !== undefined) return `<${config.healthy_below}${unit}`;
-    if (config.optimal_max !== undefined && config.optimal_min !== undefined)
-      return `${config.optimal_min}-${config.optimal_max}${unit}`;
-  } else if (config.impact === 'direct') {
-    if (config.optimal_above !== undefined) {
-      const v = config.optimal_above;
-      return v >= 1000 ? `>${v.toLocaleString('en-US')}${unit}` : `>${v}${unit}`;
-    }
-    if (config.healthy_above !== undefined) return `>${config.healthy_above}${unit}`;
-    if (config.healthy_range !== undefined) {
-      const [lo, hi] = config.healthy_range;
-      return `${lo}-${hi}${unit}`;
-    }
-  }
-  return null;
+  const band = targetBand(config);
+  if (!band) return null;
+  const [lo, hi] = band;
+  if (lo !== null && hi !== null) return `${amount(lo, '')}–${amount(hi, config.unit)}`;
+  return lo !== null ? `${amount(lo, config.unit)} or more` : `under ${amount(hi!, config.unit)}`;
 }
 
-/**
- * The target zone as numbers, for shading on charts. Mirrors
- * indicatorTargetText so the shaded band always matches the "Target:" text.
- * A null bound means the zone is open-ended on that side.
- */
+/** The target zone as numbers, for shading on charts. A null bound means the zone
+ *  is open-ended on that side. */
 export function targetBand(config: IndicatorConfig): [number | null, number | null] | null {
   if (config.impact === 'inverse') {
     if (config.optimal_below !== undefined) return [null, config.optimal_below];
@@ -44,85 +33,53 @@ export function targetBand(config: IndicatorConfig): [number | null, number | nu
   return null;
 }
 
-/**
- * The first threshold where the indicator turns bad, labelled with what it
- * actually is — so a line drawn at the 30% warning level reads "warning >30%",
- * never the 25% target.
- */
-export function warningLine(config: IndicatorConfig): { value: number; label: string } | null {
-  const unit = config.unit ?? '';
-  const fmt = (v: number) => (v >= 1000 ? v.toLocaleString('en-US') : String(v));
-  if (config.impact === 'inverse') {
-    if (config.warning_above !== undefined)
-      return { value: config.warning_above, label: `warning >${fmt(config.warning_above)}${unit}` };
-    if (config.oversupply_above !== undefined)
-      return { value: config.oversupply_above, label: `oversupply >${fmt(config.oversupply_above)}${unit}` };
-    if (config.danger_above !== undefined)
-      return { value: config.danger_above, label: `danger >${fmt(config.danger_above)}${unit}` };
-  } else if (config.impact === 'direct') {
-    if (config.weak_below !== undefined)
-      return { value: config.weak_below, label: `weak <${fmt(config.weak_below)}${unit}` };
-    if (config.deficit_below !== undefined)
-      return { value: config.deficit_below, label: `deficit <${fmt(config.deficit_below)}${unit}` };
-    if (config.crisis_below !== undefined)
-      return { value: config.crisis_below, label: `crisis <${fmt(config.crisis_below)}${unit}` };
-  }
-  return null;
+export interface WarningLine {
+  value: number;
+  /** What the config calls it: Warning, Oversupply, Danger, Weak, Deficit or Crisis. */
+  name: string;
+  /** "above 30%" or "below 55%". */
+  words: string;
 }
 
-/** Short status phrase for a reading ('Above warning', 'In optimal zone'),
- *  taken from the commentary classifier's note so the two never disagree. */
-export function statusPhrase(note: string): string {
-  const phrase = note.replace(/\s*\(.*$/, '').trim();
-  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+/** The first threshold where the indicator turns bad, named for what it actually
+ *  is, so a line drawn at the 30% warning level never reads as the 25% target. */
+export function warningLine(config: IndicatorConfig): WarningLine | null {
+  const line = (value: number | undefined, name: string, side: 'above' | 'below') =>
+    value === undefined ? null : { value, name, words: `${side} ${amount(value, config.unit)}` };
+  if (config.impact === 'inverse') {
+    return (
+      line(config.warning_above, 'Warning', 'above') ??
+      line(config.oversupply_above, 'Oversupply', 'above') ??
+      line(config.danger_above, 'Danger', 'above')
+    );
+  }
+  return (
+    line(config.weak_below, 'Weak', 'below') ??
+    line(config.deficit_below, 'Deficit', 'below') ??
+    line(config.crisis_below, 'Crisis', 'below')
+  );
 }
 
-export function indicatorProgressFraction(value: number | null, config: IndicatorConfig): number {
-  if (value === null) return 0;
-  if (config.impact === 'inverse') {
-    const ceiling =
-      config.danger_above ?? config.oversupply_above ?? config.warning_above ?? config.optimal_max;
-    if (ceiling) return Math.max(0, Math.min(1, value / (ceiling * 1.1)));
-  } else if (config.impact === 'direct') {
-    const ceiling = config.optimal_above ?? config.strong_above ?? config.healthy_above;
-    if (ceiling) return Math.max(0, Math.min(1, value / ceiling));
-  }
-  return 0.5;
+export interface ReadingStatus {
+  kind: StatusKind;
+  label: string;
+  tone: Tone;
 }
 
-export type IndicatorStatus = 'success' | 'warning' | 'danger';
-
-export function indicatorStatus(value: number | null, config: IndicatorConfig): IndicatorStatus {
-  if (value === null) return 'warning';
-  if (config.impact === 'inverse') {
-    if (config.danger_above !== undefined && value > config.danger_above) return 'danger';
-    if (config.oversupply_above !== undefined && value > config.oversupply_above) return 'danger';
-    if (config.warning_above !== undefined && value > config.warning_above) return 'warning';
-    if (config.optimal_below !== undefined && value < config.optimal_below) return 'success';
-    if (config.healthy_below !== undefined && value < config.healthy_below) return 'success';
-    if (
-      config.optimal_min !== undefined &&
-      config.optimal_min <= value &&
-      value <= (config.optimal_max ?? config.optimal_min)
-    )
-      return 'success';
-    return 'warning';
-  }
-  if (config.impact === 'direct') {
-    if (config.crisis_below !== undefined && value < config.crisis_below) return 'danger';
-    if (config.weak_below !== undefined && value < config.weak_below) return 'danger';
-    if (config.deficit_below !== undefined && value < config.deficit_below) return 'warning';
-    if (config.strong_above !== undefined && value >= config.strong_above) return 'success';
-    if (config.optimal_above !== undefined && value >= config.optimal_above) return 'success';
-    if (config.healthy_above !== undefined && value >= config.healthy_above) return 'success';
-    return 'warning';
-  }
-  return 'warning';
+/** A reading's status, from the engine's own classifier, so no two pages can
+ *  disagree. The engine also marks a reading down when it's under its healthy
+ *  range but not yet at the warning line, and that one says so. */
+export function readingStatus(value: number, config: IndicatorConfig): ReadingStatus {
+  const kind = SIDE_STATUS[classifyIndicator(value, config)[0]];
+  const meta = STATUS_META[kind];
+  const warn = warningLine(config);
+  const short = kind === 'danger' && warn && (config.impact === 'inverse' ? value <= warn.value : value >= warn.value);
+  return { kind, label: short ? 'Below target' : meta.label, tone: meta.tone };
 }
 
 const INDICATOR_LABELS: Record<string, string> = {
   interest_rate: 'Cash rate',
-  household_debt_gdp: 'Household debt to GDP',
+  household_debt_gdp: 'Household debt',
   rental_vacancy_rate: 'Rental vacancy',
   building_approvals: 'Building approvals',
   mortgage_stress_rate: 'Mortgage stress',
@@ -139,6 +96,20 @@ const INDICATOR_LABELS: Record<string, string> = {
  *  is, because the parity-tested commentary uses it. */
 export function indicatorLabel(name: string): string {
   return INDICATOR_LABELS[name] ?? sentenceCase(name.replace(/_/g, ' '));
+}
+
+const INDICATOR_WORDS: Record<string, string> = {
+  interest_rate: 'the cash rate',
+  rental_vacancy_rate: 'vacancy',
+  building_approvals: 'approvals',
+  auction_clearance_rate: 'auctions',
+  credit_growth: 'credit',
+  wage_growth: 'wages',
+};
+
+/** What to call an indicator inside a sentence: 'the cash rate', 'vacancy'. */
+export function indicatorWords(name: string): string {
+  return INDICATOR_WORDS[name] ?? indicatorLabel(name).toLowerCase();
 }
 
 /** "Late cycle, year 18 of 18.6", from the same numbers the score uses. */

@@ -20,7 +20,7 @@ import {
   type LocationFact,
   type LocationProject,
 } from './location-facts';
-import { fmtMonthYear } from './format';
+import { fmtMonthYear, monthName } from './format';
 
 export type CheckStatus = 'pass' | 'fail' | 'waiting';
 
@@ -35,11 +35,9 @@ export interface Check {
   source: string;
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
 /** '2026-06-30' → 'June 2026' */
 export function fmtMonthLong(iso: string): string {
-  return `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+  return `${monthName(iso)} ${iso.slice(0, 4)}`;
 }
 
 /** 'February to October 2019', or 'October 2017 to August 2018' across years. */
