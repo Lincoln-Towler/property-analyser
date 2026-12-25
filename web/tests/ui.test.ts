@@ -33,6 +33,7 @@ import {
   warningLine,
 } from '../src/lib/scoring/ui-helpers';
 import { groupByPublisher, sourcePublisher } from '../src/lib/sources';
+import { isCurrentTab } from '../src/lib/tabs';
 import { BTC_USEFUL_LINKS, linkHost } from '../src/lib/useful-links';
 
 describe('format', () => {
@@ -260,6 +261,20 @@ describe('colours', () => {
   it('turn a line red only past the value that matters', () => {
     expect(crossingBands({ at: 0, side: 'below' }).map((b) => b.tone)).toEqual(['danger', 'steel']); // a yield curve
     expect(crossingBands({ at: 0.5, side: 'above' }).map((b) => b.tone)).toEqual(['steel', 'danger']); // the Sahm rule
+  });
+});
+
+describe('the tab bar', () => {
+  const lit = (path: string) => ['/', '/locations', '/cycle', '/btc'].filter((href) => isCurrentTab(href, path));
+
+  it('lights one tab on every page', () => {
+    expect(['/', '/locations', '/locations/wodonga-vic', '/cycle', '/btc'].map(lit)).toEqual([['/'], ['/locations'], ['/locations'], ['/cycle'], ['/btc']]);
+    expect(lit('/no-such-page')).toEqual([]);
+  });
+
+  it('lights Home under the name Vercel gives it when it rebuilds the page', () => {
+    // If the server and the browser disagree here, the page is thrown away and redrawn on every visit
+    expect(lit('/index')).toEqual(['/']);
   });
 });
 
