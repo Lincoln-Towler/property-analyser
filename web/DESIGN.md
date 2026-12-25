@@ -38,9 +38,9 @@ design, not the check.
 
 | Tab | Answers | On the page | In its panels |
 |---|---|---|---|
-| Home `/` | How is the market? | The score, its meter and four pillar gauges. The score since July, the land cycle and Bitcoin. A tile per indicator, the heaviest first and largest. The locations | How the score is made, its history, each pillar, each indicator |
-| Locations `/locations` | Where looks best? | Every asking price on one graph, and the list, ranked by whichever measure you pick | Any two side by side, each location at a glance |
-| Cycle `/cycle` | Where are we in the 18.6 years? | The wave, the order things topped out in, and the late-cycle signs in four groups | Each sign with its history, the phases, last time |
+| Home `/` | How is the market? | The score, its meter and four pillar gauges. The score since July and why it last moved, the land cycle and Bitcoin. The whole run from 50 to the score, then a tile per indicator, the heaviest first and largest. The locations | How the score is made, every change with its cause, each pillar, each indicator |
+| Locations `/locations` | Where looks best? | Every asking price on one graph, where the line nearest your finger names itself, and the list, ranked by whichever measure you pick | Any two side by side, each location at a glance |
+| Cycle `/cycle` | Where are we in the 18.6 years? | The wave, nine signs on one timeline in the order they topped, and six more as tiles | Each sign with its history, the phases, last time |
 | Bitcoin `/btc` | What does the signal say? | The price over its averages and bands, how firmly the band holds, how the score is made, the flags, the videos | Every price level, each group of flags, each video, what changed |
 
 Each location also has its own page (`/locations/wodonga-vic`). The header's
@@ -59,8 +59,9 @@ From back to front:
   Blurring dozens of cards as they scroll is hard work for a phone, and there's
   nothing behind them but smooth sky, so it wouldn't show.
 - **Floating glass** (`.floating`: the tabs, the health light, a graph's tooltip):
-  a live blur, because the page moves behind it. The header softens the page as
-  it slides under.
+  a live blur, because the page moves behind it. It also dims what's behind it to
+  about 70%, so a bright colour sliding under can't drown the words. The header softens
+  the page as it slides under, and the site's name steps aside.
 - **The panel** (`.panel`): the deepest blur, 48 pixels, over a dimmed page.
 
 Two things sit in the glass: a **well** (black at 27%) is sunk into it, for tracks
@@ -109,6 +110,12 @@ The late-cycle signs have no target. They're steel at their high and orange once
 they've come off it. A yield curve or the Sahm rule turns red only past the line
 that matters: zero, or 0.5.
 
+**A score's colour is its band,** the same on the meter, on its gauge and on the bars
+in its panel. The market score, its pillars and their parts use `signalBand`, the
+six bands on the dial. A location's score has three (`locationTone`): green from
+70, amber from 40, then red. There were once three rules between them, and one
+number could be amber in one place and orange in the next.
+
 ### Contrast
 
 Measured on the finished pages, not worked out from the tokens, because
@@ -119,6 +126,7 @@ see-through glass is as pale as whatever is behind it.
 | Phone, in Safari: every kind of page and 11 panels, 1,757 pieces of text | 5.3 to 1 | 4.5 |
 | Desktop, 1440 to 2560 wide: the meter's "40", in the meter's own glow | 4.7 to 1 | 4.5 |
 | Desktop panels | 6.5 to 1 | 4.5 |
+| The tabs' names, at every scroll position on six pages | 4.7 to 1 | 4.5 |
 | Graph lines: red, at the top of a graph just under the header | 3.1 to 1 | 3 |
 | Dark text on a solid colour: on red | 5.8 to 1 | 4.5 |
 
@@ -131,9 +139,14 @@ so that cards pass just under the header, where the glass is palest, and try a
 very wide window. A shrunken or JPEG screenshot smears bright shapes into the
 background and reads too low.
 
-**What it caught:** the sky's light was once sized by the window's width. On a
-2560-pixel window it reached down behind the cards, and the meter's numbers fell
-to 3.4 to 1. Both lights now stop at a share of the window's height.
+**What it caught:**
+
+- The sky's light was once sized by the window's width. On a 2560-pixel window it
+  reached down behind the cards, and the meter's numbers fell to 3.4 to 1. Both
+  lights now stop at a share of the window's height.
+- A green tile passing under the tabs took a name down to 3.5 to 1. It was missed at
+  first because the check stopped at only a few scroll positions. **Measure anything
+  that floats at every one,** 40 pixels apart.
 
 ## Type
 
@@ -164,9 +177,18 @@ A `.deck` is 12 columns with 14-pixel gaps, on a page up to 1,272 wide.
 | up to 1020 | small tiles two by two, a location's graphs in pairs, an odd one out full width |
 | up to 760 | a phone: tabs at the bottom, panels become sheets, small tiles two by two with short names (`.short` and `.full`) |
 | up to 374 | half-width tiles use 25px figures, so six digits clear the number beside them |
+| up to 350 | an iPhone set to show larger text: small tiles one to a row, and lists drop their rank numbers |
 
-After any layout change, look at 360, 390, 700, 800, 1060 and 1320. A rule for
-tablets once squeezed the location pages into two columns on phones.
+**On a phone, Home opens on the whole hero.** The meter is sized from the window's
+height, less the header, the gauges and the tab bar, so the four gauges stand clear
+of the tabs. The height is `svh`, the one with Safari's toolbars showing. Only the
+iPhone SE is too short. If you change what's in the hero, change `--others` with it.
+
+**Every card, row and gauge that opens a panel has an arrow.**
+
+After any layout change, look at 320, 360, 402, 700, 800, 1060 and 1320, with every
+panel open in turn. A rule for tablets once squeezed the location pages into two
+columns on phones.
 
 ## Panels
 
@@ -183,8 +205,10 @@ One `<dialog>` for the whole site sits in the layout (`Panels.tsx`). A page puts
 - **It's the browser's own dialog,** which handles focus, Escape and the page
   behind, so there's no library to load.
 - **Its content isn't drawn until it's open,** so a page with 15 panels is no slower
-  to show. It does travel with the page, so keep an eye on the size: Home is 63 kB
-  zipped, Cycle 100.
+  to show. It does travel with the page, so keep an eye on the size: Home is 69 kB
+  zipped, Cycle 104.
+- **It remembers what you picked** while you look at another panel and come back
+  (`usePanelState`), until they're all closed.
 
 Two traps, both met:
 
@@ -203,6 +227,14 @@ is, and in percentages, so nothing moves as the page loads.
 - **`Spark`:** the small line in a tile. No axes, no script.
 - **`Plot`:** the full graph in a panel. Drag across it, or use the arrow keys, to
   read any point. `RangedPlot` adds a choice of how far back.
+  - With `stops`, the crosshair lands only on those days, each with a dot. The
+    score's history uses it (`ScoreMoves`): pick a change and read what caused it.
+  - With `onLine`, the line nearest the finger lights up and names itself. The arrow
+    keys go up and down between the lines.
+- **`Run`:** the whole score in one picture, from a neutral 50 to today, a step for
+  each thing that moves it.
+- **`TopLine`:** one sign on the Cycle page's timeline. Nine of them share the same
+  years, with a dot at each one's high and a tail of orange after it.
 - **`Columns`:** amounts that belong to a period, stacked when they have parts.
 - **`Dial`:** the market meter: a half dial, a wide needle, the current band lit
   and glowing. `SahmDial` is the same gauge for the Sahm rule.
@@ -223,6 +255,11 @@ The rules:
 - Labels go where there's room, clear of the line (`placeLabel`), at phone width as
   well.
 - One vertical axis, always. Two measures get two graphs.
+- **Looking isn't picking.** A finger or a mouse passing over a graph shows what's
+  there. Only a tap, or lifting a drag, picks it. If the page starts to scroll
+  instead, the graph goes back to what was picked.
+- **A mark says when, and the words say how much.** Every top on the timeline gets
+  the same dot and tail, so one from 2010 can't outshine one from this year.
 - An indicator's, a sign's and Bitcoin's readings are also listed under their graph,
   folded away (`Figures`).
 
@@ -236,9 +273,15 @@ The rules:
   `BtcPanels`.
 - **`DataHealth`:** the header's light and the check behind it.
 - **`PlaceRanking`** and **`HeadToHead`:** the locations list and any two compared.
+- **`ScoreMoves`:** the score's history, one change at a time. The causes come from
+  `lib/score-moves.ts`, which compares what each day's snapshot saved about itself.
 - **`LevelLadder`:** Bitcoin's price levels, with today's price among them.
 - **`Letters`:** the nine EMPIRICAL tests.
 - **`TabBar`, `GlassLight`:** the tabs, and the light that follows a mouse.
+- **The icon:** `app/icon.svg`, the meter at rest. `apple-icon.png`, `favicon.ico` and
+  the two in `public/` are pictures of it, so draw them again if it changes. Its
+  colours are tokens spelt out, because an icon can't read the stylesheet, and a
+  test keeps them in step.
 
 `Notice` is a solid block of colour. Keep it for something broken or missing. A
 page never uses one for ordinary news.
@@ -256,11 +299,34 @@ The phone this is for is an iPhone, and Safari has its own ways:
 - **It cuts fixed backgrounds off at its toolbar,** but lets the page itself carry
   on behind. So `body::before` paints the page too, in the shade at the foot of the
   sky.
+- **From the home screen it opens as its own app,** with no address bar. It needs no
+  extra tags: the page starts below the clock, and the strip behind the clock takes
+  `html`'s colour as before.
+- **The tabs once sat 328 pixels too high,** in the simulator, just after the site was
+  added to the home screen. That's exactly the height of the keyboard in that sheet,
+  so Safari seems to have thought it was still up. It was gone on the next page and
+  three more tries didn't bring it back. Nothing on the site opens a keyboard.
+
+## The server and the browser must agree
+
+The server draws each page, and React checks its work in the browser. If the two
+differ anywhere, React throws the page away and draws it again, and the cards slide
+in twice. Two things have caused it:
+
+- **Vercel calls Home `/index`** when it rebuilds the page, though the browser calls
+  it `/`. So the server left the Home tab unlit, the browser lit it, and Home was
+  drawn twice on every visit. A build on your own computer never does this. Ask
+  `isCurrentTab` (`lib/tabs.ts`), and after a deploy, check the live page too.
+- **A fault in the React that Next.js 15 carries.** When part of a page arrives a
+  moment late, React can lose its place. It's rare on the live site. On the dev
+  server it's common when the computer is busy: a red "1 Issue" badge that says
+  "Hydration failed". If it goes away on a reload, it's this. Next.js 16 has the fix.
 
 ## Preferences
 
 - **Less motion:** nothing moves. A stylesheet can't stop motion started by code, so
-  that asks `isCalm()` first.
+  that asks `isCalm()` first. The site's name still fades as you scroll, because
+  otherwise the page slides under it.
 - **Less transparency:** the floating glass and the panels turn solid.
 - **Keyboard:** everything that can be tapped can be reached with Tab, with a bright
   ring. Focus goes into a panel and comes back to what opened it.
@@ -271,6 +337,9 @@ The phone this is for is an iPhone, and Safari has its own ways:
 - A glow behind the meter that turned it muddy brown.
 - Labels sitting on the lines they name, and names cut off on small phones.
 - `title` tooltips, which never show on a phone.
+- Every late-cycle sign twice on the Cycle page: a dot on a line of dates, then the
+  same sign again as a tile.
+- Eleven lines on the Locations graph with only one of them named.
 - A warning line drawn below a graph that didn't reach it. A tile now draws it only
   when it's in view, and the panel always does.
 - Recharts and Base UI. The site needs neither, and without them each page sends

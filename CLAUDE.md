@@ -51,6 +51,8 @@ Edit `n8n/src/code/*.js` and `n8n/src/build_*.py`, then rebuild. Never hand-edit
 
 Nothing is live until the merge. If he says "I can't see X", check `git log origin/main` first, then whether Vercel redeployed.
 
+**Vercel isn't quite a local build.** When it rebuilds Home it calls the page `/index`, not `/`, which had the site drawing Home twice on every visit until December 2026 (`lib/tabs.ts`; DESIGN.md, "The server and the browser must agree"). After a deploy, look at the live page as well.
+
 ## Architecture
 
 **Data flows** from n8n into Supabase, and the site reads it. Writes use the service role: the "Supabase account" credential in n8n, and `SUPABASE_SERVICE_ROLE_KEY` in Vercel, which is used by `/api/snapshot` and the server-side BTC reads. `anon` and `authenticated` can only read: RLS blocks their writes, and migration `0015` removed the write permissions as well.
@@ -74,7 +76,8 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 - `web/src/lib/scoring/` is a pure TypeScript port of the Python engine: `engine.ts` (v3 score, audit), `commentary.ts`, `anderson.ts` and `location.ts`.
 - `config.ts` (`INDICATORS_CONFIG`) is the single source of thresholds for both the score and the UI.
 - Known quirks of the Python are kept on purpose (see the PARITY NOTE in `engine.ts`). Output must match `tests/fixtures/golden.json` exactly.
-- UI-only derivations live outside the engine: `scoring/ui-helpers.ts` (each reading's status, target and warning in words), `lib/indicator-view.ts`, `lib/score-build.ts` (what each indicator adds or takes away), `lib/format.ts` and `lib/theme.ts`.
+- UI-only derivations live outside the engine: `scoring/ui-helpers.ts` (each reading's status, target and warning in words), `lib/indicator-view.ts`, `lib/score-build.ts` (what each indicator adds or takes away), `lib/score-moves.ts` (why the score moved from one day to another), `lib/format.ts` and `lib/theme.ts`.
+- **Why the score moved** is worked out from what each day's snapshot saved about itself (`market_score_history.breakdown`), never from today's readings. A day saved without one says so rather than guess. Tests check that the causes add up to the move.
 
 **Property data**
 - `property_data` holds `(date, location, metric_name, value, source)`.
@@ -115,7 +118,7 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 - **Live indicators on `/btc`:** the 200-week average and realized price come from Coin Metrics' free community API (`lib/btc-indicators.ts`, no key, cached 6 hours). They're display only and never reach the score. `btc_key_levels.tracks` marks the levels named after one, and the page warns when a 200-week-average level is more than 5% off. The realized price isn't checked: Coin Metrics matched Cowen's ~$54K from April to mid-November 2026, then slid to $51.4K in the December crash while he still quoted ~$54K, so a warning would mostly flag the two sources disagreeing.
 
 **Late-cycle signs on `/cycle`** (December 2026)
-- The leading indicators Anderson and Patel watch near a land-cycle peak, under the page's wave. How each one is shown is in `lib/sign-view.ts`. The research, with a source for every figure, is `obsidian-vault/Research 2026-12-23 (Cycle leading indicators).md`.
+- The leading indicators Anderson and Patel watch near a land-cycle peak, under the page's wave. Nine share one timeline, in the order they topped, and six more are tiles. How each one is shown is in `lib/sign-view.ts`. The research, with a source for every figure, is `obsidian-vault/Research 2026-12-23 (Cycle leading indicators).md`.
 - `lib/cycle-signs.ts` reads each sign straight from its publisher's own file: the ABS (building approvals and activity), the World Bank's Pink Sheet (copper, gold, silver and Brent oil), State Street (the XHB fund's daily prices), the RBA's CSV tables (D1 credit growth, F1.1 bank bills, F2.1 bond yields), the US Treasury's daily yield CSVs, the ABS's national accounts (land values and land's share, Tables 10 and 41, yearly at 30 June) and the ABS's Labour Force (Table 1, for the Sahm rule, worked out by `sahmRule`; kept apart from the score's unemployment feed, as the research note advises). There's no n8n feed and no table: the server fetches each file at most once a day (`next.revalidate`), like `/btc`'s live indicators. `lib/xlsx.ts` is a small .xlsx reader for those files, built on Node's zlib.
 - **Two committed histories** in `lib/history/` fill in what the live files don't reach back to. Each JSON names its source.
   - `rba-10-year-1969-2013.json`: the 10-year yield from the RBA's archived F2 table, the same series ID (FCMYGBAG10) that F2.1 continues from Jun 2013. Where they overlap, the history wins (`continueHistory`).
@@ -131,7 +134,7 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 - Read `web/DESIGN.md` before changing the UI. `tests/design.test.ts` enforces most of it.
 - **Colour values live only in `app/globals.css`** (`@theme`). Everything else names them: `paint('go')` from `lib/theme.ts`, or `var(--color-go)`. Surfaces and layout are in `app/glass.css` and graphs in `app/charts.css`. Both load into Tailwind's components layer, so a utility class wins over them.
 - **Four tabs:** Home, Locations, Cycle and Bitcoin. A page shows a number, a word and a graph; the details open in a panel. `<PanelLink to="x">` (`components/ui.tsx`) opens `<Panel id="x">` (`components/Panels.tsx`), and the address holds which is open. `/indicators` and `/audit` redirect to where their contents went (`next.config.ts`).
-- **One status rule:** `readingStatus` in `scoring/ui-helpers.ts`, which asks the engine's own classifier. Don't write another.
+- **One status rule:** `readingStatus` in `scoring/ui-helpers.ts`, which asks the engine's own classifier. Don't write another. The same goes for a score's colour: `signalBand` for the market score and its parts, `locationTone` for a location's (`lib/theme.ts`).
 - **Graphs are our own SVG** (`components/charts/`), on geometry in `lib/chart.ts`, and panels are the browser's own `<dialog>`. Recharts and Base UI were removed. Don't add a chart or component library.
 - **Check it in Safari,** not just Chrome: Lincoln reads the site on an iPhone, and Safari has already drawn things differently (DESIGN.md, "Safari").
 
