@@ -41,6 +41,12 @@ describe('frame', () => {
     expect([f.y(20), f.y(15), f.y(10)]).toEqual([0, 50, 100]);
   });
 
+  it('can share a timeline with other graphs', () => {
+    const f = frame([points], { days: [-10, 30], pad: 0 });
+    expect([f.from, f.to]).toEqual([-10, 30]);
+    expect([f.x(0), f.x(10), f.x(30)]).toEqual([25, 50, 100]);
+  });
+
   it('makes room for a target the readings never reach', () => {
     const f = frame([points], { include: [40], pad: 0 });
     expect([f.low, f.high]).toEqual([10, 40]);

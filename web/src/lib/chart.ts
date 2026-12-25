@@ -36,12 +36,12 @@ export interface Frame {
 
 export function frame(
   series: ReadonlyArray<readonly Point[]>,
-  { include = [], pad = 0.06, log = false }: { include?: readonly number[]; pad?: number; log?: boolean } = {},
+  { include = [], pad = 0.06, log = false, days }: { include?: readonly number[]; pad?: number; log?: boolean; days?: readonly [from: number, to: number] } = {},
 ): Frame {
   const on = log ? Math.log10 : (v: number) => v;
   const off = log ? (v: number) => 10 ** v : (v: number) => v;
-  let from = Infinity;
-  let to = -Infinity;
+  // Its own first and last day, unless it shares a timeline with other graphs.
+  let [from, to] = days ?? [Infinity, -Infinity];
   let a = Infinity;
   let b = -Infinity;
   const reach = (v: number) => {
@@ -50,8 +50,7 @@ export function frame(
   };
   for (const points of series) {
     for (const [day, value] of points) {
-      from = Math.min(from, day);
-      to = Math.max(to, day);
+      if (!days) [from, to] = [Math.min(from, day), Math.max(to, day)];
       reach(value);
     }
   }

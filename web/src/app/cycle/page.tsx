@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ABS_SAVED_ON, CYCLE_FROM, LAST_CYCLE_TOPS, fetchCycleSigns, withSavedCopy } from '@/lib/cycle-signs';
 import { cycleSentence, cycleTitle, currentCycle, phaseLabel, phaseNotes, phaseYears, theoryAdvice, whatComesNext, yearSpan } from '@/lib/cycle-view';
-import { SIGN_GROUPS, buildingWentFirst, orderOfTops, signViews, topsTitle, type SignView } from '@/lib/sign-view';
+import { buildingWentFirst, orderOfTops, signViews, topsTitle, type SignView } from '@/lib/sign-view';
 import { dayOf, isoOfDay, nearest } from '@/lib/chart';
 import { countWord, fmtDate, fmtMonth, sentenceCase } from '@/lib/format';
 import type { AndersonState } from '@/lib/scoring/anderson';
-import { paint, vars, type Tone } from '@/lib/theme';
+import { vars, type Tone } from '@/lib/theme';
 import { Spark } from '@/components/charts/Spark';
+import { TopLine } from '@/components/charts/TopLine';
 import { Wave } from '@/components/charts/Wave';
 import { Chevron } from '@/components/icons';
 import { Panel } from '@/components/Panels';
@@ -34,8 +35,8 @@ function Name({ sign: v }: { sign: SignView }) {
 
 /** A stretch of whole years, and where a day falls along it in percent. */
 function yearTrack(from: number, to: number) {
-  const [a, b] = [dayOf(`${from}-01-01`), dayOf(`${to}-01-01`)];
-  return { from, to, x: (day: number) => Number((((day - a) / (b - a)) * 100).toFixed(2)) };
+  const days = [dayOf(`${from}-01-01`), dayOf(`${to}-01-01`)] as const;
+  return { from, to, days, x: (day: number) => Number((((day - days[0]) / (days[1] - days[0])) * 100).toFixed(2)) };
 }
 type YearTrack = ReturnType<typeof yearTrack>;
 
@@ -43,57 +44,59 @@ function Years({ track, step }: { track: YearTrack; step: number }) {
   const years: number[] = [];
   for (let y = Math.ceil(track.from / step) * step; y < track.to; y += step) years.push(y);
   return (
-    <div className="top-row years-row" aria-hidden>
-      <span />
-      <div className="years">
-        {years.map((y, i) => (
-          <span key={y} className={i % 2 ? 'odd' : undefined} style={{ left: `${track.x(dayOf(`${y}-01-01`))}%` }}>
-            {y}
-          </span>
-        ))}
-      </div>
-    </div>
+    <span className="years">
+      {years.map((y) => (
+        <span key={y} style={{ left: `${track.x(dayOf(`${y}-01-01`))}%` }}>
+          {y}
+        </span>
+      ))}
+    </span>
   );
 }
 
+/** One sign on the shared timeline. The line needs no scale: what counts is when it topped. */
 function TopRow({ sign: v, track }: { sign: SignView; track: YearTrack }) {
   if (!v.points.length) {
     return (
-      <div className="top-row">
+      <PanelLink to="health" className="top-row" label={`${v.name}, not read today. See which source is offline`}>
         <span className="name">
           <Name sign={v} />
           <small>not read today</small>
         </span>
-      </div>
+        <span />
+        <span />
+        <Chevron />
+      </PanelLink>
     );
   }
   const topped = v.high ? `topped ${fmtMonth(isoOfDay(v.high[0]))}` : 'still at its high';
-  const at = v.high?.[0] ?? v.points[v.points.length - 1][0];
   return (
-    <PanelLink to={v.key} className="top-row" label={`${v.name}, ${topped}${v.high ? `, now ${v.stands} from there` : ''}`}>
+    <PanelLink to={v.key} className="top-row" label={`${v.name}, ${topped}. ${v.high ? `${v.stands} since, to ${v.reading}` : v.reading}`}>
       <span className="name">
         <Name sign={v} />
         <small>{topped}</small>
       </span>
-      <span className="track" style={vars({ at: `${track.x(at)}%`, c: paint(v.tone) })}>
-        {v.high && <i />}
-        <b />
+      <TopLine points={v.points.filter(([day]) => day >= track.days[0])} high={v.high} days={track.days} tone={v.tone} log={v.log} />
+      <span className="figure">
+        {v.high ? v.stands.replace(' points', ' pts') : v.reading}
+        {v.high && (
+          <small>
+            <span className="wide-only">to </span>
+            {v.reading}
+          </small>
+        )}
       </span>
-      <span className="figure">{v.high ? v.stands.replace(' points', ' pts') : ''}</span>
+      <Chevron />
     </PanelLink>
   );
 }
 
 /* ---------- a sign's tile ---------- */
 
-function SignTile({ sign: v, n, of }: { sign: SignView; n: number; of: number }) {
-  // Four to a row, or three; five go three then two. On a phone they go two to a
-  // row, so an odd one out takes the whole width.
-  const span = of === 4 ? 'span3' : of === 5 && n > 2 ? 'span6' : 'span4';
-  const size = `card tile ${span} ${of % 2 && !n ? 'wide' : ''}`;
+function SignTile({ sign: v, n }: { sign: SignView; n: number }) {
   if (!v.points.length) {
     return (
-      <section className={size} style={vars({ n })}>
+      <section className="card tile span4" style={vars({ n })}>
         <CardHead>{v.name}</CardHead>
         <p className="note mt-2 mb-5">
           {v.publisher}’s {v.file} couldn’t be read today, so nothing is drawn.
@@ -103,7 +106,7 @@ function SignTile({ sign: v, n, of }: { sign: SignView; n: number; of: number })
   }
   const recent = v.points.filter(([day]) => day >= SINCE);
   return (
-    <PanelLink to={v.key} className={size} style={vars({ n })} label={`${v.name}: ${v.reading}, ${v.when}. ${v.stands} ${v.standsMore ?? ''}`}>
+    <PanelLink to={v.key} className="card tile span4" style={vars({ n })} label={`${v.name}: ${v.reading}, ${v.when}. ${v.stands} ${v.standsMore ?? ''}`}>
       <CardHead opens>
         <Name sign={v} />
       </CardHead>
@@ -182,17 +185,20 @@ function LastTimePanel() {
   return (
     <Panel id="last-time" title="The tops of 2005–08">
       <p>In the United States, builders’ shares topped three years before oil. Commodities came last, five to nine months after shares.</p>
-      <div className="mt-4">
+      <div className="tops last-tops mt-4">
+        <div className="top-row years-row" aria-hidden>
+          <span />
+          <Years track={track} step={1} />
+        </div>
         {LAST_CYCLE_TOPS.map((t) => (
           <div key={t.sign} className="top-row">
             <span className="name">{t.sign}</span>
-            <span className="track" style={vars({ at: `${track.x(dayOf(t.date))}%`, c: paint('steel') })}>
-              <b />
+            <span className="track">
+              <b style={{ left: `${track.x(dayOf(t.date))}%` }} />
             </span>
             <span className="figure">{fmtMonth(t.date)}</span>
           </div>
         ))}
-        <Years track={track} step={1} />
       </div>
       <h3>Bear in mind</h3>
       <p>
@@ -243,28 +249,29 @@ export default async function CyclePage() {
         {buildingWentFirst(tops) && ' Building went before commodities, as it did in 2005–08.'}
       </SectionHead>
       <section className="card">
-        {tops.map((v) => (
-          <TopRow key={v.key} sign={v} track={track} />
-        ))}
-        <Years track={track} step={5} />
+        <div className="tops">
+          <div className="top-row years-row" aria-hidden>
+            <span />
+            <Years track={track} step={5} />
+          </div>
+          {tops.map((v) => (
+            <TopRow key={v.key} sign={v} track={track} />
+          ))}
+        </div>
       </section>
 
-      {SIGN_GROUPS.map((group) => {
-        const own = views.filter((v) => v.group === group);
-        return (
-          <section key={group}>
-            <SectionHead title={group} />
-            <div className="deck tiles">
-              {own.map((v, n) => (
-                <SignTile key={v.key} sign={v} n={n} of={own.length} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      <SectionHead title="Rates, land and jobs">Rates tend to rise into a peak. Land and jobs confirm it afterwards.</SectionHead>
+      <div className="deck tiles">
+        {views
+          .filter((v) => !v.tops)
+          .map((v, n) => (
+            <SignTile key={v.key} sign={v} n={n} />
+          ))}
+      </div>
 
       <Colophon>
-        Shown for context: none of these signs change the market score. Each one is its publisher’s own figures, read once a day.
+        Shown for context: none of these signs change the market score. Each one is its publisher’s own figures, read once a day, and each
+        line has its own scale.
         {saved.length > 0 && ` The ABS website couldn’t be read today, so its figures come from a copy saved on ${fmtDate(ABS_SAVED_ON)}.`}
       </Colophon>
 
