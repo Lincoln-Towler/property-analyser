@@ -1,0 +1,932 @@
+/* The site's own charts. Positions come from lib/chart.ts in percent, so every
+   chart is drawn on the server, fits any width and never shifts the page.
+   Lines are SVG stretched to fit (non-scaling-stroke keeps them even). Anything
+   that must keep its shape, such as a dot or a label, is HTML on top. */
+
+:is(.spark, .plot, .wave, .dial) svg {
+  overflow: visible;
+}
+:is(.spark, .plot, .wave) path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---------- small line graph ---------- */
+.spark {
+  position: relative;
+  display: block;
+  height: var(--h, 64px);
+}
+.spark svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.spark .zone,
+.spark .warn,
+.spark .rule {
+  position: absolute;
+  left: 0;
+  right: -6px;
+}
+.spark .zone {
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--color-go) 19%, transparent);
+}
+.spark .warn {
+  border-top: 1.5px dashed color-mix(in srgb, var(--color-danger) 78%, transparent);
+}
+.spark .rule {
+  border-top: 1px solid var(--color-hair);
+}
+.spark .tag {
+  position: absolute;
+  left: 9px;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-tertiary);
+  transform: translateY(-50%);
+}
+.spark .rule-tag {
+  left: 0;
+}
+.spark .end {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 26%, transparent), 0 0 16px color-mix(in srgb, var(--c) calc(var(--glow) * 100%), transparent);
+}
+
+/* ---------- full graph ---------- */
+.plot {
+  position: relative;
+  container-type: inline-size;
+  height: var(--h);
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* The drawing area. Lines stop 8px short of the axis, to leave room for the end dot. */
+.plot-area {
+  position: absolute;
+  inset: var(--mt) calc(var(--mr) + 8px) 28px var(--ml);
+  border-radius: 12px;
+}
+.plot-area svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.plot .gridline,
+.plot .base,
+.plot .rule,
+.plot .zone {
+  position: absolute;
+  left: 0;
+  right: -8px;
+}
+.plot .gridline {
+  border-top: 1px solid var(--color-hair);
+}
+.plot .base {
+  border-top: 1.25px solid var(--color-tertiary);
+}
+.plot .rule {
+  border-top: 1.5px dashed var(--c);
+}
+.plot .zone {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-go) 17%, transparent);
+}
+.plot .span {
+  position: absolute;
+  top: -6px;
+  bottom: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--c) var(--strength, 9%), transparent);
+}
+.plot :is(.x-label, .y-label, .tag, .span-label, .mark-label, .rung-label) {
+  position: absolute;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-tertiary);
+}
+.plot .y-label {
+  left: calc(100% + 17px);
+  transform: translateY(-50%);
+}
+.plot[data-axis='left'] .y-label {
+  left: auto;
+  right: calc(100% + 8px);
+}
+.plot .x-label {
+  top: calc(100% + 15px);
+  transform: translateX(-50%);
+}
+.plot .tag,
+.plot .mark-label,
+.plot .rung-label {
+  color: var(--color-secondary);
+}
+.plot .tag {
+  transform: translateY(-50%);
+}
+.plot .tag[data-side='left'] {
+  left: 10px;
+}
+.plot .tag[data-side='right'] {
+  right: 2px;
+}
+.plot .tag[data-side='middle'] {
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.plot .span-label {
+  bottom: calc(100% + 13px);
+  transform: translateX(-50%);
+}
+.plot .end,
+.plot .spot,
+.plot .mark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.plot .end {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 26%, transparent);
+}
+.plot .spot,
+.plot .mark {
+  width: 13px;
+  height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+  border: 2px solid var(--color-primary);
+}
+.plot .mark {
+  background: var(--color-canvas);
+}
+.plot .mark-label {
+  transform: translate(12px, -14px);
+}
+.plot .mark-label[data-flip] {
+  transform: translate(calc(-100% - 12px), -14px);
+}
+.plot .cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-tertiary);
+}
+.plot .rung {
+  position: absolute;
+  left: calc(100% + 12px);
+  width: 9px;
+  border-radius: 4.5px;
+  background: var(--c);
+}
+.plot .rung-label {
+  left: calc(100% + 29px);
+  transform: translateY(-50%);
+}
+/* Two sets of dates, and the narrow one is short enough for a phone. */
+.plot .roomy {
+  display: none;
+}
+@container (min-width: 480px) {
+  .plot .roomy {
+    display: block;
+  }
+  .plot .tight {
+    display: none;
+  }
+}
+.tip {
+  position: absolute;
+  z-index: 3;
+  top: -10px;
+  padding: 9px 13px;
+  border-radius: 14px;
+  pointer-events: none;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--color-secondary);
+}
+.tip.floating {
+  background: rgb(58 63 73 / 0.72);
+}
+.tip b {
+  display: block;
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  color: var(--color-primary);
+}
+.tip span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tip span b {
+  font-size: 15px;
+}
+.key-line {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 3px;
+  margin-right: 7px;
+  border-radius: 3px;
+  vertical-align: 0.26em;
+  background: var(--c);
+}
+.tip .key-line {
+  width: 12px;
+  margin: 0;
+}
+.key-box {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.tip .key-box {
+  margin: 0;
+}
+
+/* ---------- columns ---------- */
+.columns {
+  position: absolute;
+  inset: 0 -8px 0 0;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap, 2px);
+}
+.column {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+  max-width: 64px;
+  transition: opacity 0.2s;
+}
+.column i {
+  flex: var(--v) 0 0;
+  background: var(--c);
+}
+.column i:last-of-type {
+  border-radius: 4px 4px 0 0;
+}
+.columns[data-picking] .column:not([data-on]) {
+  opacity: 0.45;
+}
+.column .cap {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-primary);
+  transform: translateX(-50%);
+}
+
+/* ---------- the half dial ---------- */
+.dial {
+  position: relative;
+  width: 100%;
+  max-width: 470px;
+  margin: 0 auto;
+  aspect-ratio: 448 / 268;
+}
+.dial svg {
+  width: 100%;
+  height: 100%;
+}
+.dial .at {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1;
+  color: var(--color-secondary);
+  transform: translate(-50%, -50%);
+}
+.dial .needle {
+  transform-box: view-box;
+  transform-origin: 50% 91.79%; /* 246 of 268: the hub */
+  transform: rotate(var(--turn));
+  animation: sweep 1.5s var(--ease-spring) 0.15s backwards;
+}
+@keyframes sweep {
+  from {
+    transform: rotate(-90deg);
+  }
+}
+
+/* ---------- pillar gauges ---------- */
+.tubes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.tubes a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-radius: 26px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--color-secondary);
+}
+.tubes b {
+  font-size: 21px;
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  color: var(--color-primary);
+}
+.tube {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 58px);
+  height: 176px;
+  border-radius: 22px;
+  background: var(--color-well);
+  box-shadow: var(--sunk);
+  transition: transform 0.4s var(--ease-spring);
+}
+.tubes a:active .tube {
+  transform: scale(0.95);
+}
+@media (hover: hover) {
+  .tubes a:hover .tube {
+    transform: scale(1.04);
+  }
+}
+.tube i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 90%, #fff), var(--c) 30%);
+  transform: translateY(calc(100% - var(--p) * 100%));
+  animation: fill-up 1.3s var(--ease-spring) 0.15s backwards;
+}
+@keyframes fill-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+.tube svg {
+  position: absolute;
+  left: 50%;
+  bottom: 13px;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  color: rgb(18 19 21 / 0.82);
+  stroke-width: 2;
+}
+
+/* ---------- the land cycle ---------- */
+.wave {
+  position: relative;
+  container-type: inline-size;
+  display: block;
+  height: var(--h, 118px);
+}
+.wave-area {
+  position: absolute;
+  inset: 14px 10px var(--mb, 24px);
+}
+.wave svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wave .ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  height: 1.5px;
+  border-radius: 2px;
+  background: rgb(246 247 249 / 0.28);
+}
+.wave .phase-line {
+  position: absolute;
+  bottom: -5px;
+  width: 1px;
+  background: rgb(246 247 249 / 0.2);
+}
+.wave .now {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  margin: -7.5px 0 0 -7.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 6.5px color-mix(in srgb, var(--color-danger) 28%, transparent), 0 0 14px color-mix(in srgb, var(--color-danger) 80%, transparent);
+}
+.wave .wave-label {
+  position: absolute;
+  top: calc(100% + 14px);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--color-tertiary);
+  transform: translateX(-50%);
+}
+.wave .wave-label b {
+  display: block;
+  font-weight: 560;
+  color: var(--color-secondary);
+}
+.wave .wave-label[data-now] b {
+  font-weight: 620;
+  color: var(--color-primary);
+}
+.wave .wave-label.first {
+  left: 0;
+  transform: none;
+}
+.wave .wave-label.last {
+  right: 0;
+  text-align: right;
+  transform: none;
+}
+@container (max-width: 680px) {
+  .wave .wave-label.slim {
+    display: none;
+  }
+}
+@container (max-width: 136px) {
+  .wave .approx {
+    display: none;
+  }
+}
+
+/* ---------- bars that show a share ---------- */
+/* One strip split by weight, so the score's make-up is a single glance. */
+.mix {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  margin: 0 2px 16px;
+}
+.mix i {
+  flex: var(--w) 0 0;
+  border-radius: 5px;
+  background: var(--c);
+}
+.mix i:first-child {
+  border-radius: 9px 5px 5px 9px;
+}
+.mix i:last-child {
+  border-radius: 5px 9px 9px 5px;
+}
+/* A 0 to 100 score: its bar, then its number. */
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 620;
+}
+.meter i {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  height: 9px;
+  border-radius: 9px;
+  background: var(--color-well);
+}
+.meter i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: var(--c);
+  transform: translateX(calc(var(--p) * 100% - 100%));
+}
+/* Up from the start, one step at a time, to the total. */
+.steps {
+  display: grid;
+  gap: 7px;
+}
+.steps > div {
+  display: grid;
+  grid-template-columns: minmax(104px, 170px) minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+}
+.steps .lane {
+  position: relative;
+  height: 22px;
+}
+.steps .lane i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--from);
+  width: max(3px, var(--size));
+  border-radius: 6px;
+  background: var(--c);
+}
+.steps dd {
+  font-weight: 620;
+  text-align: right;
+}
+.steps .total {
+  font-weight: 620;
+}
+.steps.flags > div {
+  grid-template-columns: minmax(0, 1fr) minmax(70px, 130px) 44px;
+}
+.steps.flags dt small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--color-tertiary);
+}
+.build {
+  display: flex;
+  gap: 3px;
+  overflow: hidden;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--color-well);
+}
+.build i {
+  display: grid;
+  place-items: center;
+  width: calc(var(--p) * 1%);
+  border-radius: 4px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--color-ink);
+  background: var(--c);
+}
+.build i.start {
+  color: var(--color-primary);
+}
+.bands {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 6px;
+}
+.bands li {
+  padding: 0 2px 10px;
+  font-size: 14px;
+  color: var(--color-secondary);
+}
+.bands i {
+  display: block;
+  height: 10px;
+  margin-bottom: 9px;
+  border-radius: 5px;
+  background: var(--c);
+  opacity: 0.5;
+}
+.bands b {
+  display: block;
+  font-weight: 600;
+}
+.bands span {
+  display: block;
+  font-size: 13px;
+  color: var(--color-tertiary);
+}
+.bands [aria-current] {
+  color: var(--color-primary);
+}
+.bands [aria-current] i {
+  opacity: 1;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--c) calc(var(--glow) * 110%), transparent);
+}
+/* A thick bar for one position or one amount: Bitcoin's band and its score. */
+.channel {
+  position: relative;
+  display: block;
+  height: 16px;
+  margin-top: 30px;
+  border-radius: 16px;
+  background: var(--color-well);
+}
+.channel i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--from, 0%);
+  width: var(--size);
+  border-radius: 16px;
+  background: var(--c);
+}
+.channel i.after {
+  border-radius: 0 16px 16px 0;
+}
+.channel i.before {
+  border-radius: 16px 5px 5px 16px;
+}
+.channel .knob {
+  position: absolute;
+  top: 50%;
+  left: var(--at);
+  width: 30px;
+  height: 30px;
+  margin: -15px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.35);
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--color-secondary);
+}
+.ends > :last-child {
+  text-align: right;
+}
+.ends small {
+  display: block;
+  font-size: 13px;
+  color: var(--color-tertiary);
+}
+/* Bearish weight to the left of centre, bullish to the right. */
+.lean {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-top: 16px;
+}
+.lean > span {
+  position: relative;
+  overflow: hidden;
+  height: 12px;
+  background: var(--color-well);
+}
+.lean > :first-child {
+  border-radius: 12px 3px 3px 12px;
+}
+.lean > :last-child {
+  border-radius: 3px 12px 12px 3px;
+}
+.lean i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--p) * 100%);
+  background: var(--c);
+}
+.lean > :first-child i {
+  right: 0;
+  border-radius: 12px 0 0 12px;
+}
+.lean > :last-child i {
+  left: 0;
+  border-radius: 0 12px 12px 0;
+}
+
+/* ---------- when each sign topped ---------- */
+.top-row {
+  display: grid;
+  grid-template-columns: minmax(118px, 200px) minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-radius: 14px;
+}
+.top-row small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-tertiary);
+}
+@media (hover: hover) {
+  a.top-row:hover {
+    background: var(--color-chip);
+  }
+}
+.track {
+  position: relative;
+  height: 12px;
+  border-radius: 12px;
+  background: var(--color-well);
+}
+.track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--at);
+  right: 0;
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 30%, transparent));
+}
+.track b {
+  position: absolute;
+  top: 50%;
+  left: var(--at);
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 26%, transparent);
+}
+.years {
+  position: relative;
+  height: 20px;
+  font-size: 13px;
+  color: var(--color-tertiary);
+}
+.years span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+/* ---------- EMPIRICAL ---------- */
+.letters {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 6px;
+}
+.letters > * {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 680;
+  color: var(--color-secondary);
+  background: var(--color-well);
+  transition: transform 0.35s var(--ease-spring);
+}
+.letters [data-status='pass'] {
+  color: #0d1a11;
+  background: var(--color-go);
+}
+.letters [data-status='fail'] {
+  color: #220503;
+  background: var(--color-danger);
+}
+.letters [aria-pressed='true'] {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+/* ---------- Bitcoin's levels ---------- */
+.ladder {
+  display: grid;
+  gap: 3px;
+}
+.ladder > li {
+  display: grid;
+  grid-template-columns: 10px 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 46px;
+  padding-right: 10px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.ladder i {
+  align-self: stretch;
+  border-radius: 6px;
+  background: var(--c);
+}
+.ladder li:has(small) i {
+  grid-row: 1 / span 2;
+}
+.ladder i.marker {
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.ladder b {
+  font-weight: 600;
+}
+.ladder .far {
+  font-size: 13px;
+  text-align: right;
+  color: var(--color-tertiary);
+}
+.ladder .now {
+  font-weight: 640;
+  color: var(--color-canvas);
+  background: var(--color-primary);
+}
+.ladder .now i {
+  background: none;
+}
+.ladder .now .far {
+  color: inherit;
+}
+.ladder small {
+  grid-column: 3 / -1;
+  padding-bottom: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-tertiary);
+}
+
+/* ---------- motion ---------- */
+@keyframes wipe {
+  from {
+    clip-path: inset(-20px 100% -20px -20px);
+  }
+  to {
+    clip-path: inset(-20px -20px -20px -20px);
+  }
+}
+.spark svg,
+main .plot svg,
+.wave svg {
+  animation: wipe 1.2s var(--ease-glide) 0.25s backwards;
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 760px) {
+  .plot {
+    height: var(--hp, var(--h));
+  }
+  .wave {
+    height: var(--hp, var(--h, 118px));
+  }
+  .tubes {
+    gap: 8px;
+  }
+  .hero .tube {
+    width: min(100%, 64px);
+    height: 112px;
+  }
+  .tubes b {
+    font-size: 19px;
+  }
+  .steps > div {
+    grid-template-columns: 122px minmax(0, 1fr) 38px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .steps.flags > div {
+    grid-template-columns: minmax(0, 1fr) 70px 38px;
+  }
+  .build .thin {
+    font-size: 0;
+  }
+  .bands {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 6px;
+  }
+  .letters {
+    gap: 4px;
+  }
+  .letters > * {
+    border-radius: 11px;
+    font-size: 15px;
+  }
+  .track {
+    margin-right: 10px;
+  }
+  .years .odd {
+    display: none;
+  }
+  .top-row {
+    grid-template-columns: minmax(0, 112px) minmax(0, 1fr) 62px;
+    gap: 10px;
+    font-size: 14px;
+  }
+  .ladder > li {
+    grid-template-columns: 10px 66px minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    font-size: 14px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .hero .tube {
+    width: min(100%, 92px);
+    height: 128px;
+  }
+}

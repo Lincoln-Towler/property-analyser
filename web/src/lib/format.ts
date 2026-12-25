@@ -34,6 +34,22 @@ export function fmtMonthYear(iso: string | null | undefined): string {
   return `${MONTHS[p[1] - 1]} '${String(p[0]).slice(2)}`;
 }
 
+/** '2026-11-01' → 'Nov 2026' */
+export function fmtMonth(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const p = isoParts(iso);
+  if (!p) return iso;
+  return `${MONTHS[p[1] - 1]} ${p[0]}`;
+}
+
+/** 1.3 → '+1.3', -4.41 → '−4.4', and 0 → '0.0' with no sign. A real minus, so
+ *  columns of figures line up. */
+export function fmtSigned(value: number, digits = 1): string {
+  const text = Math.abs(value).toFixed(digits);
+  if (Number(text) === 0) return text;
+  return `${value > 0 ? '+' : '−'}${text}`;
+}
+
 /** ISO timestamp → "6:01 am ACDT, 3 Nov": Adelaide time, with its zone. */
 export function fmtAdelaideTime(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -50,6 +66,20 @@ export function fmtAdelaideTime(iso: string | null | undefined): string {
   }).formatToParts(date);
   const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
   return `${get('hour')}:${get('minute')} ${get('dayPeriod').toLowerCase()} ${get('timeZoneName')}, ${get('day')} ${MONTHS[Number(get('month')) - 1]}`;
+}
+
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** '2026-07-14' → 'July' */
+export function monthName(iso: string): string {
+  return LONG_MONTHS[Number(iso.slice(5, 7)) - 1] ?? '';
+}
+
+const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+
+/** 11 → 'eleven', and 13 → '13'. For counts inside a sentence. */
+export function countWord(n: number): string {
+  return COUNT_WORDS[n] ?? String(n);
 }
 
 /** 'SELL / TAKE PROFIT' → 'Sell / take profit'; 'Moderate Buy' → 'Moderate buy'. */

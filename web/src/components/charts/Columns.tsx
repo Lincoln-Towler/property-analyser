@@ -1,0 +1,120 @@
+'use client';
+
+// Columns, stacked when each one has parts. For amounts that belong to a period,
+// such as homes for sale in a month or approvals in a year. Drag across, or use
+// the arrow keys, to read any of them.
+
+import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { clamp, isoOfDay, niceTicks } from '@/lib/chart';
+import { showDate, showValue, type DateFormat, type ValueFormat } from '@/lib/formats';
+import { vars } from '@/lib/theme';
+
+export interface ColumnsProps {
+  /** What the graph shows, for a screen reader. */
+  label: string;
+  rows: ReadonlyArray<{
+    day: number;
+    /** One amount per key, in the same order. The first sits at the bottom. */
+    values: readonly number[];
+    /** Written on top of the column. */
+    cap?: string;
+    /** Written under it. Leave out to skip. */
+    under?: string;
+  }>;
+  keys: ReadonlyArray<{ name: string; color: string }>;
+  value?: ValueFormat;
+  tick?: ValueFormat;
+  date?: DateFormat;
+  height?: number;
+  phoneHeight?: number;
+}
+
+const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+
+export function Columns({ label, rows, keys, value = 'count', tick = value, date = 'month', height = 240, phoneHeight = 210 }: ColumnsProps) {
+  const [picked, setPicked] = useState<number | null>(null);
+  if (!rows.length) return null;
+
+  const most = Math.max(...rows.map((r) => sum(r.values))) || 1;
+  // Room above for a number written on the tallest column.
+  const high = most * (rows.some((r) => r.cap) ? 1.14 : 1.05);
+  const n = rows.length;
+  const last = n - 1;
+  const at = picked === null ? null : Math.min(picked, last);
+  const row = rows[at ?? last];
+  const x = (((at ?? last) + 0.5) / n) * 100;
+  const when = showDate(date, isoOfDay(row.day));
+  const total = showValue(value, sum(row.values));
+
+  // Labels under the columns. A phone gets every second or third, always with the newest.
+  const named = rows.map((r, i) => ({ i, text: r.under })).filter((r) => r.text);
+  const skip = Math.ceil((named.length * 42) / 270);
+
+  const pick = (e: PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setPicked(clamp(Math.floor(((e.clientX - box.left) / box.width) * n), 0, last));
+  };
+  const step = (e: KeyboardEvent<HTMLDivElement>) => {
+    const from = at ?? last;
+    const to = { ArrowLeft: from - 1, ArrowDown: from - 1, ArrowRight: from + 1, ArrowUp: from + 1, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    setPicked(clamp(to, 0, last));
+  };
+
+  return (
+    <div className="plot" style={vars({ h: `${height}px`, hp: `${phoneHeight}px`, mt: '16px', mr: '54px', ml: '0px' })}>
+      <div
+        className="plot-area"
+        role="slider"
+        tabIndex={0}
+        aria-label={label}
+        aria-roledescription="graph"
+        aria-valuemin={0}
+        aria-valuemax={last}
+        aria-valuenow={at ?? last}
+        aria-valuetext={`${total}, ${when}${keys.length > 1 ? `: ${keys.map((k, i) => `${showValue(value, row.values[i])} ${k.name}`).join(', ')}` : ''}`}
+        onPointerDown={pick}
+        onPointerMove={pick}
+        onPointerLeave={() => setPicked(null)}
+        onBlur={() => setPicked(null)}
+        onKeyDown={step}
+      >
+        {niceTicks(0, high).map((v) => (
+          <span key={v}>
+            <span className={v === 0 ? 'base' : 'gridline'} style={{ top: `${100 - (v / high) * 100}%` }} />
+            <span className="y-label" style={{ top: `${100 - (v / high) * 100}%` }}>
+              {showValue(tick, v)}
+            </span>
+          </span>
+        ))}
+        <div className="columns" data-picking={at === null ? undefined : ''} style={vars({ gap: n > 24 ? '2px' : '6px' })}>
+          {rows.map((r, i) => (
+            <span key={r.day} className="column" data-on={i === at ? '' : undefined} style={{ height: `${(sum(r.values) / high) * 100}%` }}>
+              {keys.map((k, j) => r.values[j] > 0 && <i key={k.name} style={vars({ v: `${(r.values[j] / sum(r.values)) * 100}%`, c: k.color })} />)}
+              {r.cap && <span className="cap">{r.cap}</span>}
+            </span>
+          ))}
+        </div>
+        {named.map(({ i, text }, k) => (
+          <span key={i} className="x-label" style={{ left: `${((i + 0.5) / n) * 100}%` }}>
+            <span className={(named.length - 1 - k) % skip ? 'roomy' : undefined}>{text}</span>
+          </span>
+        ))}
+        {at !== null && (
+          <div className="tip floating" style={{ left: `${x}%`, transform: `translateX(-${x}%)` }}>
+            <b>{total}</b>
+            {when}
+            {keys.length > 1 &&
+              keys.map((k, i) => (
+                <span key={k.name}>
+                  <i className="key-box" style={vars({ c: k.color })} />
+                  {k.name}: {showValue(value, row.values[i])}
+                </span>
+              ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

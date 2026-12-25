@@ -1,0 +1,1234 @@
+/* Surfaces, header, tab bar, cards, lists and the panel. Loaded into Tailwind's
+   components layer by globals.css, so a utility class still wins over these.
+
+   Live blur (backdrop-filter) is only on what floats over moving content: the
+   tab bar, the health button, the graph tooltip and the panel. Cards don't blur
+   anything. Their glass is a gradient, a lit rim that fades out by 64px, and a
+   soft lens, which costs nothing to scroll. */
+
+:root {
+  --sky: radial-gradient(120vmax 62vmax at 50% -34%, rgb(228 238 255 / 0.38), transparent 74%),
+    radial-gradient(100vmax 52vmax at 50% 130%, rgb(172 192 230 / 0.25), transparent 72%), linear-gradient(180deg, #23262d 0, #1a1d22 100%);
+  --glass: linear-gradient(180deg, rgb(255 255 255 / 0.165) 0, rgb(255 255 255 / 0.085) 34%, rgb(255 255 255 / 0.06) 72%, rgb(255 255 255 / 0.08) 100%);
+  --rim: linear-gradient(180deg, rgb(255 255 255 / 0.46) 0, rgb(255 255 255 / 0.1) 24px, transparent 64px);
+  --lens: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 26px 40px -36px rgb(255 255 255 / 0.34), inset 0 -22px 34px -34px rgb(255 255 255 / 0.22);
+  --lift: 0 26px 50px -36px rgb(4 6 10 / 0.72);
+  --float: rgb(58 63 73 / 0.42);
+  --sheet: rgb(48 53 62 / 0.56);
+  --hairline: rgb(255 255 255 / 0.09);
+  --sunk: inset 0 2px 5px rgb(0 0 0 / 0.34), inset 0 -1px 0 rgb(255 255 255 / 0.09);
+  --glow: 0.55;
+}
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--sky);
+}
+
+/* ---------- text ---------- */
+.big {
+  font-size: 34px;
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+/* The quiet words beside a big figure: "since 24 Nov", "out of 100". */
+.unit {
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.4;
+  color: var(--color-secondary);
+}
+.note {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-tertiary);
+}
+.inline-link {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.38);
+  text-underline-offset: 3px;
+}
+@media (hover: hover) {
+  .inline-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* A status: its dot, then its word. The dot never stands alone. */
+.status {
+  display: inline-block;
+  white-space: nowrap;
+  font-weight: 560;
+  color: var(--color-primary);
+}
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c, var(--color-tertiary));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c, transparent) calc(var(--glow) * 100%), transparent);
+}
+.status > .dot {
+  margin-right: 7px;
+  vertical-align: 0.08em;
+}
+
+/* ---------- header ---------- */
+.wrap {
+  max-width: 1272px;
+  margin: 0 auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) 56px max(16px, env(safe-area-inset-left));
+}
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  max-width: 1272px;
+  margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.top > * {
+  pointer-events: auto;
+}
+/* The page softens as it slides under the header. */
+.top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw) -22px;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  -webkit-mask: linear-gradient(#000 52%, transparent);
+  mask: linear-gradient(#000 52%, transparent);
+}
+.brand {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+/* Where the browser can follow the scroll by itself, the header only softens once
+   something is under it, and the name steps aside for the page. */
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+    .top::before {
+      animation: under-in linear both;
+      animation-timeline: scroll(root);
+      animation-range: 20px 90px;
+    }
+    .brand {
+      animation: under-out linear both;
+      animation-timeline: scroll(root);
+      animation-range: 20px 90px;
+    }
+  }
+}
+@keyframes under-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes under-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* Glass that floats over moving content, so it blurs what's behind it. */
+.floating {
+  background: var(--float);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  backdrop-filter: blur(26px) saturate(190%);
+  box-shadow: inset 0 1px 0 var(--hairline), inset 0 0 0 0.5px var(--hairline), 0 12px 32px -10px rgb(0 0 0 / 0.42);
+}
+
+.tabs {
+  position: relative;
+  display: flex;
+  padding: 4px;
+  border-radius: 999px;
+}
+.tabs a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 560;
+  color: var(--color-secondary);
+  transition: color 0.25s;
+}
+.tabs a[aria-current] {
+  color: var(--color-primary);
+}
+.tabs svg {
+  display: none;
+  width: 25px;
+  height: 25px;
+}
+/* The selected tab's highlight. TabBar slides it across when the page changes. */
+.tabs .pill {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-chip);
+}
+.tabs a {
+  z-index: 1;
+}
+.health {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 17px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chev {
+  flex: none;
+  width: 9px;
+  height: 15px;
+  color: var(--color-tertiary);
+}
+
+/* ---------- cards ---------- */
+.card {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 22px;
+  border-radius: 28px;
+  background: var(--glass);
+  box-shadow: var(--lens), var(--lift);
+}
+/* The lit rim: bright along the top, gone by 64px. It never runs down the sides,
+   which would read as an outline. */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+/* Light that follows the pointer (GlassLight sets --mx and --my). */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.12), transparent 70%);
+  transition: opacity 0.35s;
+}
+a.card {
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.4s var(--ease-spring);
+}
+a.card:active {
+  transform: scale(0.982);
+}
+@media (hover: hover) {
+  .card:hover::after {
+    opacity: 1;
+  }
+  a.card:hover {
+    transform: translateY(-2px);
+  }
+  a.card:active {
+    transform: scale(0.985);
+  }
+}
+
+/* Twelve columns. A phone gets one or two (below). */
+.deck {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px;
+}
+.span3 {
+  grid-column: span 3;
+}
+.span4 {
+  grid-column: span 4;
+}
+.span5 {
+  grid-column: span 5;
+}
+.span6 {
+  grid-column: span 6;
+}
+.span7 {
+  grid-column: span 7;
+}
+.span8 {
+  grid-column: span 8;
+}
+.span12 {
+  grid-column: 1 / -1;
+}
+.stack {
+  display: grid;
+  gap: 14px;
+}
+
+.hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.hd h2,
+.hd h3 {
+  font: inherit;
+  letter-spacing: inherit;
+}
+.hd + .big,
+.hd + .note,
+.hd + .unit {
+  margin-top: 8px;
+}
+.sec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 46px 6px 16px;
+}
+.sec h2 {
+  font-size: 26px;
+}
+.sec p {
+  max-width: 62ch;
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--color-secondary);
+}
+.title {
+  margin: 20px 6px 18px;
+}
+.title h1 {
+  font-size: 40px;
+}
+.title p {
+  max-width: 62ch;
+  margin-top: 8px;
+  color: var(--color-secondary);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 14px;
+  color: var(--color-secondary);
+}
+.legend .status {
+  color: inherit;
+}
+.colophon {
+  max-width: 80ch;
+  margin: 34px 6px 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-tertiary);
+}
+
+/* A button, or a link that acts like one. */
+.push {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--color-chip);
+  transition: transform 0.35s var(--ease-spring);
+}
+.push:active {
+  transform: scale(0.96);
+}
+.push .chev {
+  width: 7px;
+  height: 12px;
+  color: inherit;
+}
+
+/* ---------- pickers ---------- */
+.segments {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--color-well);
+  box-shadow: var(--sunk);
+}
+.segments button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 560;
+  white-space: nowrap;
+  color: var(--color-secondary);
+  transition: color 0.2s, background 0.2s;
+}
+.segments button[aria-pressed='true'] {
+  color: var(--color-primary);
+  background: var(--color-chip);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 560;
+  color: var(--color-secondary);
+  background: var(--color-well);
+  box-shadow: var(--sunk);
+  transition: background 0.2s, color 0.2s;
+}
+.chips button[aria-pressed='true'] {
+  color: var(--color-canvas);
+  background: var(--color-primary);
+  box-shadow: none;
+}
+
+/* ---------- home's hero ---------- */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5.4fr) minmax(336px, 3.6fr);
+  align-items: center;
+  gap: 28px;
+  padding: 30px 34px 28px;
+  overflow: hidden;
+}
+.hero > * {
+  position: relative;
+  z-index: 1;
+}
+.hero > .halo {
+  position: absolute;
+  z-index: 0;
+  left: 44.5%;
+  top: 36%;
+  width: 420px;
+  height: 320px;
+  margin: -160px 0 0 -210px;
+  pointer-events: none;
+  mix-blend-mode: plus-lighter;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 40%, transparent), transparent);
+  opacity: calc(var(--glow) * 0.62);
+}
+.score {
+  margin-left: -0.035em;
+  font-size: clamp(76px, 8.4vw, 112px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 0.92;
+}
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 14px;
+  font-size: 27px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.verdict .dot {
+  width: 14px;
+  height: 14px;
+}
+.hero .say {
+  max-width: 32ch;
+  margin-top: 9px;
+  color: var(--color-secondary);
+}
+.hero .push {
+  margin-top: 14px;
+}
+
+/* ---------- indicator and sign tiles ---------- */
+.tile {
+  padding: 20px 20px 0;
+  overflow: hidden;
+}
+.tile .big {
+  margin-top: 10px;
+}
+.tile.lead .big {
+  font-size: 46px;
+}
+.tile .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 7px;
+  font-size: 14px;
+  color: var(--color-tertiary);
+}
+.tile .effect {
+  margin: -4px 0 -4px auto;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--color-well);
+}
+.tile .spark {
+  margin: 16px 8px 22px 0;
+}
+/* A name's short form, for tiles two to a row on a phone. */
+.short {
+  display: none;
+}
+
+/* ---------- lists ---------- */
+.rows {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+.row {
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  margin: 0 -2px;
+  padding: 6px 12px;
+  border-radius: 18px;
+  transition: background 0.2s;
+}
+a.row:active {
+  background: var(--color-chip);
+}
+@media (hover: hover) {
+  a.row:hover {
+    background: var(--color-chip);
+  }
+}
+.row .rank {
+  font-size: 15px;
+  text-align: center;
+  color: var(--color-tertiary);
+}
+.row .name {
+  overflow: hidden;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.row small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-tertiary);
+}
+.row .figure {
+  font-size: 15px;
+  text-align: right;
+}
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 34px;
+}
+.home-row {
+  grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr) 76px minmax(84px, 0.7fr);
+}
+.pillar-row {
+  grid-template-columns: minmax(0, 1.1fr) 70px minmax(90px, 1fr) 9px;
+}
+.place-row {
+  grid-template-columns: 24px minmax(110px, 1.3fr) minmax(120px, 1.3fr) repeat(5, minmax(62px, 0.7fr)) minmax(90px, 1fr) 10px;
+}
+.place-row .figure {
+  color: var(--color-secondary);
+}
+.place-row .figure.on {
+  font-weight: 620;
+  color: var(--color-primary);
+}
+.columns-hd {
+  min-height: 0;
+  padding-bottom: 8px;
+  font-size: 13px;
+  color: var(--color-tertiary);
+}
+.columns-hd > * {
+  text-align: right;
+}
+.columns-hd > .start {
+  text-align: left;
+}
+
+/* Label on the left, value on the right. For a <dl>. */
+.pairs {
+  display: grid;
+  gap: 2px;
+}
+.pairs > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 7px 0;
+  font-size: 15px;
+}
+.pairs dt {
+  color: var(--color-secondary);
+}
+.pairs dd {
+  font-weight: 560;
+  text-align: right;
+}
+.pairs small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-tertiary);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 10px;
+}
+.fact {
+  padding: 13px 16px;
+  border-radius: 18px;
+  background: var(--color-well);
+}
+.fact dt {
+  font-size: 13px;
+  color: var(--color-tertiary);
+}
+.fact dd {
+  margin-top: 2px;
+  font-size: 19px;
+  font-weight: 620;
+  letter-spacing: -0.025em;
+}
+.figures {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.figures td,
+.figures th {
+  padding: 9px 0;
+  font-weight: 400;
+  text-align: left;
+}
+.figures :is(td, th):last-child {
+  text-align: right;
+}
+.figures th {
+  font-size: 13px;
+  color: var(--color-tertiary);
+}
+
+/* ---------- things that fold away ---------- */
+.fold > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-secondary);
+}
+.fold > summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.25s var(--ease-glide);
+}
+.fold[open] > summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+/* A status message across the page, for when something is broken. */
+.notice {
+  padding: 14px 18px;
+  border-radius: 20px;
+  font-size: 15px;
+  font-weight: 560;
+  color: var(--color-ink);
+  background: var(--c);
+}
+
+/* ---------- the panel ---------- */
+dialog {
+  overflow: visible;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  color: var(--color-primary);
+  background: none;
+}
+dialog::backdrop {
+  background: rgb(14 15 17 / 0.38);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+.panel {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  width: min(860px, calc(100vw - 48px));
+  height: fit-content;
+  max-height: min(880px, calc(100dvh - 64px));
+  margin: auto;
+  border-radius: 36px;
+}
+.panel[open] {
+  display: flex;
+  flex-direction: column;
+  background: var(--sheet);
+  -webkit-backdrop-filter: blur(48px) saturate(200%);
+  backdrop-filter: blur(48px) saturate(200%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.34), inset 0 0 0 0.5px var(--hairline), 0 40px 90px -20px rgb(0 0 0 / 0.6);
+}
+.grab {
+  display: none;
+}
+.panel-head {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  padding: 26px 28px 0 30px;
+}
+.panel-head h2 {
+  flex: 1;
+  align-self: center;
+  font-size: 25px;
+  outline: none;
+}
+.round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-chip);
+}
+.round svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2.4;
+}
+.panel-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 30px 30px;
+}
+.panel-body .big {
+  font-size: 52px;
+}
+.panel-body h3 {
+  margin-top: 28px;
+  font-size: 18px;
+}
+.panel-body > p {
+  max-width: 66ch;
+  margin-top: 14px;
+  color: var(--color-secondary);
+}
+.panel-body > .note {
+  color: var(--color-tertiary);
+}
+.panel-body > :is(.plot, .facts, .figures, .rows, .pairs, .segments, .fold, .push, .deck, .steps, .stack) {
+  margin-top: 18px;
+}
+
+/* A long panel fades where it scrolls under its heading, and at the foot while
+   there's more to see. Only where the browser can follow the scroll by itself. */
+@property --head {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --foot {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll()) {
+  .panel-body {
+    -webkit-mask: linear-gradient(transparent, #000 var(--head), #000 calc(100% - var(--foot)), transparent);
+    mask: linear-gradient(transparent, #000 var(--head), #000 calc(100% - var(--foot)), transparent);
+    animation: head-in linear both, foot-out linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0 40px, calc(100% - 40px) 100%;
+  }
+}
+@keyframes head-in {
+  to {
+    --head: 26px;
+  }
+}
+@keyframes foot-out {
+  from {
+    --foot: 40px;
+  }
+}
+
+/* ---------- motion ---------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+main .deck > *,
+main > .card {
+  animation: rise 0.7s var(--ease-glide) backwards;
+  animation-delay: calc(min(var(--n, 0), 9) * 45ms);
+}
+.panel .deck > * {
+  animation: none;
+}
+/* Opened without a tile to grow out of. */
+.panel[data-plain][open] {
+  animation: pop 0.4s var(--ease-glide);
+}
+/* Taps still reach the page while a panel is closing. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(morph) {
+  animation-duration: 0.46s;
+  animation-timing-function: var(--ease-glide);
+}
+::view-transition-old(morph),
+::view-transition-new(morph) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  animation-duration: 0.3s;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.3s;
+}
+
+/* ---------- smaller laptops and tablets ---------- */
+@media (max-width: 1180px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .hero .tubes {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1020px) {
+  .glance.span4,
+  .glance.span3 {
+    grid-column: span 6;
+  }
+  .glance.span5 {
+    grid-column: 1 / -1;
+  }
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .place-row {
+    grid-template-columns: 24px minmax(100px, 1.2fr) minmax(110px, 1.2fr) repeat(5, minmax(54px, 0.7fr)) 10px;
+    gap: 10px;
+  }
+  .place-row .meter,
+  .columns-hd .for-meter {
+    display: none;
+  }
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 760px) {
+  .wrap {
+    padding-bottom: 28px;
+  }
+  .top {
+    position: static;
+    grid-template-columns: 1fr auto;
+    padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+  }
+  .top::before {
+    display: none;
+  }
+  .brand {
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+  /* A page with its own title puts it where the brand was, beside the health light. */
+  body:has(.title) .brand {
+    visibility: hidden;
+  }
+  .title {
+    margin: 0 4px 16px;
+  }
+  .title h1 {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: -56px;
+    padding-right: 128px;
+    font-size: 31px;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+  }
+  .title p {
+    margin-top: 12px;
+  }
+  .health {
+    padding: 0 14px;
+  }
+  .wide-only {
+    display: none;
+  }
+
+  /* The tabs become a floating bar at the thumb. */
+  .tabs {
+    position: fixed;
+    z-index: 30;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    width: min(380px, calc(100vw - 32px));
+    padding: 5px;
+    border-radius: 32px;
+    transform: translateX(-50%);
+  }
+  .tabs.floating {
+    -webkit-backdrop-filter: blur(26px) saturate(150%) brightness(0.82);
+    backdrop-filter: blur(26px) saturate(150%) brightness(0.82);
+  }
+  .tabs a {
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 54px;
+    padding: 0;
+    border-radius: 27px;
+    font-size: 13px;
+  }
+  .tabs svg {
+    display: block;
+  }
+  .colophon {
+    margin-top: 28px;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .card {
+    padding: 18px;
+    border-radius: 26px;
+  }
+  .deck,
+  .stack {
+    gap: 12px;
+  }
+  :is(.span5, .span6, .span7, .span8) {
+    grid-column: 1 / -1;
+  }
+  :is(.span3, .span4) {
+    grid-column: 1 / -1;
+  }
+  .sec {
+    margin: 36px 4px 14px;
+  }
+  .sec h2 {
+    font-size: 24px;
+  }
+
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 20px 18px 18px;
+    text-align: center;
+  }
+  .hero .dial {
+    order: -1;
+  }
+  .hero > .halo {
+    left: 38%;
+    top: 15%;
+    width: 320px;
+    height: 260px;
+    margin: -130px 0 0 -160px;
+  }
+  .hero .hd {
+    justify-content: center;
+  }
+  .score {
+    margin: 6px 0 0;
+    font-size: 84px;
+  }
+  .verdict {
+    justify-content: center;
+    margin-top: 10px;
+    font-size: 24px;
+  }
+  .hero .say {
+    margin: 8px auto 0;
+    font-size: 15px;
+  }
+  .hero .tubes {
+    margin-top: 20px;
+  }
+
+  /* Two square widgets side by side, as on a Home Screen. */
+  :is(.glance.span3, .glance.span4) {
+    grid-column: span 6;
+    padding: 16px;
+  }
+  :is(.glance.span3, .glance.span4) .big {
+    font-size: 28px;
+  }
+  .glance.span4 .big .unit {
+    display: block;
+    margin-top: 5px;
+  }
+  .glance .to-floor {
+    margin-top: auto;
+  }
+
+  .tile {
+    padding: 17px 16px 0;
+  }
+  .tiles > .span3,
+  .tiles > .span4,
+  .tiles > .span6 {
+    grid-column: span 6;
+  }
+  .tiles > .lead,
+  .tiles > .wide {
+    grid-column: 1 / -1;
+  }
+  .tile .big {
+    margin-top: 8px;
+    font-size: 28px;
+  }
+  .tile.lead .big {
+    font-size: 42px;
+  }
+  .tile .meta {
+    margin-bottom: 14px;
+  }
+  .tile .spark {
+    margin: auto 6px 18px 0;
+  }
+  .tiles > :not(.lead, .wide) .meta > * {
+    flex-basis: 100%;
+  }
+  .tiles > :not(.lead, .wide) .hd {
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .tiles > :not(.lead, .wide) .effect {
+    position: absolute;
+    right: 14px;
+    top: 49px;
+    margin: 0;
+    padding: 3px 9px;
+  }
+  .short {
+    display: inline;
+  }
+  .short + .full {
+    display: none;
+  }
+  :is(.lead, .wide) .short {
+    display: none;
+  }
+  :is(.lead, .wide) .full {
+    display: inline;
+  }
+
+  .row {
+    min-height: 58px;
+    margin: 0 -4px;
+    padding: 6px;
+  }
+  .home-row {
+    grid-template-columns: 18px minmax(108px, 1fr) minmax(48px, 0.8fr) 78px;
+    gap: 10px;
+  }
+  .home-row .figure,
+  .rows.more {
+    display: none;
+  }
+  .columns-hd {
+    display: none;
+  }
+  .place-row {
+    grid-template-columns: 18px minmax(0, 1fr) 57px 63px 8px;
+    gap: 8px;
+  }
+  .place-row .figure {
+    display: none;
+  }
+  .place-row .figure.on {
+    display: block;
+  }
+  .pillar-row {
+    grid-template-columns: minmax(126px, 1.3fr) 61px minmax(66px, 1fr) 9px;
+    gap: 9px;
+  }
+  .pillar-row .name {
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .chips {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .chips button {
+    padding: 0;
+    text-align: center;
+  }
+  .facts {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* The panel becomes a sheet that can be dragged away. */
+  .panel {
+    inset: auto 0 0;
+    width: 100%;
+    max-height: 92dvh;
+    margin: 0;
+    border-radius: 34px 34px 0 0;
+  }
+  .panel[data-plain][open] {
+    animation: slide-up 0.5s var(--ease-glide);
+  }
+  .grab {
+    display: block;
+    padding: 10px 0 4px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .grab::after {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 0 auto;
+    border-radius: 5px;
+    background: var(--color-tertiary);
+  }
+  .panel-head {
+    padding: 8px 16px 0 20px;
+    touch-action: none;
+  }
+  .panel-body {
+    padding: 4px 20px calc(28px + env(safe-area-inset-bottom));
+  }
+  .panel-body .big {
+    font-size: 46px;
+  }
+}
+
+/* The narrowest phones: a six-figure reading still clears the number beside it. */
+@media (max-width: 374px) {
+  .tiles > :not(.lead, .wide) .big {
+    font-size: 25px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --float: #36393f;
+    --sheet: #2c2f35;
+  }
+  .floating,
+  .panel[open],
+  .top::before,
+  dialog::backdrop {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
