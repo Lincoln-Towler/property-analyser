@@ -403,9 +403,6 @@ a.card:active {
   font-size: 14px;
   color: var(--color-secondary);
 }
-.legend .status {
-  color: inherit;
-}
 .colophon {
   max-width: 80ch;
   margin: 34px 6px 0;

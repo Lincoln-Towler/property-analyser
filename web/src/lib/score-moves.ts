@@ -6,7 +6,7 @@
 import type { IndicatorScore } from './scoring/engine';
 import { indicatorLabel, indicatorWords, riskNotice } from './scoring/ui-helpers';
 import { showReading } from './indicator-view';
-import { NOTHING, effectsOf, penaltiesOf, type MakeUp } from './score-build';
+import { NOTHING, effectsOf, penaltiesOf, tenth, type MakeUp } from './score-build';
 import { PLAUSIBLE_RANGES, looksMonthly } from './transforms';
 import { sentenceCase } from './format';
 
@@ -79,9 +79,6 @@ function whatHappened(key: string, a: MakeUp, b: MakeUp): string {
 
 const YEARS: Record<string, string> = { '0.9': 'late years', '1.1': 'early years', '1.05': 'middle years' };
 const yearsOf = ({ cycle_multiplier: m }: MakeUp) => YEARS[String(m)] ?? 'in-between years';
-
-/** To one decimal place, as fmtSigned shows it. */
-const tenth = (points: number) => Math.sign(points) * Number(Math.abs(points).toFixed(1));
 
 /** The engine rounds as it goes, so the biggest cause takes what's left over. The
  *  figures on the page then add up to the change shown above them. */

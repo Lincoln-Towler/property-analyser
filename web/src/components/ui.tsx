@@ -72,8 +72,7 @@ export function PageTitle({ title, state, back, children }: { title: ReactNode; 
   );
 }
 
-/** A heading between groups of cards, with a line of explanation and room for a
- *  legend or a button. */
+/** A heading between groups of cards, with a line of explanation and room for a button. */
 export function SectionHead({ title, side, children }: { title: string; side?: ReactNode; children?: ReactNode }) {
   return (
     <div className="sec">

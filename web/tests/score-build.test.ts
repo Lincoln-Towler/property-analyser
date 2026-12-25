@@ -2,23 +2,27 @@
 // other number. Checked against every scenario the parity test uses.
 
 import { describe, expect, it } from 'vitest';
-import { NEUTRAL, buildScore, effectsOf, makeUpOf } from '../src/lib/score-build';
+import { NEUTRAL, buildNotes, buildScore, effectsOf, makeUpOf, tenth } from '../src/lib/score-build';
+import { fmtSigned } from '../src/lib/format';
 import type { IndicatorScore } from '../src/lib/scoring/engine';
 import { scenarioNames, scoreScenario, type ScenarioName } from './golden';
 
 describe('buildScore', () => {
-  it.each(scenarioNames)('%s: starts at a neutral 50 and ends on the engine’s score', (name) => {
+  it.each(scenarioNames)('%s: runs from a neutral 50 to the engine’s score, and the figures shown add up', (name) => {
     const result = scoreScenario(name);
-    const { steps, still, total } = buildScore(result)!;
+    const { steps, total } = buildScore(result)!;
     expect(total).toBe(result.score);
     expect(steps[0].from).toBe(NEUTRAL);
-    expect(steps[steps.length - 1].to).toBeCloseTo(result.score, 9);
+    expect(steps[steps.length - 1].to).toBe(tenth(result.score));
+    for (let i = 1; i < steps.length; i++) expect(steps[i].from, steps[i].key).toBe(steps[i - 1].to);
 
-    // Each step starts where the last one ended, give or take the engine rounding
-    // the base score to one place and the steps too small to show.
-    const slack = 0.05 * (still.length + 1) + 1e-9;
-    for (let i = 1; i < steps.length; i++) expect(Math.abs(steps[i].from - steps[i - 1].to), steps[i].key).toBeLessThanOrEqual(slack);
-    for (const s of steps) expect(s.change).toBeCloseTo(s.to - s.from, 9);
+    const shown = steps.map((s) => Number(fmtSigned(s.change).replace('−', '-')));
+    expect(shown.every(Boolean), 'no step shows as nothing').toBe(true);
+    expect(tenth(shown.reduce((sum, change) => sum + change, NEUTRAL)).toFixed(1)).toBe(total.toFixed(1));
+
+    // Rounding the level, not each step, keeps every step within 0.1 of the real one.
+    const effects = effectsOf(makeUpOf(result)!);
+    for (const s of steps.filter((s) => s.key in effects)) expect(Math.abs(s.change - effects[s.key]), s.key).toBeLessThan(0.1);
   });
 
   it('weighs each indicator the way the engine does', () => {
@@ -59,5 +63,18 @@ describe('buildScore', () => {
 
   it('has nothing to show without data', () => {
     expect(buildScore(scoreScenario('empty'))).toBeNull();
+    expect(buildNotes(scoreScenario('empty'))).toEqual([]);
+  });
+});
+
+describe('buildNotes', () => {
+  it('explains the steps that aren’t readings, and names the readings with no step', () => {
+    const notes = buildNotes(scoreScenario('supply_squeeze'));
+    expect(notes[0]).toMatch(/^Big moves in .+ over six months cost 2 points\.$/);
+    expect(notes[1]).toBe('The last years of the land cycle then take 10% off.');
+    const steps = buildScore(scoreScenario('baseline'))!.steps.map((s) => s.key);
+    const still = Object.entries(effectsOf(makeUpOf(scoreScenario('baseline'))!)).filter(([key]) => !steps.includes(key));
+    expect(still.every(([, change]) => change === 0)).toBe(true);
+    expect(buildNotes(scoreScenario('baseline')).some((n) => n.startsWith('Sitting at 50 today'))).toBe(still.length > 0);
   });
 });

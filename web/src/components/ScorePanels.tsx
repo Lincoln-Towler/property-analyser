@@ -5,13 +5,11 @@ import type { ReactNode } from 'react';
 import type { IndicatorScore, ScoreV3Result } from '@/lib/scoring/engine';
 import type { ScoreHistoryRow } from '@/lib/data';
 import type { IndicatorView } from '@/lib/indicator-view';
-import { NEUTRAL, NOTHING, buildScore } from '@/lib/score-build';
+import { NEUTRAL, NOTHING, buildNotes, buildScore } from '@/lib/score-build';
 import { mainCause, movesOf, type Cause } from '@/lib/score-moves';
 import { INDICATORS_CONFIG } from '@/lib/scoring/config';
-import { indicatorWords } from '@/lib/scoring/ui-helpers';
 import { clamp, dayOf, toPoints } from '@/lib/chart';
 import { fmtDate, fmtSigned, monthName, sentenceCase } from '@/lib/format';
-import { joinNames } from '@/lib/location-page';
 import { SIGNAL_BANDS, bandDistances, paintFill, scoreTone, signalBand, vars } from '@/lib/theme';
 import { ScoreMoves, type MoveStop } from './ScoreMoves';
 import { DollarIcon, HeartIcon, HouseIcon, TrendIcon, Chevron } from './icons';
@@ -82,7 +80,6 @@ export function ScorePanel({ result, tracked }: { result: ScoreV3Result; tracked
     below && `${below.distance.toFixed(1)} above ${sentenceCase(below.label)}`,
     above && `${above.distance.toFixed(1)} below ${sentenceCase(above.label)}`,
   ].filter(Boolean);
-  const names = new Map(build?.steps.map((s) => [s.key, s.label]));
   return (
     <Panel id="score" title={`How ${result.score.toFixed(1)} is made`}>
       <p>Every reading starts from a neutral 50. Each one pushes the score up or down by its size and its weight.</p>
@@ -90,18 +87,13 @@ export function ScorePanel({ result, tracked }: { result: ScoreV3Result; tracked
         <ScoreSteps
           start={NEUTRAL}
           startLabel="Neutral start"
-          steps={build.steps.map((s) => ({ ...s, label: names.get(s.key) }))}
+          steps={build.steps}
           total={build.total}
           totalLabel="Market score"
           tone={band.tone}
         />
       )}
-      {build && build.still.length > 0 && (
-        <p>
-          {sentenceCase(joinNames(build.still.map(indicatorWords)))} {build.still.length === 1 ? 'sits' : 'sit'} at 50 today, so{' '}
-          {build.still.length === 1 ? 'it doesn’t' : 'they don’t'} move it.
-        </p>
-      )}
+      <p>{buildNotes(result).join(' ')}</p>
       <h3>What each band means</h3>
       <ul className="bands mt-3" style={vars({ n: SIGNAL_BANDS.length })}>
         {SIGNAL_BANDS.map((b) => (

@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { MEASURES, betterOf, valueOf, type Measure, type Place } from '@/lib/location-rank';
-import { joinNames } from '@/lib/location-page';
+import { joinNames } from '@/lib/format';
 import { LOCATION_GOOD, paint, vars, type Tone } from '@/lib/theme';
 import { RangedPlot } from './charts/Plot';
 import { Chevron } from './icons';

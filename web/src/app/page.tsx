@@ -6,7 +6,7 @@ import { calculateMarketScoreV3, type IndicatorScore } from '@/lib/scoring/engin
 import { buildCommentaryParts } from '@/lib/scoring/commentary';
 import { riskNotice, scoreDaysAgo } from '@/lib/scoring/ui-helpers';
 import { scoreAllLocations, type ScoredLocation } from '@/lib/scoring/location';
-import { makeUpOf } from '@/lib/score-build';
+import { NEUTRAL, buildScore, makeUpOf } from '@/lib/score-build';
 import { causesOf, mainCause } from '@/lib/score-moves';
 import { indicatorViews, tileReach, type IndicatorView } from '@/lib/indicator-view';
 import { askingPriceHistory, type LocationFact } from '@/lib/location-facts';
@@ -14,8 +14,9 @@ import { locationSlug, placeOf, shortName, stateOf } from '@/lib/location-page';
 import { cycleSentence, cycleTitle, cycleYear, currentCycle, whatComesNext } from '@/lib/cycle-view';
 import { toPoints } from '@/lib/chart';
 import { countWord, fmtDate, fmtDayMonth, fmtPriceCompact, fmtSigned, fmtUsd, monthName, sentenceCase } from '@/lib/format';
-import { LOCATION_GOOD, SIGNAL_BANDS, paint, paintFill, scoreTone, signalBand, vars, type StatusKind } from '@/lib/theme';
+import { LOCATION_GOOD, SIGNAL_BANDS, paint, scoreTone, signalBand, vars } from '@/lib/theme';
 import { Dial } from '@/components/charts/Dial';
+import { Run, runSays } from '@/components/charts/Run';
 import { Spark } from '@/components/charts/Spark';
 import { Wave } from '@/components/charts/Wave';
 import { Chevron } from '@/components/icons';
@@ -48,7 +49,7 @@ function tileSize(v: IndicatorView, all: IndicatorView[]): string {
 
 function IndicatorTile({ view: v, all, n }: { view: IndicatorView; all: IndicatorView[]; n: number }) {
   const lead = v.weight >= 25;
-  const none = Math.abs(v.effect) < 0.05;
+  const none = v.effect === 0;
   const says = [
     `${v.name} ${v.reading}`,
     v.status?.label.toLowerCase(),
@@ -112,12 +113,6 @@ function LocationRow({ me, all, facts }: { me: ScoredLocation; all: ScoredLocati
   );
 }
 
-const LEGEND: Array<[kind: StatusKind, words: string]> = [
-  ['danger', 'past warning'],
-  ['warning', 'to watch'],
-  ['success', 'on target'],
-];
-
 export default async function Home() {
   const [data, btc, places] = await Promise.all([
     getSiteData(),
@@ -141,7 +136,8 @@ export default async function Home() {
 
   // How far the score has moved in a month (or since it began), and why.
   const history = data.scoreHistory;
-  const then = history.find((r) => r.score_date === scoreDaysAgo(history)?.date) ?? history[0];
+  const monthAgo = scoreDaysAgo(history)?.date;
+  const then = history.find((r) => r.score_date === monthAgo) ?? history[0];
   const made = makeUpOf(result);
   const recent = then && {
     when: `since ${fmtDate(then.score_date)}`,
@@ -151,6 +147,7 @@ export default async function Home() {
   };
   const why = recent && mainCause(recent.causes, score - recent.from);
   const rule = nextBandRule(score);
+  const build = buildScore(result);
 
   const cycle = currentCycle(now);
   const { year, rest } = cycleYear(cycle);
@@ -162,10 +159,6 @@ export default async function Home() {
   const locations = scoreAllLocations(data.propertyData);
   const factsOf = (location: string) => places?.byLocation[location]?.facts ?? [];
   const half = Math.ceil(locations.length / 2);
-
-  // The strip and the tiles agree: worst first, each as wide as its weight.
-  const byStatus = LEGEND.map(([kind, words]) => ({ words, views: scored.filter((v) => v.status?.kind === kind) }));
-  const share = (views: IndicatorView[]) => Math.round(views.reduce((sum, v) => sum + v.share, 0));
 
   return (
     <>
@@ -247,26 +240,16 @@ export default async function Home() {
         )}
       </div>
 
-      <SectionHead
-        title="What’s moving the score"
-        side={
-          <div className="legend">
-            {byStatus.map(({ words, views }, i) => (
-              <Status key={words} tone={(['danger', 'caution', 'go'] as const)[i]}>
-                {views.length} {words}
-              </Status>
-            ))}
-          </div>
-        }
-      >
-        Bigger tiles count for more. The number in the corner is what each one adds to, or takes from, a neutral 50.
+      <SectionHead title="What’s moving the score">
+        Each reading adds to a neutral {NEUTRAL} or takes from it. Swings and the land cycle do the rest. Bigger tiles count for more.
       </SectionHead>
-      <div className="mix" role="img" aria-label={`Share of the score: ${byStatus.map(({ words, views }) => `${share(views)}% ${words}`).join(', ')}`}>
-        {byStatus.flatMap(({ views }) => views).map((v) => (
-          <i key={v.key} style={vars({ w: v.weight, c: paintFill(v.status!.tone) })} />
-        ))}
-      </div>
       <div className="deck tiles">
+        {build && (
+          <PanelLink to="score" className="card tile span12" label={runSays(build)}>
+            <CardHead opens>How it adds up</CardHead>
+            <Run build={build} tone={band.tone} />
+          </PanelLink>
+        )}
         {scored.map((v, n) => (
           <IndicatorTile key={v.key} view={v} all={scored} n={n} />
         ))}

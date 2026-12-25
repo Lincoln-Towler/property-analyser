@@ -26,7 +26,7 @@ import {
   type ReadingStatus,
   type WarningLine,
 } from './scoring/ui-helpers';
-import { effectsOf, makeUpOf } from './score-build';
+import { buildScore, makeUpOf } from './score-build';
 
 export interface IndicatorLook {
   /** A shorter name, for a tile two to a row on a phone. */
@@ -154,7 +154,7 @@ export interface IndicatorView {
   /** Its share of the whole score, in percent. Zero when it isn't scored. */
   share: number;
   weight: number;
-  /** What it adds to, or takes from, a neutral 50, in score points. */
+  /** What it adds to, or takes from, a neutral 50, in score points: its step in buildScore. */
   effect: number;
   scored: IndicatorScore | null;
   /** Set when the scored trend and the recent readings disagree. */
@@ -201,7 +201,7 @@ function view(key: string, data: SiteData, result: ScoreV3Result, now: Date): In
     warning: cfg ? warningLine(cfg) : null,
     share: cfg ? (cfg.weight / totalWeight) * 100 : 0,
     weight: cfg?.weight ?? 0,
-    effect: effectsOf({ indicator_scores: scores })[key] ?? 0,
+    effect: buildScore(result)?.steps.find((s) => s.key === key)?.change ?? 0,
     scored: scores[key] ?? null,
     drift: cfg ? driftNote(data.scoring[key], now) : null,
   };

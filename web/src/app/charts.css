@@ -437,6 +437,99 @@
   }
 }
 
+/* ---------- from 50 to the score ---------- */
+/* A step for every reading, then the swings and the cycle, each starting at the
+   level the last one ended. On a phone the readings are narrow and share a name. */
+.run {
+  container-type: inline-size;
+  display: block;
+  margin: 26px 0 20px;
+}
+.run-lanes,
+.run-names {
+  display: grid;
+  grid-template-columns: var(--tight);
+  gap: 2px;
+}
+.run-lanes {
+  position: relative;
+  height: 124px;
+}
+/* Neutral, all the way across, to see how far the score sits from it. */
+.run-lanes::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 var(--start);
+  height: 2px;
+  margin-bottom: -1px;
+  border-radius: 2px;
+  background: var(--color-hair);
+}
+.run-lanes > span {
+  position: relative;
+}
+.run-lanes i {
+  position: absolute;
+  inset: auto 0 var(--at);
+  height: max(6px, var(--size));
+  border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 86%, #fff), var(--c) 46%);
+  box-shadow: 0 10px 26px -4px color-mix(in srgb, var(--c) calc(var(--glow) * 100%), transparent);
+}
+.run-lanes .level {
+  height: 8px;
+  margin-bottom: -4px;
+}
+.run-lanes > :first-child .level {
+  box-shadow: none;
+}
+.run-lanes > :last-child .level {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c) calc(var(--glow) * 120%), transparent);
+}
+.run-names {
+  margin-top: 18px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--color-secondary);
+}
+.run-names b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  color: var(--color-primary);
+}
+.run-names .roomy {
+  display: none;
+}
+@container (min-width: 860px) {
+  .run[data-fits='medium'] :is(.run-lanes, .run-names) {
+    grid-template-columns: var(--roomy);
+    gap: 3px;
+  }
+  .run[data-fits='medium'] .run-names .roomy {
+    display: block;
+  }
+  .run[data-fits='medium'] .run-names .tight {
+    display: none;
+  }
+}
+@container (min-width: 1100px) {
+  .run[data-fits='wide'] :is(.run-lanes, .run-names) {
+    grid-template-columns: var(--roomy);
+    gap: 3px;
+  }
+  .run[data-fits='wide'] .run-names .roomy {
+    display: block;
+  }
+  .run[data-fits='wide'] .run-names .tight {
+    display: none;
+  }
+}
+
 /* ---------- the land cycle ---------- */
 .wave {
   position: relative;
@@ -518,24 +611,6 @@
 }
 
 /* ---------- bars that show a share ---------- */
-/* One strip split by weight, so the score's make-up is a single glance. */
-.mix {
-  display: flex;
-  gap: 3px;
-  height: 12px;
-  margin: 0 2px 16px;
-}
-.mix i {
-  flex: var(--w) 0 0;
-  border-radius: 5px;
-  background: var(--c);
-}
-.mix i:first-child {
-  border-radius: 9px 5px 5px 9px;
-}
-.mix i:last-child {
-  border-radius: 5px 9px 9px 5px;
-}
 /* A 0 to 100 score: its bar, then its number. */
 .meter {
   display: flex;

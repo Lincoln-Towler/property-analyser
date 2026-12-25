@@ -56,6 +56,12 @@ export function fmtMonth(iso: string | null | undefined): string {
   return `${MONTHS[p[1] - 1]} ${p[0]}`;
 }
 
+/** ['A'] → 'A', ['A', 'B'] → 'A and B', ['A', 'B', 'C'] → 'A, B and C'. */
+export function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 /** 1.3 → '+1.3', -4.41 → '−4.4', and 0 → '0.0' with no sign. A real minus, so
  *  columns of figures line up. */
 export function fmtSigned(value: number, digits = 1): string {
