@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from 'next';
-import Link from 'next/link';
 import { DataHealth } from '@/components/DataHealth';
 import { GlassLight } from '@/components/GlassLight';
 import { PanelRoot } from '@/components/Panels';
-import { TabBar } from '@/components/TabBar';
+import { NavLink, TabBar } from '@/components/TabBar';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -24,9 +23,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="sky" aria-hidden />
         <PanelRoot>
           <header className="top">
-            <Link href="/" className="brand">
+            <NavLink href="/" className="brand">
               Property Analyser
-            </Link>
+            </NavLink>
             <TabBar />
             <DataHealth />
           </header>
