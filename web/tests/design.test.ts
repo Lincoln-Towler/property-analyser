@@ -134,6 +134,14 @@ describe('colours', () => {
     expect(matching(code, /#[0-9a-f]{3,8}\b|\brgba?\(/i).sort()).toEqual(['app/layout.tsx', 'components/charts/Dial.tsx']);
     expect(read('app/layout.tsx')).toContain(`themeColor: '${token('edge')}'`);
   });
+
+  it('match in the icon and the home-screen app, which can’t read the stylesheet', () => {
+    const app = JSON.parse(read('app/manifest.webmanifest'));
+    expect(app).toMatchObject({ theme_color: token('edge'), background_color: token('canvas') });
+    for (const icon of app.icons) expect(fs.existsSync(path.join(web, 'public', icon.src)), icon.src).toBe(true);
+    const dial = [...read('app/icon.svg').matchAll(/Z" fill="(#\w{6})"\/>\n  (?=<path|<g)/g)].map((m) => m[1]);
+    expect(dial).toEqual(['danger-fill', 'caution', 'buy', 'go'].map(token));
+  });
 });
 
 describe('the glass', () => {

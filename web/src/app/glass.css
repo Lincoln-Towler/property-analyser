@@ -643,7 +643,7 @@ a.row:active {
   column-gap: 34px;
 }
 .home-row {
-  grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr) 76px minmax(84px, 0.7fr);
+  grid-template-columns: 22px minmax(0, 1.2fr) minmax(0, 1fr) 76px minmax(84px, 0.7fr) 9px;
 }
 .pillar-row {
   grid-template-columns: minmax(0, 1.1fr) 70px minmax(90px, 1fr) 9px;
@@ -1489,7 +1489,7 @@ main > .card {
     padding: 6px;
   }
   .home-row {
-    grid-template-columns: 18px minmax(108px, 1fr) minmax(48px, 0.8fr) 78px;
+    grid-template-columns: 18px minmax(108px, 1fr) minmax(40px, 0.8fr) 72px 8px;
     gap: 10px;
   }
   .home-row .figure,
@@ -1519,15 +1519,25 @@ main > .card {
   .versus {
     gap: 12px;
   }
+  /* Room for "Port-Adelaide" at 360px. The text can't go under 16px, or iPhones zoom
+     in when it's tapped. */
   .picker {
-    padding: 0 12px;
+    gap: 0;
+    padding: 0 10px;
+  }
+  .picker .key-line {
+    width: 12px;
+    margin: 0;
   }
   .picker select {
-    margin: 0 -12px 0 -34px;
-    padding: 0 26px 0 33px;
+    margin: 0 -10px 0 -22px;
+    padding: 0 22px 0 29px;
+    letter-spacing: -0.02em;
   }
   .picker .chev {
-    right: 11px;
+    right: 9px;
+    width: 7px;
+    height: 12px;
   }
   .pillar-row {
     grid-template-columns: minmax(126px, 1.3fr) 61px minmax(66px, 1fr) 9px;

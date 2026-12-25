@@ -14,7 +14,7 @@ import { locationSlug, placeOf, shortName, stateOf } from '@/lib/location-page';
 import { cycleSentence, cycleTitle, cycleYear, currentCycle, whatComesNext } from '@/lib/cycle-view';
 import { toPoints } from '@/lib/chart';
 import { countWord, fmtDate, fmtDayMonth, fmtPriceCompact, fmtSigned, fmtUsd, monthName, sentenceCase } from '@/lib/format';
-import { LOCATION_GOOD, SIGNAL_BANDS, paint, scoreTone, signalBand, vars } from '@/lib/theme';
+import { SIGNAL_BANDS, locationTone, paint, signalBand, vars } from '@/lib/theme';
 import { Dial } from '@/components/charts/Dial';
 import { Run, runSays } from '@/components/charts/Run';
 import { Spark } from '@/components/charts/Spark';
@@ -93,7 +93,7 @@ function IndicatorTile({ view: v, all, n }: { view: IndicatorView; all: Indicato
 function LocationRow({ me, all, facts }: { me: ScoredLocation; all: ScoredLocation[]; facts: LocationFact[] }) {
   const price = me.metrics.median_price?.value;
   const growth = me.metrics.annual_growth?.value;
-  const tone = scoreTone(me.score, LOCATION_GOOD);
+  const tone = locationTone(me.score);
   return (
     <PanelLink to={locationSlug(me.location)} className="row home-row">
       <span className="rank">{placeOf(all, me)}</span>
@@ -108,7 +108,8 @@ function LocationRow({ me, all, facts }: { me: ScoredLocation; all: ScoredLocati
         {price !== undefined && fmtPriceCompact(price)}
         {growth !== undefined && <small>{fmtSigned(growth)}%</small>}
       </span>
-      <Meter score={me.score} good={LOCATION_GOOD} />
+      <Meter score={me.score} tone={tone} />
+      <Chevron />
     </PanelLink>
   );
 }

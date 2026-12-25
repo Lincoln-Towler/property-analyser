@@ -1,0 +1,13 @@
+{
+  "name": "Property Analyser",
+  "short_name": "Property",
+  "description": "Australian property market conditions, scored.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1b1e23",
+  "theme_color": "#373b43",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

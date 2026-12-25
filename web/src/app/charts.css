@@ -386,11 +386,21 @@
   text-align: center;
   color: var(--color-secondary);
 }
+/* The arrow hangs off the number, so the number stays over the middle of its tube. */
 .tubes b {
+  position: relative;
   font-size: 21px;
   font-weight: 620;
   letter-spacing: -0.03em;
   color: var(--color-primary);
+}
+.tubes b svg {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 7px);
+  width: 7px;
+  height: 12px;
+  margin-top: -6px;
 }
 .tube {
   position: relative;

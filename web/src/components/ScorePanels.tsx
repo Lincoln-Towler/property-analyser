@@ -10,7 +10,7 @@ import { mainCause, movesOf, type Cause } from '@/lib/score-moves';
 import { INDICATORS_CONFIG } from '@/lib/scoring/config';
 import { clamp, dayOf, toPoints } from '@/lib/chart';
 import { fmtDate, fmtSigned, monthName, sentenceCase } from '@/lib/format';
-import { SIGNAL_BANDS, bandDistances, paintFill, scoreTone, signalBand, vars } from '@/lib/theme';
+import { SIGNAL_BANDS, bandDistances, paintFill, signalBand, vars } from '@/lib/theme';
 import { ScoreMoves, type MoveStop } from './ScoreMoves';
 import { DollarIcon, HeartIcon, HouseIcon, TrendIcon, Chevron } from './icons';
 import { Panel } from './Panels';
@@ -271,6 +271,7 @@ export function PillarPanel({ pillar, value, scores, views }: { pillar: Pillar; 
           const v = view(part.key);
           const raw = scores[part.key]?.score;
           if (!v || raw === undefined) return null;
+          const score = part.inverted ? 100 - raw : raw;
           return (
             <PanelLink key={part.key} to={part.key} className="row pillar-row">
               <span className="name">
@@ -278,7 +279,7 @@ export function PillarPanel({ pillar, value, scores, views }: { pillar: Pillar; 
                 <small>counts for {part.share}%</small>
               </span>
               <span className="figure">{v.reading}</span>
-              <Meter score={part.inverted ? 100 - raw : raw} />
+              <Meter score={score} tone={signalBand(score).tone} />
               <Chevron />
             </PanelLink>
           );
@@ -304,8 +305,11 @@ export function PillarPanel({ pillar, value, scores, views }: { pillar: Pillar; 
 /** A pillar's gauge on the hero: a tube that fills to its score. */
 export function PillarTube({ pillar, value }: { pillar: Pillar; value: number }) {
   return (
-    <PanelLink to={pillar.key} label={`${pillar.name}: ${Math.round(value)} out of 100`} style={vars({ c: paintFill(scoreTone(value)) })}>
-      <b>{Math.round(value)}</b>
+    <PanelLink to={pillar.key} label={`${pillar.name}: ${Math.round(value)} out of 100`} style={vars({ c: paintFill(signalBand(value).tone) })}>
+      <b>
+        {Math.round(value)}
+        <Chevron />
+      </b>
       {/* The symbol is drawn light on the empty tube and dark on the fill, so a low
           reading doesn't cut it in half. */}
       <span className="tube" style={vars({ p: clamp(value, 0, 100) / 100 })}>

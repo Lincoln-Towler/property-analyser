@@ -18,7 +18,7 @@ import {
   stripLeadingEmoji,
   tsToIso,
 } from '../src/lib/format';
-import { SIGNAL_BANDS, STATUS_META, bandDistances, crossingBands, paint, paintFill, scoreTone, signalBand, vars } from '../src/lib/theme';
+import { SIGNAL_BANDS, STATUS_META, bandDistances, crossingBands, locationTone, paint, paintFill, signalBand, vars } from '../src/lib/theme';
 import { signalForScore } from '../src/lib/scoring/engine';
 import { INDICATORS_CONFIG } from '../src/lib/scoring/config';
 import { classifyIndicator } from '../src/lib/scoring/commentary';
@@ -253,9 +253,8 @@ describe('colours', () => {
     expect(vars({ c: 'red', p: 0, gone: null })).toEqual({ '--c': 'red', '--p': 0 });
   });
 
-  it('start green higher for a location, whose score begins at 50', () => {
-    expect([39, 40, 59, 60].map((v) => scoreTone(v))).toEqual(['danger', 'caution', 'caution', 'go']);
-    expect([60, 70].map((v) => scoreTone(v, 70))).toEqual(['caution', 'go']);
+  it('start green at 70 for a location, whose score begins at 50', () => {
+    expect([39, 40, 69, 70].map(locationTone)).toEqual(['danger', 'caution', 'caution', 'go']);
   });
 
   it('turn a line red only past the value that matters', () => {

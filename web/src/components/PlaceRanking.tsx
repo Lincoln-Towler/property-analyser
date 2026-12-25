@@ -7,7 +7,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MEASURES, rankPlaces, rankingSentence, valueOf, type Measure, type Place } from '@/lib/location-rank';
 import { countWord } from '@/lib/format';
-import { LOCATION_GOOD, scoreTone } from '@/lib/theme';
+import { locationTone } from '@/lib/theme';
 import { Plot, type PlotLine } from './charts/Plot';
 import { Spark } from './charts/Spark';
 import { HeadToHead } from './HeadToHead';
@@ -51,7 +51,7 @@ export function PlaceRanking({ places }: { places: Place[] }) {
 
   // Always in the same order, so a line that's lit stays the same line.
   const lines = useMemo<PlotLine[]>(
-    () => places.map((p) => ({ points: p.points, name: p.name, ...(p === lead ? { tone: scoreTone(p.score, LOCATION_GOOD), width: 3 } : { tone: 'steel', quiet: true }) })),
+    () => places.map((p) => ({ points: p.points, name: p.name, ...(p === lead ? { tone: locationTone(p.score), width: 3 } : { tone: 'steel', quiet: true }) })),
     [places, lead],
   );
   const drawn = places.filter((p) => p.points.length > 1);
@@ -141,7 +141,7 @@ export function PlaceRanking({ places }: { places: Place[] }) {
                     <small>{place.state}</small>
                   </span>
                   <span>
-                    <Spark points={place.points.slice(-RECENT)} tone={scoreTone(place.score, LOCATION_GOOD)} height={36} width={2} end={false} />
+                    <Spark points={place.points.slice(-RECENT)} tone={locationTone(place.score)} height={36} width={2} end={false} />
                   </span>
                   {COLUMNS.map((m) => {
                     const reading = place.readings[m];
@@ -155,7 +155,7 @@ export function PlaceRanking({ places }: { places: Place[] }) {
                       </span>
                     );
                   })}
-                  <Meter score={place.score} good={LOCATION_GOOD} className={by === 'score' ? 'on' : ''} />
+                  <Meter score={place.score} tone={locationTone(place.score)} className={by === 'score' ? 'on' : ''} />
                   <Chevron />
                 </PanelLink>
               </div>

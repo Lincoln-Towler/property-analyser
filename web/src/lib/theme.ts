@@ -89,12 +89,11 @@ export function bandDistances(score: number): { below: Neighbour; above: Neighbo
   };
 }
 
-/** Location scores start at a neutral 50, so green begins higher (70). */
-export const LOCATION_GOOD = 70;
-
-/** A 0–100 score's tone: green from `good`, amber from 40, red below. */
-export function scoreTone(score: number, good = 60): Tone {
-  if (score >= good) return 'go';
+/** A location's score starts at a neutral 50 and isn't a buying signal, so it has its
+ *  own colours: green from 70, amber from 40, red below. The market score and its
+ *  gauges all use signalBand, so 37 is the same orange on the dial and on a gauge. */
+export function locationTone(score: number): Tone {
+  if (score >= 70) return 'go';
   return score >= 40 ? 'caution' : 'danger';
 }
 

@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { MEASURES, betterOf, valueOf, type Measure, type Place } from '@/lib/location-rank';
 import { joinNames } from '@/lib/format';
-import { LOCATION_GOOD, paint, vars, type Tone } from '@/lib/theme';
+import { locationTone, paint, vars, type Tone } from '@/lib/theme';
 import { RangedPlot } from './charts/Plot';
 import { Chevron } from './icons';
 import { Meter, StaleDate } from './ui';
@@ -58,7 +58,7 @@ export function HeadToHead({ places, first }: { places: Place[]; first?: string 
               <Chevron />
             </label>
             <div className="big">{place.score}</div>
-            <Meter score={place.score} good={LOCATION_GOOD}>
+            <Meter score={place.score} tone={locationTone(place.score)}>
               <span className="sr-only">out of 100</span>
             </Meter>
           </div>
