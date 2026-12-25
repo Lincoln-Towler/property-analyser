@@ -5,3 +5,5 @@ out/
 .env
 *.tsbuildinfo
 next-env.d.ts
+# `next dev` writes this one each time it runs. What we need from it is in ../CLAUDE.md.
+AGENTS.md
