@@ -2,8 +2,8 @@
 // illustration, not data, and the page says so. Drawn on the server.
 
 import { vars } from '@/lib/theme';
-import type { AndersonState, CyclePhase } from '@/lib/scoring/anderson';
-import { currentPhase, phaseLabel } from '@/lib/cycle-view';
+import type { AndersonState } from '@/lib/scoring/anderson';
+import { currentPhase, phaseLabel, phaseYears } from '@/lib/cycle-view';
 
 /** The shape's turning points: [years into the cycle, height from 0 to 1]. */
 const SHAPE: ReadonlyArray<readonly [number, number]> = [
@@ -22,8 +22,6 @@ function height(year: number): number {
   const [x1, y1] = SHAPE[i + 1];
   return y0 + ((y1 - y0) * (1 - Math.cos((Math.PI * (year - x0)) / (x1 - x0)))) / 2;
 }
-
-export const phaseYears = (phase: CyclePhase): string => phase.calendarRange.replace('-', '–');
 
 interface WaveProps {
   state: AndersonState;

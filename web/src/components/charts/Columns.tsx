@@ -1,8 +1,8 @@
 'use client';
 
 // Columns, stacked when each one has parts. For amounts that belong to a period,
-// such as homes for sale in a month or approvals in a year. Drag across, or use
-// the arrow keys, to read any of them.
+// such as homes for sale in a month or approvals in a year. One that fell hangs
+// below the line. Drag across, or use the arrow keys, to read any of them.
 
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { clamp, isoOfDay, niceTicks } from '@/lib/chart';
@@ -20,6 +20,8 @@ export interface ColumnsProps {
     cap?: string;
     /** Written under it. Leave out to skip. */
     under?: string;
+    /** Its own colour, such as red for a fall. */
+    color?: string;
   }>;
   keys: ReadonlyArray<{ name: string; color: string }>;
   value?: ValueFormat;
@@ -35,9 +37,13 @@ export function Columns({ label, rows, keys, value = 'count', tick = value, date
   const [picked, setPicked] = useState<number | null>(null);
   if (!rows.length) return null;
 
-  const most = Math.max(...rows.map((r) => sum(r.values))) || 1;
+  const totals = rows.map((r) => sum(r.values));
+  const most = Math.max(...totals) || 1;
   // Room above for a number written on the tallest column.
   const high = most * (rows.some((r) => r.cap) ? 1.14 : 1.05);
+  const low = Math.min(0, ...totals) * 1.2;
+  const share = (v: number) => (v / (high - low)) * 100;
+  const y = (v: number) => share(high - v);
   const n = rows.length;
   const last = n - 1;
   const at = picked === null ? null : Math.min(picked, last);
@@ -80,18 +86,24 @@ export function Columns({ label, rows, keys, value = 'count', tick = value, date
         onBlur={() => setPicked(null)}
         onKeyDown={step}
       >
-        {niceTicks(0, high).map((v) => (
+        {niceTicks(low, high).map((v) => (
           <span key={v}>
-            <span className={v === 0 ? 'base' : 'gridline'} style={{ top: `${100 - (v / high) * 100}%` }} />
-            <span className="y-label" style={{ top: `${100 - (v / high) * 100}%` }}>
+            <span className={v === 0 ? 'base' : 'gridline'} style={{ top: `${y(v)}%` }} />
+            <span className="y-label" style={{ top: `${y(v)}%` }}>
               {showValue(tick, v)}
             </span>
           </span>
         ))}
         <div className="columns" data-picking={at === null ? undefined : ''} style={vars({ gap: n > 24 ? '2px' : '6px' })}>
           {rows.map((r, i) => (
-            <span key={r.day} className="column" data-on={i === at ? '' : undefined} style={{ height: `${(sum(r.values) / high) * 100}%` }}>
-              {keys.map((k, j) => r.values[j] > 0 && <i key={k.name} style={vars({ v: `${(r.values[j] / sum(r.values)) * 100}%`, c: k.color })} />)}
+            <span
+              key={r.day}
+              className="column"
+              data-on={i === at ? '' : undefined}
+              data-down={totals[i] < 0 ? '' : undefined}
+              style={{ height: `${share(Math.abs(totals[i]))}%`, bottom: `${share(Math.min(totals[i], 0) - low)}%` }}
+            >
+              {keys.map((k, j) => r.values[j] !== 0 && <i key={k.name} style={vars({ v: `${(r.values[j] / totals[i]) * 100}%`, c: r.color ?? k.color })} />)}
               {r.cap && <span className="cap">{r.cap}</span>}
             </span>
           ))}

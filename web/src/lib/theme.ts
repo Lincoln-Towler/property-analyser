@@ -42,6 +42,25 @@ export function vars(values: Record<string, string | number | null | undefined>)
   ) as CSSProperties;
 }
 
+/** A colour for a range of values. Leave an end open with null. */
+export interface ToneBand {
+  from: number | null;
+  to: number | null;
+  tone: Tone;
+  label?: string;
+}
+
+/** A value that matters, such as zero for a yield curve: past it, on that side,
+ *  the line turns red and the gap is shaded. */
+export interface Crossing {
+  at: number;
+  side: 'above' | 'below';
+}
+export const crossingBands = ({ at, side }: Crossing): ToneBand[] => [
+  { from: null, to: at, tone: side === 'below' ? 'danger' : 'steel' },
+  { from: at, to: null, tone: side === 'above' ? 'danger' : 'steel' },
+];
+
 /** Market-score zones. Thresholds mirror signalForScore in the engine
  *  (pinned by tests/ui.test.ts) — keep the two in step. */
 export const SIGNAL_BANDS: Array<{ from: number; to: number; label: string; tone: Tone }> = [

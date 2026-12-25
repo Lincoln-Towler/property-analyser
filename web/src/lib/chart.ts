@@ -108,17 +108,18 @@ export function niceTicks(low: number, high: number, count = 4): number[] {
   return ticks;
 }
 
-/** 1, 2 and 5 times each power of ten in range, or only the powers of ten when
- *  that many would crowd the axis. */
+/** Round values for a log scale: 1, 2 and 5 times each power of ten in range, or
+ *  fewer steps when that many would crowd the axis. */
 export function logTicks(low: number, high: number): number[] {
-  const all: number[] = [];
-  for (let e = Math.floor(Math.log10(low)); e <= Math.ceil(Math.log10(high)); e++) {
-    for (const m of [1, 2, 5]) {
-      const v = Number((m * 10 ** e).toPrecision(12));
-      if (v >= low && v <= high) all.push(v);
+  const rungs = (steps: number[]) => {
+    const all: number[] = [];
+    for (let e = Math.floor(Math.log10(low)); e <= Math.ceil(Math.log10(high)); e++) {
+      for (const m of steps) all.push(Number((m * 10 ** e).toPrecision(12)));
     }
-  }
-  return all.length < 7 ? all : all.filter((v) => Number.isInteger(Math.round(Math.log10(v) * 1e6) / 1e6));
+    return all.filter((v) => v >= low && v <= high);
+  };
+  const [fine, middling, coarse] = [[1, 2, 5], [1, 3], [1]].map(rungs);
+  return fine.length < 7 ? fine : middling.length < 7 ? middling : coarse;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

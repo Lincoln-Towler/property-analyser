@@ -23,14 +23,8 @@ import {
   type Spot,
 } from '@/lib/chart';
 import { showDate, showValue, type DateFormat, type ValueFormat } from '@/lib/formats';
-import { paint, vars, type Tone } from '@/lib/theme';
-
-export interface ToneBand {
-  from: number | null;
-  to: number | null;
-  tone: Tone;
-  label?: string;
-}
+import { paint, vars, type Crossing, type Tone, type ToneBand } from '@/lib/theme';
+import { BandGradient } from './BandGradient';
 
 export interface PlotLine {
   points: readonly Point[];
@@ -44,6 +38,8 @@ export interface PlotLine {
   quiet?: boolean;
   /** Colours the line by its value, such as the market score's bands. */
   bands?: readonly ToneBand[];
+  /** Grey until this day, then its own colour: a sign that has come off its high. */
+  since?: number;
 }
 
 export interface PlotProps {
@@ -58,10 +54,13 @@ export interface PlotProps {
   /** Values the scale must reach. */
   include?: readonly number[];
   log?: boolean;
-  /** 'gap' shades from the line to its target, 'below' whatever falls under `base`. */
-  fill?: 'fade' | 'gap' | 'below' | 'none';
+  /** 'gap' shades from the line to its target. */
+  fill?: 'fade' | 'gap' | 'none';
+  /** Past this the main line turns red, with the gap shaded. */
+  crossed?: Crossing;
   zone?: { range: Range; label: string } | null;
-  rules?: ReadonlyArray<{ at: number; label: string; tone?: Tone }>;
+  /** Dashed lines across. A bare number for a label can go on the axis instead. */
+  rules?: ReadonlyArray<{ at: number; label: string; tone?: Tone; onAxis?: boolean }>;
   base?: number;
   /** Stretches of time worth pointing out, such as past peaks. */
   shade?: ReadonlyArray<{ from: number; to: number; label: string; short?: string }>;
@@ -70,9 +69,17 @@ export interface PlotProps {
   ladder?: readonly ToneBand[];
 }
 
-/** A line's colour at a value. */
-const toneAt = (line: PlotLine, value: number): Tone =>
-  line.bands?.find((b) => (b.from === null || value >= b.from) && (b.to === null || value < b.to))?.tone ?? line.tone;
+/** A line's colour at one of its readings. */
+function toneAt(line: PlotLine, [day, value]: Point): Tone {
+  if (line.since !== undefined && day < line.since) return 'steel';
+  return line.bands?.find((b) => (b.from === null || value >= b.from) && (b.to === null || value < b.to))?.tone ?? line.tone;
+}
+
+/** A line's readings from where it takes its colour, and those before. */
+function parts(line: PlotLine): { before: readonly Point[]; points: readonly Point[] } {
+  const cut = line.since === undefined ? 0 : line.points.findIndex(([day]) => day >= line.since!);
+  return cut < 1 ? { before: [], points: line.points } : { before: line.points.slice(0, cut + 1), points: line.points.slice(cut) };
+}
 
 /** The route a line takes on screen, for keeping labels clear of it. */
 function trace(line: PlotLine, x: (d: number) => number, y: (v: number) => number) {
@@ -83,16 +90,16 @@ function trace(line: PlotLine, x: (d: number) => number, y: (v: number) => numbe
 }
 
 function draw(p: PlotProps, id: string) {
-  const { include = [], log = false, zone, rules = [], base, shade = [], marks = [], ladder, value = 'plain' } = p;
+  const { include = [], log = false, zone, rules = [], base, shade = [], marks = [], ladder, crossed, value = 'plain' } = p;
   const lines = p.lines.filter((l) => l.points.length > 1);
   const shown = lines.filter((l) => !l.quiet);
   const main = shown[0] ?? lines[0];
   if (!main) return null;
 
   const f = frame(lines.map((l) => l.points), { include, log });
-  const fill = p.fill ?? (zone ? 'gap' : shown.length === 1 ? 'fade' : 'none');
+  const fill = p.fill ?? (crossed ? 'none' : zone ? 'gap' : shown.length === 1 ? 'fade' : 'none');
   const latest = main.points[main.points.length - 1];
-  const fillTone = toneAt(main, latest[1]);
+  const fillTone = toneAt(main, latest);
   const top = shade.length ? 30 : 16;
   const phone = { width: ladder ? 180 : 250, height: (p.phoneHeight ?? 230) - top - 28 };
 
@@ -161,46 +168,30 @@ function draw(p: PlotProps, id: string) {
               </clipPath>
             </>
           )}
-          {fill === 'below' && base !== undefined && (
+          {crossed && (
             <clipPath id={`${id}c`}>
-              <rect x="0" width="100" y={f.y(base)} height={100 - f.y(base)} />
+              <rect x="0" width="100" y={crossed.side === 'above' ? 0 : f.y(crossed.at)} height={crossed.side === 'above' ? f.y(crossed.at) : 100 - f.y(crossed.at)} />
             </clipPath>
           )}
-          {lines.map(
-            (l, i) =>
-              l.bands && (
-                <linearGradient key={i} id={`${id}l${i}`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="100">
-                  {[...l.bands]
-                    .sort((a, b) => (b.from ?? -Infinity) - (a.from ?? -Infinity))
-                    .flatMap((b) => [
-                      <stop key={`${b.from}t`} offset={(b.to === null ? 0 : f.y(b.to)) / 100} style={{ stopColor: paint(b.tone) }} />,
-                      <stop key={`${b.from}b`} offset={(b.from === null ? 100 : f.y(b.from)) / 100} style={{ stopColor: paint(b.tone) }} />,
-                    ])}
-                </linearGradient>
-              ),
-          )}
+          {lines.map((l, i) => l.bands && <BandGradient key={i} id={`${id}l${i}`} bands={l.bands} y={f.y} />)}
         </defs>
-        {fill === 'fade' && <path d={areaPath(main.points, f, 100, main.step)} fill={`url(#${id}f)`} />}
+        {fill === 'fade' && <path d={areaPath(parts(main).points, f, 100, main.step)} fill={`url(#${id}f)`} />}
         {fill === 'gap' && edge && <path clipPath={`url(#${id}c)`} d={areaPath(main.points, f, edgeY, main.step)} fill={`url(#${id}f)`} />}
-        {fill === 'below' && base !== undefined && (
-          <path clipPath={`url(#${id}c)`} d={areaPath(main.points, f, f.y(base), main.step)} style={{ fill: paint('danger') }} opacity="0.55" />
-        )}
+        {crossed && <path clipPath={`url(#${id}c)`} d={areaPath(main.points, f, f.y(crossed.at), main.step)} style={{ fill: paint('danger') }} opacity="0.5" />}
         {/* Quiet lines first, so the ones that matter sit on top. */}
         {lines
           .map((l, i) => ({ l, i }))
           .sort((a, b) => Number(!!b.l.quiet) - Number(!!a.l.quiet) || b.i - a.i)
-          .map(({ l, i }) => (
-            <path
-              key={i}
-              d={linePath(l.points, f, l.step)}
-              fill="none"
-              style={{ stroke: l.bands ? `url(#${id}l${i})` : paint(l.tone) }}
-              opacity={l.quiet ? 0.34 : undefined}
-              strokeWidth={l.width ?? (l.quiet ? 1.5 : 2.5)}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          ))}
+          .map(({ l, i }) => {
+            const { before, points } = parts(l);
+            const line = { fill: 'none', strokeWidth: l.width ?? (l.quiet ? 1.5 : 2.5), strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
+            return (
+              <g key={i} opacity={l.quiet ? 0.34 : undefined}>
+                {before.length > 1 && <path {...line} d={linePath(before, f, l.step)} style={{ stroke: paint('steel') }} opacity="0.6" />}
+                <path {...line} d={linePath(points, f, l.step)} style={{ stroke: l.bands ? `url(#${id}l${i})` : paint(l.tone) }} />
+              </g>
+            );
+          })}
       </svg>
 
       {rules.map((r) => (
@@ -212,6 +203,13 @@ function draw(p: PlotProps, id: string) {
         </span>
       )}
       {rules.map((r) => {
+        if (r.onAxis) {
+          return (
+            <span key={r.label} className="y-label strong" style={{ top: `${f.y(r.at)}%` }}>
+              {r.label}
+            </span>
+          );
+        }
         const spot = place(r.label, either(f.y(r.at)));
         return (
           <span key={r.label} className="tag" data-side={spot.side} style={{ top: spot.top }}>
@@ -220,7 +218,7 @@ function draw(p: PlotProps, id: string) {
         );
       })}
       {spans.map((s) => (
-        <span key={s.label} className="span-label" style={{ left: `${(s.x0 + s.x1) / 2}%` }}>
+        <span key={s.label} className="span-label" style={{ left: `clamp(28px, ${(s.x0 + s.x1) / 2}%, 100% - 28px)` }}>
           <span className="roomy">{s.label}</span>
           <span className="tight">{s.short ?? s.label}</span>
         </span>
@@ -249,8 +247,8 @@ function draw(p: PlotProps, id: string) {
           </span>
         ))}
       {shown.map((l, i) => {
-        const [day, v] = l.points[l.points.length - 1];
-        return <span key={i} className="end" style={{ left: `${f.x(day)}%`, top: `${f.y(v)}%`, ...vars({ c: paint(toneAt(l, v)) }) }} />;
+        const last = l.points[l.points.length - 1];
+        return <span key={i} className="end" style={{ left: `${f.x(last[0])}%`, top: `${f.y(last[1])}%`, ...vars({ c: paint(toneAt(l, last)) }) }} />;
       })}
       {marks
         .filter((m) => m.at >= f.from && m.at <= f.to)
@@ -341,7 +339,7 @@ export function Plot(props: PlotProps) {
           <>
             <span className="cursor" style={{ left: `${x}%` }} />
             {readings.map(({ line, point }, i) => (
-              <span key={i} className="spot" style={{ left: `${f.x(point[0])}%`, top: `${f.y(point[1])}%`, ...vars({ c: paint(toneAt(line, point[1])) }) }} />
+              <span key={i} className="spot" style={{ left: `${f.x(point[0])}%`, top: `${f.y(point[1])}%`, ...vars({ c: paint(toneAt(line, point)) }) }} />
             ))}
             <div className="tip floating" style={{ left: `${x}%`, transform: `translateX(-${x}%)` }}>
               {shown.length < 2 ? (
@@ -349,7 +347,7 @@ export function Plot(props: PlotProps) {
               ) : (
                 readings.map(({ line, point }, i) => (
                   <span key={i}>
-                    <i className="key-line" style={vars({ c: paint(toneAt(line, point[1])) })} />
+                    <i className="key-line" style={vars({ c: paint(toneAt(line, point)) })} />
                     <b>{showValue(value, point[1])}</b>
                     {line.name}
                   </span>
@@ -368,12 +366,14 @@ export interface PlotView extends Partial<Omit<PlotProps, 'lines' | 'label'>> {
   name: string;
   /** Show readings from this day on. Leave out for all of them. */
   from?: number;
+  /** Said under the graph, in this view only. */
+  note?: string;
 }
 
 /** A graph with a choice of how far back to look. */
 export function RangedPlot({ views, start = 0, ...plot }: PlotProps & { views: readonly PlotView[]; start?: number }) {
   const [on, setOn] = useState(start);
-  const { name: _name, from, ...own } = views[on];
+  const { name: _name, from, note, ...own } = views[on];
   const lines = from === undefined ? plot.lines : plot.lines.map((l) => ({ ...l, points: l.points.filter(([day]) => day >= from) }));
   return (
     <>
@@ -385,6 +385,7 @@ export function RangedPlot({ views, start = 0, ...plot }: PlotProps & { views: r
         ))}
       </div>
       <Plot {...plot} {...own} lines={lines} />
+      {note && <p className="note">{note}</p>}
     </>
   );
 }

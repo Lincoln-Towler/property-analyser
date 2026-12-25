@@ -12,7 +12,7 @@ import { locationSlug, placeOf, shortName, stateOf } from '@/lib/location-page';
 import { cycleSentence, cycleTitle, cycleYear, currentCycle, whatComesNext } from '@/lib/cycle-view';
 import { toPoints } from '@/lib/chart';
 import { countWord, fmtDayMonth, fmtPriceCompact, fmtSigned, fmtUsd, monthName, sentenceCase } from '@/lib/format';
-import { LOCATION_GOOD, paint, paintFill, scoreTone, signalBand, vars, type StatusKind } from '@/lib/theme';
+import { LOCATION_GOOD, SIGNAL_BANDS, paint, paintFill, scoreTone, signalBand, vars, type StatusKind } from '@/lib/theme';
 import { Dial } from '@/components/charts/Dial';
 import { Spark } from '@/components/charts/Spark';
 import { Wave } from '@/components/charts/Wave';
@@ -203,7 +203,7 @@ export default async function Home() {
             </Big>
             <Spark
               points={toPoints(history.map((r) => ({ date: r.score_date, value: r.final_score })))}
-              bands
+              bands={SIGNAL_BANDS}
               height={96}
               include={bandReach(score)}
               rule={rule?.at}

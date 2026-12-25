@@ -1,12 +1,14 @@
 // A small line graph for a tile or a row: no axes, a dot where it ends, and the
 // target behind it when there is one. Drawn on the server, with no script.
 //
-// The shading shows the gap between the line and its target, which is what the
-// status is about. Without a target it fades out below the line.
+// The shading shows the gap between the line and its target, or between the line
+// and the value it shouldn't cross, which is what the status is about. Without
+// either it fades out below the line.
 
 import { useId } from 'react';
-import { areaPath, clamp, frame, gapEdge, linePath, type Point, type Range } from '@/lib/chart';
-import { SIGNAL_BANDS, paint, signalBand, vars, type Tone } from '@/lib/theme';
+import { areaPath, frame, gapEdge, linePath, type Point, type Range } from '@/lib/chart';
+import { crossingBands, paint, vars, type Crossing, type Tone, type ToneBand } from '@/lib/theme';
+import { BandGradient } from './BandGradient';
 
 interface SparkProps {
   points: readonly Point[];
@@ -18,8 +20,10 @@ interface SparkProps {
   log?: boolean;
   /** Values the scale must reach, such as the edge of a target. */
   include?: readonly number[];
-  /** The market score: the line takes the colour of the band it's in. */
-  bands?: boolean;
+  /** The line takes the colour of the band it's in, like the market score. */
+  bands?: readonly ToneBand[];
+  /** Past this the line turns red, with the gap shaded. */
+  crossed?: Crossing;
   zone?: Range | null;
   zoneLabel?: string;
   warn?: number | null;
@@ -42,7 +46,8 @@ export function Spark({
   step = false,
   log = false,
   include = [],
-  bands = false,
+  bands: givenBands,
+  crossed,
   zone,
   zoneLabel,
   warn,
@@ -57,13 +62,15 @@ export function Spark({
   const id = useId().replace(/[^\w-]/g, '');
   if (points.length < 2) return null;
 
-  const f = frame([points], { include, pad: 0.09, log });
+  const bands = givenBands ?? (crossed && crossingBands(crossed));
+  const f = frame([points], { include: crossed ? [...include, crossed.at] : include, pad: 0.09, log });
   const latest = points[points.length - 1];
-  const colour = bands ? signalBand(latest[1]).tone : tone;
+  const colour = bands?.find((b) => latest[1] >= (b.from ?? -Infinity) && latest[1] < (b.to ?? Infinity))?.tone ?? tone;
   const stroke = bands ? `url(#${id}b)` : paint(tone);
   const inScale = (v: number | null | undefined): v is number => v != null && v > f.low && v < f.high;
 
-  const edge = zone ? gapEdge(zone, latest[1]) : null;
+  const edge = crossed ?? (zone ? gapEdge(zone, latest[1]) : null);
+  const gapColour = paint(crossed ? 'danger' : colour);
   const edgeY = edge ? f.y(edge.at) : 0;
   const zoneTop = zone && zone[1] !== null ? f.y(zone[1]) : 0;
   const zoneBottom = zone && zone[0] !== null ? f.y(zone[0]) : 100;
@@ -83,6 +90,7 @@ export function Spark({
           {warnLabel}
         </span>
       )}
+      {crossed && <span className="rule" style={{ top: `${f.y(crossed.at)}%` }} />}
       {inScale(rule) && <span className="rule" style={{ top: `${f.y(rule)}%` }} />}
       {inScale(rule) && ruleLabel && (
         <span className="tag rule-tag" style={{ top: `calc(${f.y(rule)}% - 10px)` }}>
@@ -91,20 +99,12 @@ export function Spark({
       )}
       <svg viewBox="0 0 100 100" preserveAspectRatio="none">
         <defs>
-          {bands && (
-            <linearGradient id={`${id}b`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="100" y2="0">
-              {SIGNAL_BANDS.flatMap((b) =>
-                [b.from, b.to].map((v) => (
-                  <stop key={`${b.label}${v}`} offset={clamp((v - f.low) / (f.high - f.low), 0, 1)} style={{ stopColor: paint(b.tone) }} />
-                )),
-              )}
-            </linearGradient>
-          )}
+          {bands && <BandGradient id={`${id}b`} bands={bands} y={f.y} />}
           {edge ? (
             <>
               <linearGradient id={`${id}f`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={edge.side === 'above' ? 0 : 100} y2={edgeY}>
-                <stop offset="0" style={{ stopColor: paint(colour) }} stopOpacity="0.46" />
-                <stop offset="1" style={{ stopColor: paint(colour) }} stopOpacity="0.1" />
+                <stop offset="0" style={{ stopColor: gapColour }} stopOpacity="0.46" />
+                <stop offset="1" style={{ stopColor: gapColour }} stopOpacity="0.1" />
               </linearGradient>
               <clipPath id={`${id}c`}>
                 <rect x="0" width="100" y={edge.side === 'above' ? 0 : edgeY} height={edge.side === 'above' ? edgeY : 100 - edgeY} />

@@ -121,6 +121,10 @@
   left: calc(100% + 17px);
   transform: translateY(-50%);
 }
+.plot .y-label.strong {
+  font-weight: 600;
+  color: var(--color-primary);
+}
 .plot[data-axis='left'] .y-label {
   left: auto;
   right: calc(100% + 8px);
@@ -290,6 +294,9 @@
 }
 .column i:last-of-type {
   border-radius: 4px 4px 0 0;
+}
+.column[data-down] i {
+  border-radius: 0 0 4px 4px;
 }
 .columns[data-picking] .column:not([data-on]) {
   opacity: 0.45;
@@ -721,6 +728,17 @@
   margin: 0 -10px;
   padding: 0 10px;
   border-radius: 14px;
+}
+.top-row .name {
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.top-row .figure {
+  font-weight: 620;
+  text-align: right;
+}
+.top-row.years-row {
+  min-height: 24px;
 }
 .top-row small {
   display: block;

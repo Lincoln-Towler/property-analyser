@@ -3,6 +3,8 @@
 
 import { andersonState, type AndersonState, type CyclePhase } from './scoring/anderson';
 import { CYCLE_LENGTH, CYCLE_START_YEAR } from './scoring/config';
+import { sentenceCase } from './format';
+import type { Tone } from './theme';
 
 /** The tracker counts its dates from 2008. Once that cycle's 18.6 years are up
  *  (2027), its phases need dates from the next one, or 2027 would show as part of
@@ -66,4 +68,32 @@ const NEXT: Record<string, { title: string; text: string }> = {
 
 export function whatComesNext(state: AndersonState): { title: string; text: string } {
   return NEXT[currentPhase(state).descriptor] ?? NEXT.Correction;
+}
+
+/** 2024 and 2027 → '2024–27'. */
+export const yearSpan = (from: number, to: number): string => `${from}–${String(to).slice(-2)}`;
+
+/** A phase's calendar years: '2024–27'. */
+export const phaseYears = (phase: CyclePhase): string => phase.calendarRange.replace(/-\d{2}/, '–');
+
+/** A phase's notes as one line: "Explosive growth, credit expansion". */
+export const phaseNotes = (phase: CyclePhase): string =>
+  phase.bullets.map((b, i) => (i ? b[0].toLowerCase() + b.slice(1) : b).replace('/', ' or ')).join(', ');
+
+const LIGHTS: Record<string, Tone> = { '🟢': 'go', '🟡': 'caution', '🔴': 'danger' };
+
+/** The tracker's advice with its traffic lights as the site's own dots, and its
+ *  capitals as plain sentences: "Keep a cash buffer: the exact bottom is only
+ *  visible in hindsight." */
+export function theoryAdvice(state: AndersonState): Array<{ tone: Tone; text: string }> {
+  return state.recommendations.map((line) => {
+    const [light, ...words] = line.split(' ');
+    const text = words
+      .join(' ')
+      .replace(/\*\*(.+?)\*\*/, (_, loud: string) => loud.toLowerCase())
+      .replace(' - ', ': ')
+      .replace(/(\d{4})-\d{2}(\d{2})/g, '$1–$2')
+      .replace(/(\d)-(\d)/g, '$1–$2');
+    return { tone: LIGHTS[light] ?? 'steel', text: `${sentenceCase(text)}.` };
+  });
 }
