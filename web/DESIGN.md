@@ -40,7 +40,7 @@ design, not the check.
 |---|---|---|---|
 | Home `/` | How is the market? | The score, its meter and four pillar gauges. The score since July and why it last moved, the land cycle and Bitcoin. The whole run from 50 to the score, then a tile per indicator, the heaviest first and largest. The locations | How the score is made, every change with its cause, each pillar, each indicator |
 | Locations `/locations` | Where looks best? | Every asking price on one graph, where the line nearest your finger names itself, and the list, ranked by whichever measure you pick | Any two side by side, each location at a glance |
-| Cycle `/cycle` | Where are we in the 18.6 years? | The wave, nine signs on one timeline in the order they topped, and six more as tiles | Each sign with its history, the phases, last time |
+| Cycle `/cycle` | Where are we in the 18.6 years, and do the figures agree? | The wave. How many of the 14 signs of a cycle's end are showing, a light for each, and whether it's been this high before. Then the signs, in four steps | How the lights work, each sign with its rule and its history, every earlier time, last time, the phases |
 | Bitcoin `/btc` | What does the signal say? | The price over its averages and bands, how firmly the band holds, how the score is made, the flags, the videos | Every price level, each group of flags, each video, what changed |
 
 Each location also has its own page (`/locations/wodonga-vic`). The header's
@@ -92,7 +92,7 @@ never spells it: `paint('buy')` in `lib/theme.ts` gives `var(--color-buy)`.
 | buy | `#93e05a` | Buy |
 | go | `#32d65c` | On target; Strong buy |
 | max-buy | `#22e0a8` | Bitcoin's strongest signal |
-| steel | `#c9ced8` | a line with no status, such as a sign still at its high |
+| steel | `#c9ced8` | a line with no status, such as a sign that isn't showing |
 | avg, realized | `#b9a2ff`, `#ff8fc4` | Bitcoin's 200-week average and realized price. avg is also the second line in a pair |
 | accent | `#5fe0d0` | keyboard focus, and nothing else |
 
@@ -106,9 +106,17 @@ score:
 - **Below target** (danger) when the engine marks a reading down but it hasn't
   reached its warning line yet.
 
-The late-cycle signs have no target. They're steel at their high and orange once
-they've come off it. A yield curve or the Sahm rule turns red only past the line
-that matters: zero, or 0.5.
+The signs of a cycle's end have no target, so each has a light. One rule for each kind
+of figure decides it (`lib/sign-rules.ts`):
+
+- **Showing** (danger): a full light.
+- **Partly showing** (caution): half a light.
+- **Not showing:** off, with a dot in it. One that couldn't be read has a dash.
+
+So the shape says as much as the colour. A sign's line takes its light's colour from
+where it turned, and the words give the same figure the rule measured. The light, the
+line and the words can't tell three stories. Most of the rules' lines are this site's
+own choice, and the page says so.
 
 **A score's colour is its band,** the same on the meter, on its gauge and on the bars
 in its panel. The market score, its pillars and their parts use `signalBand`, the
@@ -127,6 +135,7 @@ see-through glass is as pale as whatever is behind it.
 | Desktop, 1440 to 2560 wide: the meter's "40", in the meter's own glow | 4.7 to 1 | 4.5 |
 | Desktop panels | 6.5 to 1 | 4.5 |
 | The tabs' names, at every scroll position on six pages | 4.7 to 1 | 4.5 |
+| The Cycle page and its 18 panels, at 320, 402 and 1440: 6,549 pieces of text | 5.6 to 1 | 4.5 |
 | Graph lines: red, at the top of a graph just under the header | 3.1 to 1 | 3 |
 | Dark text on a solid colour: on red | 5.8 to 1 | 4.5 |
 
@@ -204,9 +213,9 @@ One `<dialog>` for the whole site sits in the layout (`Panels.tsx`). A page puts
   throw it away.
 - **It's the browser's own dialog,** which handles focus, Escape and the page
   behind, so there's no library to load.
-- **Its content isn't drawn until it's open,** so a page with 15 panels is no slower
+- **Its content isn't drawn until it's open,** so a page with 18 panels is no slower
   to show. It does travel with the page, so keep an eye on the size: Home is 69 kB
-  zipped, Cycle 104.
+  zipped, Cycle 103.
 - **It remembers what you picked** while you look at another panel and come back
   (`usePanelState`), until they're all closed.
 
@@ -224,7 +233,8 @@ They're our own SVG (`components/charts/`), on geometry tested in
 `lib/chart.ts`. They're drawn on the server, so they're there before any script
 is, and in percentages, so nothing moves as the page loads.
 
-- **`Spark`:** the small line in a tile. No axes, no script.
+- **`Spark`:** the small line in a tile or a row. No axes, no script. In a sign's row
+  it's grey up to where the sign turned.
 - **`Plot`:** the full graph in a panel. Drag across it, or use the arrow keys, to
   read any point. `RangedPlot` adds a choice of how far back.
   - With `stops`, the crosshair lands only on those days, each with a dot. The
@@ -233,13 +243,18 @@ is, and in percentages, so nothing moves as the page loads.
     keys go up and down between the lines.
 - **`Run`:** the whole score in one picture, from a neutral 50 to today, a step for
   each thing that moves it.
-- **`TopLine`:** one sign on the Cycle page's timeline. Nine of them share the same
-  years, with a dot at each one's high and a tail of orange after it.
+- **`Lights`:** a light for each sign of a cycle's end, in its step, under a key that
+  counts them.
+- **`Years`:** a timeline that several things share. `Staircase` lays the four steps of
+  a cycle's end along one.
 - **`Columns`:** amounts that belong to a period, stacked when they have parts.
 - **`Dial`:** the market meter: a half dial, a wide needle, the current band lit
-  and glowing. `SahmDial` is the same gauge for the Sahm rule.
-- **`Wave`:** the shape of a land cycle, with this year on it. It says it's an
-  illustration.
+  and glowing. `SahmDial` is the same gauge for the Sahm rule, marked where its light
+  half comes on and where it fully does.
+- **`Wave`:** the shape of a land cycle, with this year on it and the four steps where
+  they came last time. It says it's an illustration. Today's marker is red in the
+  correction and steel in every other phase. It's never green, because a calendar can
+  say when trouble is due but not that all is well.
 
 The rules:
 
@@ -258,8 +273,11 @@ The rules:
 - **Looking isn't picking.** A finger or a mouse passing over a graph shows what's
   there. Only a tap, or lifting a drag, picks it. If the page starts to scroll
   instead, the graph goes back to what was picked.
-- **A mark says when, and the words say how much.** Every top on the timeline gets
-  the same dot and tail, so one from 2010 can't outshine one from this year.
+- **Things counted together look the same.** Every sign is one row: a light, a sentence
+  and ten years of line. A step's number is the same mark on the wave, the lights, its
+  card and last time's timeline, so you can follow it from one to the next.
+- **A count says what it's worth.** "8 of 14" sits beside every earlier time it was that
+  high, including the times no cycle ended.
 - An indicator's, a sign's and Bitcoin's readings are also listed under their graph,
   folded away (`Figures`).
 
@@ -273,6 +291,8 @@ The rules:
   `BtcPanels`.
 - **`DataHealth`:** the header's light and the check behind it.
 - **`PlaceRanking`** and **`HeadToHead`:** the locations list and any two compared.
+- **`SignSteps`** and **`SignsBefore`:** the signs of a cycle's end in their four steps,
+  and what they did before.
 - **`ScoreMoves`:** the score's history, one change at a time. The causes come from
   `lib/score-moves.ts`, which compares what each day's snapshot saved about itself.
 - **`LevelLadder`:** Bitcoin's price levels, with today's price among them.
@@ -342,6 +362,10 @@ in twice. Two things have caused it:
 - `title` tooltips, which never show on a phone.
 - Every late-cycle sign twice on the Cycle page: a dot on a line of dates, then the
   same sign again as a tile.
+- Nine of those signs on one timeline, in the order they topped, and six more as tiles.
+  It showed when each one topped but not what they added up to. "All nine have come off
+  their highs" sounds like an alarm, yet at least seven of them have in 94% of months
+  since 2012.
 - Eleven lines on the Locations graph with only one of them named.
 - A warning line drawn below a graph that didn't reach it. A tile now draws it only
   when it's in view, and the panel always does.

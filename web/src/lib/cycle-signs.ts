@@ -131,9 +131,6 @@ export const PAST_PEAKS = [
   { from: '2007-01-01', to: '2008-06-30', label: '2007–08' },
 ] as const;
 
-/** "Highest since 2009": the site counts this cycle from the 2008 bottom. */
-export const CYCLE_FROM = '2009-01-01';
-
 // ---------- reading the files ----------
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -410,22 +407,6 @@ export function withSavedCopy(live: CycleSigns, now = new Date()): { signs: Cycl
 }
 
 // ---------- what the page shows ----------
-
-/** The highest point on or after `from` (the earliest, if it was reached more
- *  than once), and the latest point. Null when nothing is that recent. */
-export function highSince(points: DatedValue[], from: string): { high: DatedValue; latest: DatedValue } | null {
-  let high: DatedValue | null = null;
-  for (const p of points) if (p.date >= from && (!high || p.value > high.value)) high = p;
-  return high ? { high, latest: points[points.length - 1] } : null;
-}
-
-/** How far the latest reading is below the high: a percentage for levels, points
- *  for growth rates. Within 2%, or 0.2 points, it counts as at the high. */
-export function gapBelow(high: number, latest: number, unit: 'pct' | 'pts'): string | null {
-  if (unit === 'pts') return latest - high > -0.2 ? null : `−${(high - latest).toFixed(1)} pts`;
-  const pct = (latest / high - 1) * 100;
-  return pct > -2 ? null : `−${Math.abs(pct).toFixed(1)}%`;
-}
 
 /** How the latest reading compares with the year before it: up from that
  *  year's low or down from its high (the later, if it was reached twice),

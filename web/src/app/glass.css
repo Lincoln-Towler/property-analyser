@@ -593,6 +593,51 @@ a.card:active {
   display: none;
 }
 
+/* ---------- the Cycle page's signs ---------- */
+/* The count and what came before it, then the four steps in two columns that end level. */
+.signs {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 14px;
+}
+.signs > * {
+  grid-column: span 12;
+}
+.signs > .count {
+  grid-column: span 13;
+}
+.signs > .before {
+  grid-column: span 11;
+}
+/* With nothing read there's no history beside the count. */
+.signs > .count:not(:has(+ .before)) {
+  grid-column: 1 / -1;
+}
+.signs > .half {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* What's left over is shared out by the row, so they stay evenly spaced. */
+.half > * {
+  flex: var(--rows, 0) 0 auto;
+}
+.before .say {
+  margin: 8px 0 18px;
+  font-size: 15px;
+  text-wrap: pretty;
+  color: var(--color-secondary);
+}
+.before .on-years {
+  margin-top: auto;
+}
+.last-time {
+  padding-bottom: 18px;
+}
+.last-time .stairs {
+  margin-top: 12px;
+}
+
 /* ---------- lists ---------- */
 .rows {
   display: grid;
@@ -1143,7 +1188,7 @@ dialog::backdrop {
     transform: scale(0.94);
   }
 }
-main .deck > *,
+main :is(.deck, .signs, .half) > :not(.half),
 main > .card {
   animation: rise 0.7s var(--ease-glide) backwards;
   animation-delay: calc(min(var(--n, 0), 9) * 45ms);
@@ -1196,6 +1241,9 @@ main > .card {
   }
   .pair {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .signs > :is(.count, .before) {
+    grid-column: 1 / -1;
   }
   /* The score keeps its number and drops its bar. */
   .place-row {
@@ -1330,8 +1378,13 @@ main > .card {
     border-radius: 26px;
   }
   .deck,
-  .stack {
+  .stack,
+  .signs,
+  .signs > .half {
     gap: 12px;
+  }
+  .signs > .half {
+    grid-column: 1 / -1;
   }
   :is(.span5, .span6, .span7, .span8) {
     grid-column: 1 / -1;
@@ -1613,9 +1666,8 @@ main > .card {
     grid-template-columns: repeat(4, auto);
   }
 }
-/* An iPhone set to show larger text is 320px wide. Small tiles go one to a row, the
-   lists, already in order, drop their numbers so the names fit, and a timeline names
-   one year. */
+/* An iPhone set to show larger text is 320px wide. Small tiles go one to a row, and the
+   lists, already in order, drop their numbers so the names fit. */
 @media (max-width: 350px) {
   .tiles > :is(.span3, .span4) {
     grid-column: 1 / -1;
@@ -1631,8 +1683,7 @@ main > .card {
     grid-template-columns: minmax(0, 1fr) 50px 63px 8px;
   }
   :is(.home-row, .place-row) .rank,
-  .x-label .snug,
-  .years span:nth-child(-n + 2) {
+  .x-label .snug {
     display: none;
   }
 }

@@ -23,6 +23,10 @@ export function currentPhase(state: AndersonState): CyclePhase {
   return state.phases.find((p) => p.status === 'in_progress') ?? state.phases[state.phases.length - 1];
 }
 
+/** Red in the correction and plain in every other phase. A calendar can say when
+ *  trouble is due, but it can't say that all is well, so it's never green. */
+export const phaseTone = (phase: CyclePhase): Tone => (phase.descriptor === 'Correction' ? 'danger' : 'steel');
+
 /** "Year 18", then the words beside it: "of 18.6, the correction". The first year
  *  of a cycle has no number worth reading. */
 export function cycleYear(state: AndersonState): { year: string; rest: string } {
@@ -40,6 +44,17 @@ export function cycleTitle(state: AndersonState): string {
 
 export function cycleSentence(state: AndersonState): string {
   return `By Phillip Anderson’s land cycle, this is the ${phaseLabel(currentPhase(state)).toLowerCase()}, and the next cycle starts about ${state.cycleEndYear}.`;
+}
+
+/** How many years into a cycle the wave peaks. It's an illustration's number, not data. */
+export const WAVE_TOP = 15.1;
+
+/** The signs go by what has happened, and the calendar only by the date. So on
+ *  1 January 2027 the calendar starts a new cycle whatever the signs say. */
+export function calendarNote(state: AndersonState): string | null {
+  const phase = currentPhase(state);
+  if (phase.descriptor !== 'Recovery') return null;
+  return `The calendar has moved on to ${phaseLabel(phase).toLowerCase()}, but these go by the figures, not the date.`;
 }
 
 /** What would show the next phase has begun, from the tracker's own list. */

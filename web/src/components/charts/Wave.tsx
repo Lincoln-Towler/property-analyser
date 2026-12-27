@@ -1,16 +1,17 @@
 // The typical shape of an 18.6-year land cycle, with a marker for this year. An
 // illustration, not data, and the page says so. Drawn on the server.
 
-import { vars } from '@/lib/theme';
+import { paint, vars } from '@/lib/theme';
 import type { AndersonState } from '@/lib/scoring/anderson';
-import { currentPhase, phaseLabel, phaseYears } from '@/lib/cycle-view';
+import { WAVE_TOP, currentPhase, phaseLabel, phaseTone, phaseYears } from '@/lib/cycle-view';
+import { StepNumber } from './Lights';
 
 /** The shape's turning points: [years into the cycle, height from 0 to 1]. */
 const SHAPE: ReadonlyArray<readonly [number, number]> = [
   [0, 0.06],
   [6.9, 0.56],
   [8.5, 0.43],
-  [15.1, 1],
+  [WAVE_TOP, 1],
   [18.6, 0.07],
 ];
 
@@ -27,16 +28,19 @@ interface WaveProps {
   state: AndersonState;
   /** Name every phase under the curve, for the Cycle page and its panel. */
   full?: boolean;
+  /** Numbers to stand on the curve: where the steps of a cycle's end usually come. */
+  marks?: ReadonlyArray<{ n: number; year: number }>;
   h?: number;
   phoneH?: number;
   className?: string;
 }
 
-export function Wave({ state, full = false, h = 118, phoneH, className = '' }: WaveProps) {
+export function Wave({ state, full = false, marks = [], h = 118, phoneH, className = '' }: WaveProps) {
   const { phases, cyclePosition: position, cycleLength: length, cycleStart, cycleEndYear } = state;
   const x = (year: number) => Number(((year / length) * 100).toFixed(2));
   const y = (year: number) => Number(((1 - height(year)) * 100).toFixed(2));
   const now = currentPhase(state);
+  const color = paint(phaseTone(now));
   const at = Math.min(position, length);
 
   const curve = (from: number, to: number) => {
@@ -52,7 +56,7 @@ export function Wave({ state, full = false, h = 118, phoneH, className = '' }: W
   return (
     <div
       className={`wave ${className}`}
-      style={vars({ h: `${h}px`, hp: phoneH ? `${phoneH}px` : null, mb: full ? '62px' : '34px' })}
+      style={vars({ c: color, h: `${h}px`, hp: phoneH ? `${phoneH}px` : null, mb: full ? '62px' : '34px' })}
       role="img"
       aria-label={`The typical shape of an 18.6-year land cycle, with a marker at year ${Math.floor(position)}, in the ${phaseLabel(now).toLowerCase()}. An illustration, not data.`}
     >
@@ -60,8 +64,8 @@ export function Wave({ state, full = false, h = 118, phoneH, className = '' }: W
         <svg viewBox="0 0 100 100" preserveAspectRatio="none">
           <defs>
             <linearGradient id={`${id}-now`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--color-danger)' }} stopOpacity="0.42" />
-              <stop offset="1" style={{ stopColor: 'var(--color-danger)' }} stopOpacity="0" />
+              <stop offset="0" style={{ stopColor: color }} stopOpacity="0.42" />
+              <stop offset="1" style={{ stopColor: color }} stopOpacity="0" />
             </linearGradient>
             <linearGradient id={`${id}-past`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" style={{ stopColor: 'var(--color-steel)' }} stopOpacity="0.22" />
@@ -74,13 +78,18 @@ export function Wave({ state, full = false, h = 118, phoneH, className = '' }: W
           {at < length && (
             <path d={curve(at, length)} {...line} style={{ stroke: 'var(--color-steel)' }} opacity="0.6" strokeWidth="3" strokeDasharray="1 7" />
           )}
-          {at > now.start && <path d={curve(now.start, at)} {...line} style={{ stroke: 'var(--color-danger)' }} strokeWidth="4.5" />}
+          {at > now.start && <path d={curve(now.start, at)} {...line} style={{ stroke: color }} strokeWidth="4.5" />}
         </svg>
         {full &&
           phases
             .slice(1)
             .map((p) => <i key={p.start} className="phase-line" style={{ left: `${x(p.start)}%`, top: `calc(${y(p.start)}% + 7px)` }} />)}
         <span className="ground" />
+        {marks.map(({ n, year }) => (
+          <span key={n} className="wave-step" style={{ left: `${x(year)}%`, top: `${y(year)}%` }}>
+            <StepNumber n={n} />
+          </span>
+        ))}
         <span className="now" style={{ left: `${x(at)}%`, top: `${y(at)}%` }} />
         {full ? (
           phases.map((p, i) => {

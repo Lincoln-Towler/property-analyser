@@ -275,12 +275,15 @@ function draw(p: PlotProps, id: string) {
       {marks
         .filter((m) => m.at >= f.from && m.at <= f.to)
         .map((m) => {
-          const [day, v] = main.points[nearest(main.points, m.at)];
+          const i = nearest(main.points, m.at);
+          const [day, v] = main.points[i];
           const at = { left: `${f.x(day)}%`, top: `${f.y(v)}%` };
+          // Where the line climbs away, there's room under it.
+          const under = (main.points[i + 1]?.[1] ?? v) > v;
           return (
             <span key={m.label}>
               <span className="mark" style={at} />
-              <span className="mark-label" data-flip={f.x(day) > 55 ? '' : undefined} style={at}>
+              <span className="mark-label" data-flip={f.x(day) > 55 ? '' : undefined} data-under={under ? '' : undefined} style={at}>
                 {m.label}
               </span>
             </span>

@@ -120,14 +120,15 @@ export function Dial({ score }: { score: number }) {
   );
 }
 
-/** The Sahm rule's gauge, on the Cycle page: up to its line, and past it. */
-export function SahmDial({ value, line }: { value: number; line: number }) {
+/** The Sahm rule's gauge, on the Cycle page: up to its line, close to it, and past it. */
+export function SahmDial({ value, partly, line }: { value: number; partly: number; line: number }) {
   return (
     <HalfDial
       value={value}
       max={line * 3}
       bands={[
-        { from: 0, to: line, tone: 'steel' },
+        { from: 0, to: partly, tone: 'steel' },
+        { from: partly, to: line, tone: 'caution' },
         { from: line, to: line * 3, tone: 'danger' },
       ]}
       tick={0.05}
