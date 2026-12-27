@@ -8,7 +8,7 @@ import { ABS_SAVED_ON } from '@/lib/cycle-signs';
 import { fmtDate } from '@/lib/format';
 import { showDate, showValue } from '@/lib/formats';
 import { LINES, type Kind } from '@/lib/sign-rules';
-import { PEAK_YEARS, RULE_WORDS, SAHM_LINE, STATES, isCurve, type Linked, type SignView } from '@/lib/sign-view';
+import { PEAK_YEARS, RULE_WORDS, SAHM_LINE, STATES, isCurve, keepDates, type Linked, type SignView } from '@/lib/sign-view';
 import { paint, paintFill, vars, type ToneBand } from '@/lib/theme';
 import { Columns } from './charts/Columns';
 import { SahmDial } from './charts/Dial';
@@ -84,7 +84,7 @@ function Also({ sign: s }: { sign: SignView }) {
   return (
     <>
       <h3>{title}</h3>
-      <p>{text}</p>
+      <p>{keepDates(text)}</p>
       {jobs && (
         <div className="mx-auto mt-5 max-w-[300px]">
           <SahmDial value={points[points.length - 1][1]} partly={LINES.jobs.partly} line={SAHM_LINE} />
@@ -161,7 +161,7 @@ export function SignPanel({ sign: s }: { sign: SignView }) {
       <h3>When its light comes on</h3>
       <Rule kind={s.kind} />
       <h3>What it means</h3>
-      <p>{s.about}</p>
+      <p>{keepDates(s.about)}</p>
       <Also sign={s} />
       {s.changes.length > 0 && (
         <>
@@ -186,7 +186,7 @@ export function SignPanel({ sign: s }: { sign: SignView }) {
         </>
       )}
       <h3>What happened last time</h3>
-      <p>{s.last}</p>
+      <p>{keepDates(s.last)}</p>
       <Figures head={['When', 'Reading']} rows={newest.map(([day, value]) => [showDate(s.date, isoOfDay(day)), showValue(s.value, value)])} />
       <p className="note">
         Source: <Links text={s.source} /> {s.remark}{' '}

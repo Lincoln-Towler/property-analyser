@@ -13,6 +13,7 @@ import {
   beforeSays,
   countStates,
   isCurve,
+  keepDates,
   lastTimeOf,
   signViews,
   signsTitle,
@@ -258,6 +259,13 @@ describe('the page’s own sentences', () => {
     expect(plain(beforeSays(months(1986, 2026, () => 1)))).toBe('Often: in 100% of months since 1986.');
     expect(plain(beforeSays(months(1986, 2026, (d) => (d >= '2026-10' ? 5 : 1))))).toBe('Not before this stretch.');
     expect(beforeSays([])).toBe('There aren’t enough figures today to say.');
+  });
+
+  it('never splits a date or a span of years over two lines', () => {
+    expect(keepDates('Below it from 27 Dec 2005 to Oct 2007, and in 2020–21: 3 times.')).toBe(
+      'Below it from 27\u00a0Dec\u00a02005 to Oct\u00a02007, and in 2020–\u206021: 3 times.',
+    );
+    expect(keepDates('It may be up 20% in 2008, or 10 in March 2008.')).toBe('It may be up 20% in 2008, or 10 in March 2008.');
   });
 
   it('writes a stretch of years short', () => {

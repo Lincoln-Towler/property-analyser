@@ -405,8 +405,13 @@ function lowOfYear(rows: readonly DatedValue[]): DatedValue {
   return rows.filter((p) => p.date >= from).reduce((lo, p) => (p.value <= lo.value ? p : lo));
 }
 
-/** 'Nov 2017', kept on one line. */
-const month = (iso: string) => fmtMonth(iso).replace(' ', '\u00a0');
+const DATE = /(?:\b(\d{1,2}) )?\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b/g;
+
+/** Keeps each date in a sentence on one line: "Nov 2017", "5 Jun 2007", "2022–24". */
+export const keepDates = (text: string) =>
+  text.replace(DATE, (date) => date.replaceAll(' ', '\u00a0')).replace(/(\d{4})–(\d{2})/g, '$1–\u2060$2');
+
+const month = (iso: string) => keepDates(fmtMonth(iso));
 
 /** What a sign is doing. It says the same thing the rule measured, so the words, the
  *  light and the coloured part of the line can't tell three stories. */
@@ -559,14 +564,11 @@ export function yearAgoSays(all: readonly Tally[]): string | null {
   return `A year ago, ${then.showing ? countWord(then.showing) : 'none'} ${then.showing === 1 ? 'was' : 'were'} showing.`;
 }
 
-/** '2022–24', kept on one line. */
-export const wholeSpan = (years: string) => years.replace('–', '–\u2060');
-
 /** The years a stretch covers: 2020, 2022–24, 1999–2001. */
 export function stretchYears({ from, to }: { from: string; to: string }): string {
   const [a, b] = [Number(from.slice(0, 4)), Number(to.slice(0, 4))];
   if (a === b) return String(a);
-  return wholeSpan(Math.floor(a / 100) === Math.floor(b / 100) ? yearSpan(a, b) : `${a}–${b}`);
+  return keepDates(Math.floor(a / 100) === Math.floor(b / 100) ? yearSpan(a, b) : `${a}–${b}`);
 }
 
 /** Past this share of all months, there's no sense in listing them. */

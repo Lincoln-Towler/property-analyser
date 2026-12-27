@@ -7,7 +7,7 @@ import { dayOf, type Point } from '@/lib/chart';
 import { LAST_CYCLE_TOPS } from '@/lib/cycle-signs';
 import { countWord, fmtMonth } from '@/lib/format';
 import { share, timesAsHigh, type Stretch, type Tally } from '@/lib/sign-rules';
-import { PEAK_YEARS, beforeSays, lastTimeOf, stepSpan, stretchYears, wholeSpan, type SignView } from '@/lib/sign-view';
+import { PEAK_YEARS, beforeSays, keepDates, lastTimeOf, stepSpan, stretchYears, type SignView } from '@/lib/sign-view';
 import { crossingBands, vars, type Crossing } from '@/lib/theme';
 import { StepNumber, type StepSigns } from './charts/Lights';
 import { Plot } from './charts/Plot';
@@ -131,7 +131,7 @@ export function LastTimePanel({ steps }: { steps: readonly StepSigns[] }) {
   return (
     <Panel id="last-time" title="How it went last time">
       <p>
-        The same signs around the last peak, in {wholeSpan(PEAK_YEARS[PEAK_YEARS.length - 1].label)}. A dot is the month a sign turned, and a bar
+        The same signs around the last peak, in {keepDates(PEAK_YEARS[PEAK_YEARS.length - 1].label)}. A dot is the month a sign turned, and a bar
         is how long one stayed past its line.
       </p>
       <div className="timeline">

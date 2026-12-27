@@ -625,6 +625,7 @@ a.card:active {
 .before .say {
   margin: 8px 0 18px;
   font-size: 15px;
+  text-wrap: pretty;
   color: var(--color-secondary);
 }
 .before .on-years {
