@@ -312,14 +312,14 @@ export default async function Home() {
       {btc?.latest && (
         <Panel id="btc" title="Bitcoin levels">
           <p>
-            What the signal would say at each price, with today’s flags. The number on the right is the score out of 10.
+            What the signal would say at each price, with today’s flags. The number on the right is the score out of 10. The levels move with Bitcoin’s
+            200-week average.
           </p>
           <div className="mt-5">
             <LevelLadder
               levels={btc.levels}
               price={btc.latest.price_usd}
               score={btc.latest.score}
-              band={btc.latest.current_band}
               modifier={flagTotal}
             />
           </div>

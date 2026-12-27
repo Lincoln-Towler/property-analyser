@@ -2,7 +2,6 @@
 // are unit-testable). Signal thresholds mirror get_btc_signal() in Supabase.
 
 import type { BtcContextFlag, BtcFlagChange, BtcKeyLevel, BtcLogEntry } from './btc';
-import { BTC_INDICATOR_LABEL, type BtcIndicatorKey } from './btc-indicators';
 import { adelaideDay, fmtDayMonth, fmtSigned, fmtUsd, sentenceCase } from './format';
 import type { Tone } from './theme';
 
@@ -14,6 +13,18 @@ export const BTC_MODIFIER_CAP = 2;
  *  level (2.5%), so a small move across a level can't flip the signal back and
  *  forth. Mirrors btc_band_for_price() (migration 0019); keep the two in step. */
 export const BTC_BAND_BUFFER = 0.025;
+
+/** The level of the band that set a reading's score, at today's figure. It's found
+ *  by id because the levels move with the 200-week average. Null = below every level. */
+export function heldLevel(levels: BtcKeyLevel[], reading: Pick<BtcLogEntry, 'band_id' | 'band_level'>): number | null {
+  return levels.find((l) => l.id === reading.band_id)?.level_usd ?? reading.band_level;
+}
+
+/** The nearest levels either side of a price, as get_btc_signal() finds them. */
+export function nearestLevels(levels: BtcKeyLevel[], price: number): { support: number | null; resistance: number | null } {
+  const ascending = levels.map((l) => l.level_usd).sort((a, b) => a - b);
+  return { support: ascending.filter((l) => l <= price).pop() ?? null, resistance: ascending.find((l) => l > price) ?? null };
+}
 
 export interface BandMoves {
   /** The band's own level, and the next level up. Null below every level / at the top. */
@@ -49,27 +60,6 @@ export function bandHoldText(moves: BandMoves): string | null {
   if (downBelow !== null) return `above ${fmtUsd(downBelow)}`;
   if (upAt !== null) return `below ${fmtUsd(upAt)}`;
   return null;
-}
-
-/** Warn when a level named after a moving indicator is more than this % away from it. */
-export const BTC_DRIFT_WARN_PCT = 5;
-
-/** Indicators a level is checked against. Only the 200-week average, which every
- *  source works out the same way. Realized price can differ by source: Coin Metrics
- *  matched Cowen's ~$54K from April to mid-November 2026, then read $51.4K on 9 Dec
- *  while he still quoted ~$54K. A gap there doesn't prove a level is stale. */
-const DRIFT_CHECKED: BtcIndicatorKey[] = ['200w_avg'];
-
-/** A level named after a moving indicator, against the live value: how far the
- *  indicator now sits from the level, in % of the level. */
-export function levelDrift(
-  level: BtcKeyLevel,
-  live: Record<BtcIndicatorKey, number | null> | null,
-): { key: BtcIndicatorKey; live: number; pct: number } | null {
-  if (!level.tracks || !DRIFT_CHECKED.includes(level.tracks) || !live) return null;
-  const value = live[level.tracks];
-  if (value == null) return null;
-  return { key: level.tracks, live: value, pct: Math.round(((value - level.level_usd) / level.level_usd) * 1000) / 10 };
 }
 
 /** Limit on active flags, enforced by apply_btc_flag_suggestion(): when the
@@ -155,42 +145,21 @@ export function groupFlags(flags: BtcContextFlag[]): FlagGroup[] {
     });
 }
 
-/** A live indicator shown among the key levels (display only, not a band). */
-export interface LadderMarker {
-  key: BtcIndicatorKey;
-  label: string;
-  value: number;
-}
-
 export type LadderRow =
-  | { kind: 'level'; level: BtcKeyLevel; distancePct: number | null; isCurrentBand: boolean }
-  | { kind: 'price'; price: number }
-  | { kind: 'marker'; marker: LadderMarker; distancePct: number | null };
+  | { kind: 'level'; value: number; level: BtcKeyLevel; distancePct: number }
+  | { kind: 'price'; value: number }
+  | { kind: 'realized'; value: number; distancePct: number };
 
-/** Key levels high → low, with the current price and any live markers slotted
- *  in where they sit. On a tie the price goes first, then markers, then the level. */
-export function buildLadder(
-  levels: BtcKeyLevel[],
-  price: number | null,
-  currentBand: string | null,
-  markers: LadderMarker[] = [],
-): LadderRow[] {
-  const distance = (value: number) => (price ? Math.round(((value - price) / price) * 1000) / 10 : null);
-  const rows: Array<{ value: number; rank: number; row: LadderRow }> = [
-    ...levels.map((level) => ({
-      value: level.level_usd,
-      rank: 2,
-      row: {
-        kind: 'level' as const,
-        level,
-        distancePct: distance(level.level_usd),
-        isCurrentBand: currentBand !== null && level.label === currentBand,
-      },
-    })),
-    ...markers.map((marker) => ({ value: marker.value, rank: 1, row: { kind: 'marker' as const, marker, distancePct: distance(marker.value) } })),
-    ...(price === null ? [] : [{ value: price, rank: 0, row: { kind: 'price' as const, price } }]),
+/** Key levels high → low, with the price and the realized price (shown, but not a
+ *  level) slotted in where they sit. On a tie the price goes first, then the realized price. */
+export function buildLadder(levels: BtcKeyLevel[], price: number, realized: number | null = null): LadderRow[] {
+  const distance = (value: number) => Math.round(((value - price) / price) * 1000) / 10;
+  const rows: LadderRow[] = [
+    { kind: 'price', value: price },
+    ...(realized === null ? [] : [{ kind: 'realized' as const, value: realized, distancePct: distance(realized) }]),
+    ...levels.map((level) => ({ kind: 'level' as const, value: level.level_usd, level, distancePct: distance(level.level_usd) })),
   ];
-  return rows.sort((a, b) => b.value - a.value || a.rank - b.rank).map((r) => r.row);
+  return rows.sort((a, b) => b.value - a.value);
 }
 
 export const CHANGE_LABEL: Record<string, string> = {
@@ -306,9 +275,6 @@ export function tidyLabel(label: string): string {
     .join(', ');
 }
 
-/** The first part of a level's name, for a heading. */
-export const shortLabel = (label: string): string => tidyLabel(label.split(' — ')[0]);
-
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
 export interface BuildStep {
@@ -351,23 +317,23 @@ export function flagsSentence(modifier: number): string {
 
 /**
  * Things worth knowing about today's reading, when there are any: a price that's
- * out of date, flags that have changed since it, a price that no longer matters, a
- * level its own average has left behind, and the cue to plan a selling side
- * (Lincoln's decision, December 2026: buy and hold until then).
+ * out of date, flags that have changed since it, a price that no longer matters,
+ * and the cue to plan a selling side (Lincoln's decision, December 2026: buy and
+ * hold until then).
  */
 export function signalNotes({
   latest,
   levels,
   flagTotal,
-  live,
+  average,
   now,
 }: {
   latest: BtcLogEntry;
   levels: BtcKeyLevel[];
   /** The active flags' sum, before the cap. */
   flagTotal: number;
-  /** The live averages, or null when Coin Metrics can't be reached. */
-  live: Record<BtcIndicatorKey, number | null> | null;
+  /** The 200-week average the levels are set from. */
+  average: number | null;
   now: Date;
 }): string[] {
   const notes: string[] = [];
@@ -384,16 +350,9 @@ export function signalNotes({
   if (everywhere) {
     notes.push(`With the flags counting as ${fmtSigned(counted)}, the signal is ${signalName(everywhere)} at every price.`);
   }
-  for (const level of levels) {
-    const drift = levelDrift(level, live);
-    if (!drift || Math.abs(drift.pct) <= BTC_DRIFT_WARN_PCT) continue;
-    const gap = `${Math.abs(drift.pct)}% ${drift.pct > 0 ? 'above' : 'below'}`;
-    notes.push(`The ${BTC_INDICATOR_LABEL[drift.key].toLowerCase()} is now ${fmtUsd(drift.live)}, ${gap} the ${fmtUsd(level.level_usd)} level named after it, so that level needs moving.`);
-  }
-  const avg200w = live?.['200w_avg'] ?? null;
-  if (avg200w !== null && latest.price_usd > avg200w) {
+  if (average !== null && latest.price_usd > average) {
     notes.push(
-      `Bitcoin is back above its 200-week average, ${fmtUsd(avg200w)}. These levels were set for buying in a downturn and have no plan for selling, so it’s time to design one.`,
+      `Bitcoin is back above its 200-week average, ${fmtUsd(average)}. These levels were set for buying in a downturn and have no plan for selling, so it’s time to design one.`,
     );
   }
   return notes;

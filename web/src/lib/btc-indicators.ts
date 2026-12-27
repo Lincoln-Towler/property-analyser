@@ -1,19 +1,10 @@
-// Live 200-week average and realized price for the BTC page, from Coin Metrics'
-// free community API (no key needed). Display only: the score never reads them.
-// The page draws them on the chart, slots them into the key levels, warns when
-// a level named after one has drifted from it, and says when the price is back
-// above the 200-week average (the cue to plan the selling side).
+// Bitcoin's 200-week average and realized price, from Coin Metrics' free community
+// API (no key needed). The BTC page draws both on its chart. The average also sets
+// the price levels, through the daily job (btc-levels.ts). The realized price is
+// display only.
 //
 // No server-only import, so the maths is unit-testable. fetchBtcIndicators is
-// only called from the server page.
-
-/** A level named after a moving indicator (btc_key_levels.tracks). */
-export type BtcIndicatorKey = '200w_avg' | 'realized_price';
-
-export const BTC_INDICATOR_LABEL: Record<BtcIndicatorKey, string> = {
-  '200w_avg': '200-week average',
-  realized_price: 'Realized price',
-};
+// only called from the server.
 
 export interface BtcIndicatorDay {
   /** The UTC day the close belongs to: Coin Metrics labels a day by its start, and the close is at its end. */
@@ -33,6 +24,8 @@ export interface BtcIndicators {
   /** Day of the latest close used. */
   asOf: string;
   avg200w: number | null;
+  /** The Sunday the average runs to. */
+  week: string | null;
   realized: number | null;
   /** One point per day from the chart's first day. */
   series: BtcIndicatorPoint[];
@@ -70,6 +63,7 @@ export function computeIndicators(days: BtcIndicatorDay[], from: string): BtcInd
   const closes: number[] = [];
   let sum = 0;
   let avg200w: number | null = null;
+  let week: string | null = null;
   let realized: number | null = null;
   const series: BtcIndicatorPoint[] = [];
   for (const day of days) {
@@ -77,12 +71,12 @@ export function computeIndicators(days: BtcIndicatorDay[], from: string): BtcInd
       closes.push(day.price);
       sum += day.price;
       if (closes.length > WEEKS) sum -= closes[closes.length - 1 - WEEKS];
-      if (closes.length >= WEEKS) avg200w = sum / WEEKS;
+      if (closes.length >= WEEKS) [avg200w, week] = [sum / WEEKS, day.date];
     }
     if (day.mvrv !== null) realized = day.price / day.mvrv;
     if (day.date >= from) series.push({ date: day.date, avg200w, realized });
   }
-  return { asOf: days[days.length - 1].date, avg200w, realized, series };
+  return { asOf: days[days.length - 1].date, avg200w, week, realized, series };
 }
 
 /** The values on each of `dates` (ascending): that day's, or the latest before it. */

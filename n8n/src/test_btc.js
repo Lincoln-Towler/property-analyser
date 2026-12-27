@@ -50,6 +50,10 @@ const ago = h => new Date(Date.now() - h * 3600000).toISOString().replace('.000Z
   check('build: lists flags and the active total', /golden_cross_bull \[CYCLE\] ACTIVE/.test(body.messages[0].content) && /2 active of max 20; active modifiers total -0\.1/.test(body.messages[0].content), body.messages[0].content.slice(0, 300));
   check('build: prompt states the cap and limit', /2 active of max 20/.test(body.messages[0].content) && /hard limit of 20 active flags/.test(body.system), body.messages[0].content.slice(0, 400));
   check('build: prompt says changes apply with no review, and nothing is left waiting', /apply automatically with no human review/.test(body.system) && !/waiting for review/.test(body.system + body.messages[0].content));
+  const item = body.output_config.format.schema.properties.suggestions.items;
+  check('build: prompt says only Cowen\'s own views count', /Only Cowen's own views count/.test(body.system) && /When who_speaks is "guests", return no changes at all/.test(body.system));
+  check('build: Claude has to say who speaks, and whether a change rests on a guest', body.output_config.format.schema.required.includes('who_speaks') && item.required.includes('from_guest'));
+  check('build: every field in the answer is required, as structured outputs expect', Object.keys(item.properties).every(k => item.required.includes(k)) && Object.keys(body.output_config.format.schema.properties).every(k => body.output_config.format.schema.required.includes(k)));
   check('build: transcript wrapped as data', /<transcript>\nBitcoin is trading/.test(body.messages[0].content));
   check('build: missing transcript becomes an error, not a request', !built[1].json.body && /No transcript/.test(built[1].json.error));
   const axios429 = { json: { error: { message: "Try spacing your requests out using the batching settings under 'Options'", name: 'AxiosError', stack: 'AxiosError: Request failed with status code 429\n    at settle (...)' } } };
@@ -59,14 +63,14 @@ const ago = h => new Date(Date.now() - h * 3600000).toISOString().replace('.000Z
 
   // ---------- Prepare rows ----------
   const answer = {
-    summary: 'Cowen argues the Q4 drop is following the midterm-year pattern.', stance: 'bearish', key_levels: 'Support ~$70K; resistance ~$85K',
+    who_speaks: 'cowen', summary: 'Cowen argues the Q4 drop is following the midterm-year pattern.', stance: 'bearish', key_levels: 'Support ~$70K; resistance ~$85K',
     suggestions: [
-      { action: 'retire', flag_key: 'june_fed_boj_catalyst', flag_label: '', category: 'MACRO', current_value: 'Nov 2026: window passed', score_modifier: -0.2, is_active: false, reason: 'June window is over' },
-      { action: 'update', flag_key: 'golden_cross_bull', flag_label: 'Golden cross', category: 'CYCLE', current_value: 'Nov 2026: post-cross dip underway', score_modifier: 0.05, is_active: true, reason: 'Still valid' },
-      { action: 'add', flag_key: 'Q4 Dump Underway', flag_label: 'Q4 dump underway', category: 'CYCLE', current_value: 'Nov 2026: Q4 weakness', score_modifier: -0.9, is_active: true, reason: 'New' },
-      { action: 'add', flag_key: 'golden_cross_bull', flag_label: 'dup', category: 'CYCLE', current_value: 'x', score_modifier: 0.1, is_active: true, reason: 'dup of existing' },
-      { action: 'update', flag_key: 'made_up_flag', flag_label: '', category: 'CYCLE', current_value: 'x', score_modifier: 0, is_active: true, reason: 'unknown' },
-      { action: 'retire', flag_key: 'old_inactive', flag_label: '', category: 'MACRO', current_value: '', score_modifier: -0.3, is_active: false, reason: 'already off' },
+      { action: 'retire', flag_key: 'june_fed_boj_catalyst', flag_label: '', category: 'MACRO', current_value: 'Nov 2026: window passed', score_modifier: -0.2, is_active: false, reason: 'June window is over', from_guest: false },
+      { action: 'update', flag_key: 'golden_cross_bull', flag_label: 'Golden cross', category: 'CYCLE', current_value: 'Nov 2026: post-cross dip underway', score_modifier: 0.05, is_active: true, reason: 'Still valid', from_guest: false },
+      { action: 'add', flag_key: 'Q4 Dump Underway', flag_label: 'Q4 dump underway', category: 'CYCLE', current_value: 'Nov 2026: Q4 weakness', score_modifier: -0.9, is_active: true, reason: 'New', from_guest: false },
+      { action: 'add', flag_key: 'golden_cross_bull', flag_label: 'dup', category: 'CYCLE', current_value: 'x', score_modifier: 0.1, is_active: true, reason: 'dup of existing', from_guest: false },
+      { action: 'update', flag_key: 'made_up_flag', flag_label: '', category: 'CYCLE', current_value: 'x', score_modifier: 0, is_active: true, reason: 'unknown', from_guest: false },
+      { action: 'retire', flag_key: 'old_inactive', flag_label: '', category: 'MACRO', current_value: '', score_modifier: -0.3, is_active: false, reason: 'already off', from_guest: false },
     ],
   };
   const claudeOk = { json: { model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '...' }, { type: 'text', text: JSON.stringify(answer) }] } };
@@ -84,12 +88,37 @@ const ago = h => new Date(Date.now() - h * 3600000).toISOString().replace('.000Z
   const p2 = (await runNode('btc_prepare_rows.js', [cutOff], { 'Build Claude request': [built[0]] }))[0].json;
   check('prepare: cut-off answer recorded as failed, no suggestions', p2.videos[0].status === 'failed' && /stopped early/.test(p2.videos[0].error) && p2.suggestions.length === 0);
 
-  const ans2 = { summary: 'Newer view.', stance: 'mixed', key_levels: '', suggestions: [
-    { action: 'update', flag_key: 'golden_cross_bull', flag_label: 'Golden cross', category: 'CYCLE', current_value: 'Nov 2026: newest view', score_modifier: 0.2, is_active: true, reason: 'newer' } ] };
+  const ans2 = { who_speaks: 'cowen', summary: 'Newer view.', stance: 'mixed', key_levels: '', suggestions: [
+    { action: 'update', flag_key: 'golden_cross_bull', flag_label: 'Golden cross', category: 'CYCLE', current_value: 'Nov 2026: newest view', score_modifier: 0.2, is_active: true, reason: 'newer', from_guest: false } ] };
   const claude2 = { json: { model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(ans2) }] } };
   const twoVideos = await runNode('btc_prepare_rows.js', [claudeOk, claude2], { 'Build Claude request': [built[0], { json: { ...built[0].json, video_id: 'VID_A' } }] });
   const gc = twoVideos[0].json.suggestions.filter(s => s.flag_key === 'golden_cross_bull');
   check('prepare: same flag in two videos -> only the newer video kept', gc.length === 1 && gc[0].video_id === 'VID_A' && gc[0].current_value === 'Nov 2026: newest view', JSON.stringify(gc));
+
+  // Only Cowen's own views count
+  const reply = a => ({ json: { model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(a) }] } });
+  const prepare = async a => (await runNode('btc_prepare_rows.js', [reply(a)], { 'Build Claude request': [built[0]] }))[0].json;
+  const change = over => ({ action: 'update', flag_key: 'golden_cross_bull', flag_label: 'Golden cross', category: 'CYCLE', current_value: 'Dec 2026: x', score_modifier: 0.3, is_active: true, reason: 'r', from_guest: false, ...over });
+  const says = (who_speaks, ...suggestions) => prepare({ who_speaks, summary: 'S.', stance: 'mixed', key_levels: '', suggestions });
+  const retireJune = change({ action: 'retire', flag_key: 'june_fed_boj_catalyst', score_modifier: -0.2, is_active: false });
+
+  const guests = await says('guests', change(), retireJune, change({ action: 'add', flag_key: 'new_one' }));
+  check('prepare: a video of other people is summarised, but changes no flags', guests.videos[0].status === 'analysed' && guests.videos[0].summary === 'S.' && guests.suggestions.length === 0, JSON.stringify(guests.suggestions));
+  const joint = await says('cowen_and_guests', change({ from_guest: true }), retireJune, change({ action: 'add', flag_key: 'a_guests_idea', from_guest: true }));
+  check('prepare: in a joint video, only what Cowen says himself counts', JSON.stringify(joint.suggestions.map(s => s.flag_key)) === '["june_fed_boj_catalyst"]', JSON.stringify(joint.suggestions));
+  const many = await says('cowen_and_guests', ...Array.from({ length: 8 }, (_, i) => change({ action: 'add', flag_key: 'guest_' + i, from_guest: true })), change());
+  check('prepare: guests\' ideas don\'t use up the 8 changes', many.suggestions.length === 1, JSON.stringify(many.suggestions));
+  const unsaid = await prepare({ summary: 'S.', stance: 'mixed', key_levels: '', suggestions: [change()] });
+  const unsaid2 = await says('cowen', change({ from_guest: undefined }));
+  check('prepare: changes nothing when the answer doesn\'t say whose view it is', unsaid.suggestions.length === 0 && unsaid2.suggestions.length === 0);
+
+  // 27 Dec 2026: a flag added with size 0, and meant to be off, took a place and pushed out a real one
+  const idle = await says('cowen', change({ action: 'add', flag_key: 'no_size', score_modifier: 0 }), change({ action: 'add', flag_key: 'tiny', score_modifier: -0.04 }), change({ action: 'add', flag_key: 'off', is_active: false }), change({ action: 'add', flag_key: 'real', score_modifier: -0.1 }));
+  check('prepare: a new flag with no size, or switched off, is left out', JSON.stringify(idle.suggestions.map(s => s.flag_key)) === '["real"]' && idle.suggestions[0].is_active === true, JSON.stringify(idle.suggestions));
+  const zeroed = await says('cowen', change({ score_modifier: 0 }), change({ flag_key: 'old_inactive', score_modifier: 0 }));
+  check('prepare: a flag taken down to 0 is retired, so it gives its place back', zeroed.suggestions.length === 1 && zeroed.suggestions[0].action === 'retire' && zeroed.suggestions[0].is_active === false && zeroed.suggestions[0].score_modifier === null, JSON.stringify(zeroed.suggestions));
+  const off = await says('cowen', change({ is_active: false }));
+  check('prepare: an update can still switch a flag off', off.suggestions[0].action === 'update' && off.suggestions[0].is_active === false);
 
   // ---------- Suggestions to save ----------
   const s1 = await runNode('btc_suggestions_to_save.js', [{ json: {} }], { 'Prepare rows': [{ json: prepared }] });

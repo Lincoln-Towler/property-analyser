@@ -122,7 +122,7 @@ export function buildFeedHealth(input: {
   propertyData: PropertyPoint[];
   scoreHistory: { score_date: string }[];
   /** Null when Bitcoin's tables couldn't be read. They need the server's own key. */
-  btc: Pick<BtcData, 'latest' | 'videos' | 'changes'> | null;
+  btc: Pick<BtcData, 'average' | 'latest' | 'videos' | 'changes'> | null;
   /** Null when Supabase isn't set up; the two location-page feeds are left out. */
   locationFacts?: LocationFactsDates | null;
   /** The publishers' files behind /cycle's late-cycle signs. */
@@ -156,7 +156,9 @@ export function buildFeedHealth(input: {
   jobs.push(job('Daily score', 'Each morning', newest(scoreHistory.map((s) => s.score_date)), 2));
   const unread = btc ? undefined : 'bitcoin';
   jobs.push(job('Bitcoin signal', 'Each morning', btc?.latest?.logged_at ?? null, 2, unread));
-  jobs.push(job('Cowen’s videos to Bitcoin flags', 'Daily at 8:30 am. The date is his newest video.', newest((btc?.videos ?? []).map((v) => v.published_at)), 10, unread));
+  // The average changes by about 0.2% a week, so a few missed days don't matter
+  jobs.push(job('Bitcoin price levels', 'Each morning, with the daily score. They move once a week.', btc?.average?.checked_at ?? null, 7, unread));
+  jobs.push(job('Cowen’s videos to Bitcoin flags', 'Daily at 5:30 am. The date is his newest video.', newest((btc?.videos ?? []).map((v) => v.published_at)), 10, unread));
   const sources = siteSources.map((s) => ({ ...check(s.name, s.latest, s.limitDays, now), publisher: s.publisher }));
 
   const late: LateIndicator[] = [];

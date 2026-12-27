@@ -8,7 +8,7 @@ not in this repo, so this folder is the source of truth and history for them.
 | `Economic Indicators.json` | Daily 7:00am | `economic_indicators_history` |
 | `Location Data (SQM).json` | Mondays 7:15am | `property_data`, `location_facts` |
 | `Location Facts (ABS, DEWR).json` | 1st of each month, 7:30am | `location_facts` |
-| `Cowen Videos - BTC Flag Suggestions.json` | Daily 8:30am | `btc_video_analysis`, `btc_flag_suggestions` |
+| `Cowen Videos - BTC Flag Suggestions.json` | Daily 5:30am | `btc_video_analysis`, `btc_flag_suggestions` |
 
 ## Editing a workflow
 
@@ -72,7 +72,11 @@ node ../../supabase/loaders/location_facts.mjs "Wodonga VIC" --summary   # the h
 
 There's no approval step. *Save flag changes* inserts rows into `btc_flag_suggestions`, and a database trigger applies each one as it's saved, so that table is now the log of what changed and why. Supabase enforces the limits: ±0.5 per flag, ±2 on the score overall, and at most 20 active flags (when full, the stalest retires).
 
-The trigger works with any copy of this workflow, so re-importing after a prompt change is tidy-up rather than a fix.
+**Only Cowen's own views count** (since December 2026). His channel also carries interviews, panels and conference talks, and the transcripts have no speaker labels. So Claude has to say who speaks in the video (`who_speaks`), and whether each change rests on something a guest said (`from_guest`). *Prepare rows* drops the guests' ones, and every change from a video Cowen isn't in. Those videos still get a summary.
+
+**A flag that does nothing never takes a place.** A new flag with no size, or one Claude wants switched off, is left out, and a flag taken down to 0 is retired. On 27 December 2026 a flag of size 0 took one of the 20 places and pushed out a real one.
+
+It runs at 5:30am because the morning brief reads the flags at 6:00. A run takes about a minute.
 
 ## Household debt (BIS)
 

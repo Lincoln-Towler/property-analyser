@@ -120,12 +120,12 @@ export function healthIssues(h: FeedHealth, { factsError, copy = null }: { facts
   const danger = (text: string): HealthIssue => ({ tone: 'danger', text });
   const issues: HealthIssue[] = [];
 
-  // Two automations fill each of these, but if they can't be read that's one fault
+  // Several automations fill each of these, but if they can't be read that's one fault
   const unread = new Set(h.jobs.map((j) => j.unread));
   if (unread.has('locations')) {
     issues.push(danger(`The location pages’ figures couldn’t be read, so their two automations can’t be checked${factsError ? ` (${factsError})` : ''}.`));
   }
-  if (unread.has('bitcoin')) issues.push(danger('Bitcoin’s tables couldn’t be read, so its two automations can’t be checked.'));
+  if (unread.has('bitcoin')) issues.push(danger('Bitcoin’s tables couldn’t be read, so its three automations can’t be checked.'));
   for (const j of h.jobs) {
     if (j.ok || j.unread) continue;
     issues.push(danger(`${j.name}: ${j.latest ? `nothing new since ${fmtDate(j.latest)}` : 'nothing saved'}, so it may have stopped.`));

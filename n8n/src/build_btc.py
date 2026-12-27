@@ -35,8 +35,9 @@ def code_node(name, pos, file):
 RETRY = {"retryOnFail": True, "maxTries": 2, "waitBetweenTries": 5000}
 y1, y2 = 200, 440
 nodes = [
-    {"parameters": {"rule": {"interval": [{"field": "days", "triggerAtHour": 8, "triggerAtMinute": 30}]}},
-     "type": "n8n-nodes-base.scheduleTrigger", "typeVersion": 1.3, "position": [-900, y1], "id": nid(), "name": "Every day 8:30am"},
+    # Half an hour before the 6:00 morning brief, which reads the flags this sets. A run takes about a minute
+    {"parameters": {"rule": {"interval": [{"field": "days", "triggerAtHour": 5, "triggerAtMinute": 30}]}},
+     "type": "n8n-nodes-base.scheduleTrigger", "typeVersion": 1.3, "position": [-900, y1], "id": nid(), "name": "Every day 5:30am"},
     http("Get Cowen's YouTube feed", [-680, y1], "https://www.youtube.com/feeds/videos.xml?channel_id=UCRvqjQPSeaWn-uEx-w0XOIg", fmt="text", **RETRY),
     code_node("Parse feed", [-460, y1], "btc_parse_feed.js"),
     supabase("Get analysed videos", [-240, y1], "btc_video_analysis?select=video_id,status,attempts&order=created_at.desc&limit=200",
@@ -66,14 +67,15 @@ nodes = [
              body_expr="={{ JSON.stringify($json.rows) }}", prefer="return=minimal"),
     {"parameters": {"content":
         "## Cowen videos → BTC flags\n"
-        "Every morning: finds new Benjamin Cowen videos (official channel only, no Shorts), gets the transcript from Supadata, "
-        "and asks Claude Sonnet which `btc_context_flags` to **update, retire or add**.\n\n"
+        "Every morning at 5:30, so the 6:00 brief has the result: finds new Benjamin Cowen videos (official channel only, "
+        "no Shorts), gets the transcript from Supadata, and asks Claude Sonnet which `btc_context_flags` to **update, retire or add**.\n\n"
+        "**Only Cowen's own views count.** Interviews and panels get a summary too, but nothing a guest says changes a flag.\n\n"
         "Changes apply automatically as they're saved; there's no approval step. **btc_flag_suggestions** is the log of what "
         "changed and why.\n\n"
         "Score rules (in Supabase): each flag ±0.5; flags together move the score at most ±2 points; max 20 active flags "
         "(when full, the stalest retires to make room).\n\n"
         "Max 3 videos per run. A video that fails is retried up to 3 days.",
-        "height": 300, "width": 520, "color": 4},
+        "height": 380, "width": 520, "color": 4},
      "type": "n8n-nodes-base.stickyNote", "typeVersion": 1, "position": [-1460, 120], "id": nid(), "name": "About this workflow"},
 ]
 
@@ -84,7 +86,7 @@ claude.update({"timeout": 300000, "batching": {"batch": {"batchSize": 1, "batchI
 transcript = next(n for n in nodes if n["name"] == "Get transcript (Supadata)")["parameters"]["options"]
 transcript.update({"timeout": 120000, "batching": {"batch": {"batchSize": 1, "batchInterval": 3000}}})
 
-chain = ["Every day 8:30am", "Get Cowen's YouTube feed", "Parse feed", "Get analysed videos", "Get current flags",
+chain = ["Every day 5:30am", "Get Cowen's YouTube feed", "Parse feed", "Get analysed videos", "Get current flags",
          "Keep new videos", "Get transcript (Supadata)", "Build Claude request", "Ask Claude", "Prepare rows",
          "Save videos", "Changes to save", "Save flag changes"]
 connections = {a: {"main": [[{"node": b, "type": "main", "index": 0}]]} for a, b in zip(chain, chain[1:])}

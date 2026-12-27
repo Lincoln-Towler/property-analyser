@@ -24,10 +24,10 @@ const ABS_OFF: FeedHealth = { ...GOOD, sources: [source('The ABS', 'building app
 const COPY: CopyInUse = { publisher: 'The ABS', savedOn: '2026-12-23', complete: true };
 const STRESS_DUE = { indicator: 'mortgage_stress_rate', latest: '2026-10-01', ageDays: 120, manual: true };
 
-/** Two automations fill each of these tables, so they go unread in pairs. */
+/** Several automations fill each of these tables, so they go unread together. */
 const unread = (table: NonNullable<JobHealth['unread']>, ...names: string[]): JobHealth[] => names.map((name) => ({ ...job(name, false, null), unread: table }));
 const FACTS_DOWN: FeedHealth = { ...GOOD, jobs: [...GOOD.jobs, ...unread('locations', 'Location pages: SQM history', 'Location pages: ABS and DEWR')] };
-const BITCOIN_DOWN: FeedHealth = { ...GOOD, jobs: [...GOOD.jobs, ...unread('bitcoin', 'Bitcoin signal', 'Cowen’s videos to Bitcoin flags')] };
+const BITCOIN_DOWN: FeedHealth = { ...GOOD, jobs: [...GOOD.jobs, ...unread('bitcoin', 'Bitcoin signal', 'Bitcoin price levels', 'Cowen’s videos to Bitcoin flags')] };
 
 const says = (h: FeedHealth, more?: Parameters<typeof healthIssues>[1]) => healthIssues(h, more).map((i) => i.text);
 /** The light as it reads in the header: "1 source offline". */
@@ -95,7 +95,7 @@ describe('what it says is wrong', () => {
     expect(says(FACTS_DOWN, { factsError: 'permission denied' })).toEqual([
       'The location pages’ figures couldn’t be read, so their two automations can’t be checked (permission denied).',
     ]);
-    expect(says(BITCOIN_DOWN)).toEqual(['Bitcoin’s tables couldn’t be read, so its two automations can’t be checked.']);
+    expect(says(BITCOIN_DOWN)).toEqual(['Bitcoin’s tables couldn’t be read, so its three automations can’t be checked.']);
   });
 
   it('lists videos and flag changes that failed', () => {

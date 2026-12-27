@@ -75,7 +75,7 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 - `web/src/lib/data.ts` makes one query per table per ISR window (`revalidate = 3600`).
 - **Use `supabaseClient` (`lib/supabase.ts`) for all database access, never `createClient`.** It retries a read when Supabase can't be reached. Without that, one timeout (Cloudflare's 522) fails a whole Vercel deploy.
 - `lib/transforms.ts` then drops implausible values and annualises building approvals, since the feed delivers monthly *original*, not seasonally adjusted, readings.
-- `/api/snapshot` runs on Vercel Cron at 21:00 UTC (`web/vercel.json`) and upserts the day's score into `market_score_history`.
+- `/api/snapshot` runs on Vercel Cron at 21:00 UTC (`web/vercel.json`) and upserts the day's score into `market_score_history`. Then it moves Bitcoin's price levels (see "BTC signal"). If that part fails, the score is still saved.
 
 **Scoring**
 - `web/src/lib/scoring/` is a pure TypeScript port of the Python engine: `engine.ts` (v3 score, audit), `commentary.ts`, `anderson.ts` and `location.ts`.
@@ -113,14 +113,21 @@ Nothing is live until the merge. If he says "I can't see X", check `git log orig
 - `locationScoreParts` (`scoring/location.ts`) breaks the score into its readings, and `locationScore` is their sum. A test checks it against the old rules at every band edge.
 
 **BTC signal** (separate from the property score)
-- `btc_key_levels` holds the price bands, each with a `base_score`.
+- `btc_key_levels` holds the price levels. Each is a whole percentage of Bitcoin's 200-week average (`pct_of_200w_avg`) and has a `base_score`.
+- **The levels follow the average** (`0029`, 27 Dec 2026). `level_usd` is worked out from the percentage, to the nearest $100. To move a level, change its percentage.
+  - The average is the mean of the last 200 Sunday closes (UTC), so it changes once a week, by about 0.2%.
+  - The site's daily job (`/api/snapshot`) works it out from Coin Metrics (`lib/btc-levels.ts`) and hands it to `set_btc_200w_average()`, which saves it in `btc_200w_average` and rewrites every `level_usd`. A new week's average arrives on Tuesday morning in Adelaide, after that day's brief, so Wednesday's is the first to use it.
+  - The function refuses an older week, or a move of more than 2% a week. Then the levels stay as they were, and the health check notices after a week.
 - `btc_context_flags` holds the flags: `score_modifier` ±0.5 each, `is_active`.
-- `get_btc_signal(price)` = base score of the price's band, plus the sum of active modifiers **capped at ±2**, clamped to 1–10. The band changes only once the price is **2.5% past a level** (`btc_band_for_price`, starting from the last reading's `band_level`). Below every band, the deepest band's score applies. It logs to `btc_signal_log`. Lincoln's separate BTC brief workflow calls it daily. Only the service role may call it.
+- `get_btc_signal(price)` = base score of the price's band, plus the sum of active modifiers **capped at ±2**, clamped to 1–10. The band changes only once the price is **2.5% past a level** (`btc_band_for_price`, starting from the last reading's band, which is found by its level's id, `band_id`, because its dollar figure moves). Below every band, the deepest band's score applies. It logs to `btc_signal_log`. Lincoln's separate BTC brief workflow calls it daily. Only the service role may call it.
 - `preview_btc_signal(price)` gives the same answer without logging. **Use it to try prices.** Trial calls to `get_btc_signal` used to land in the log; the 43 from April and July are marked `is_test` (not deleted), and `/btc` and the buffer ignore them.
 - **Cowen workflow:** writes paraphrased video summaries to `btc_video_analysis` and flag changes to `btc_flag_suggestions`. Saving a row applies it straight away (trigger `apply_on_insert`), and the table stays as the log of what changed and why.
+  - **Only Cowen's own views change a flag.** Claude says who speaks in each video and which changes rest on a guest's view, and *Prepare rows* drops the guests' ones. Guests' videos still get a summary.
+  - A new flag with no size, or switched off, is left out, because it would only take one of the 20 places.
+  - It runs at 5:30am, because the morning brief reads the flags at 6:00.
 - **Limits:** ±0.5 per flag and a maximum of 20 active flags. When the list is full, the flag that's gone longest without a refresh retires to make room, so it can't jam.
-- **The site** reads these tables server-side with the service role (`lib/btc.ts`), for `/btc`, Home's Bitcoin card and the health check. Pure view logic lives in `lib/btc-view.ts`. When something about a reading needs saying (an old price, flags changed since, a level that has drifted), `signalNotes` puts it at the top of `/btc`.
-- **Live indicators on `/btc`:** the 200-week average and realized price come from Coin Metrics' free community API (`lib/btc-indicators.ts`, no key, cached 6 hours). They're display only and never reach the score. `btc_key_levels.tracks` marks the levels named after one, and the page warns when a 200-week-average level is more than 5% off. The realized price isn't checked: Coin Metrics matched Cowen's ~$54K from April to mid-November 2026, then slid to $51.4K in the December crash while he still quoted ~$54K, so a warning would mostly flag the two sources disagreeing.
+- **The site** reads these tables server-side with the service role (`lib/btc.ts`), for `/btc`, Home's Bitcoin card and the health check. Pure view logic lives in `lib/btc-view.ts`. When something about a reading needs saying (an old price, flags changed since), `signalNotes` puts it at the top of `/btc`.
+- **Live indicators on `/btc`:** the 200-week average and realized price come from Coin Metrics' free community API (`lib/btc-indicators.ts`, no key, cached 6 hours). The daily job takes its average from the same code. The realized price is display only: Coin Metrics matched Cowen's ~$54K from April to mid-November 2026, then slid to $51.4K in the December crash while he still quoted ~$54K.
 
 **Late-cycle signs on `/cycle`** (December 2026)
 - The leading indicators Anderson and Patel watch near a land-cycle peak, as 14 lights under the page's wave. They're in four steps, in the order they turned around 2008, and the headline counts them ("8 of 14 signs of a cycle's end are showing"). Each sign's words and its place are in `lib/sign-view.ts`. The research, with a source for every figure, is `obsidian-vault/Research 2026-12-23 (Cycle leading indicators).md`.
@@ -201,6 +208,8 @@ Published figures differ by methodology: Australian household debt-to-GDP spans 
 - **The BTC flags stay.** Replacing them with one number per video was considered and declined in November 2026. It's known and accepted that the ±2 cap usually absorbs a single flag change.
 - **BTC flip-flopping is fixed with a 2.5% buffer** (Dec 2026, backtested in the Changelog). A sliding scale was rejected because it changed what the signal said (Light buy mornings 58 → 20). Waiting for a second morning gave the same result a day later.
 - **The BTC selling side waits for a bull market.** Lincoln buys and holds for now (Dec 2026). `/btc` says when the price is back above the 200-week average; design the selling side then, not before.
+- **Every BTC level follows the 200-week average** (Lincoln, 27 Dec 2026). This settles the question raised on 12 Dec 2026, whether levels should follow their averages. They all move together, so they can't cross each other.
+- **Only Cowen's own views count towards the BTC score** (Lincoln, 27 Dec 2026), not his guests'.
 
 ## Known open issues
 
@@ -217,8 +226,7 @@ Published figures differ by methodology: Australian household debt-to-GDP spans 
   - `sales_volume` is also manual, but it's display-only.
 - **Location scores barely separate.** 6 of 11 scored 80 or more on 14 Dec 2026.
 - **Auction clearance mixes sources.** Rows up to 11 Oct 2026 are Cotality finals; the feed's rows come from PropertyUpdate's weekly report, dated when it's published.
-- **The BTC ladder has no selling side yet.** The top levels ($75K, $83K) and the "trim" and "take profit" wording predate the buy-and-hold decision above. `/btc` flags the cue to redesign them.
-- **BTC levels drift from the 200-week average.** The average keeps rising, while the levels named after it are fixed prices. `/btc` says so at the top when one is more than 5% off. They were last moved on 12 Dec 2026 (`0020`: "200W MA" at $68.5K, "Begin DCA" at $72K, about 5% above it). If the price stays between $47K and $75K, the warning should return between March and August 2027. Move both then, the same way as `0020`; the projection and steps are in `obsidian-vault/Handoff 2026-12-12 (BTC review).md`. Whether such levels should follow their average automatically is open (raised 12 Dec 2026). The options and the catch are in the same note: averages cross each other, and the ladder needs a fixed order.
+- **The BTC ladder has no selling side yet.** The top levels (9% and 21% above the average) and the "trim" and "take profit" wording predate the buy-and-hold decision above. `/btc` flags the cue to redesign them.
 - **The BTC price isn't live.** It's one reading a day at about 6:01am Adelaide, from the n8n morning brief (that workflow isn't in this repo). `/btc` gives the time it was taken, and says at the top when no reading has arrived for two days. Logged prices were within 0.07% of CoinGecko on 3 and 4 Nov.
 - **The two-point trend rule is blind on weekly series.** Auction clearance fell 17% over six readings and scored "stable". `getWindowContext` surfaces the contradiction without changing the score.
 - **Three EMPIRICAL tests wait for sales records:** Market size, Capital growth and Acceleration. VIC, SA and NSW publish sales free; WA and QLD don't, so Perth, Albany and Brisbane can't have those three.

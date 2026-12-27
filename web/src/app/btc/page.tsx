@@ -8,10 +8,10 @@ import {
   bandMoves,
   flagsSentence,
   groupFlags,
+  heldLevel,
   holdPosition,
   levelZones,
   scorePosition,
-  shortLabel,
   signalName,
   signalNotes,
   signalSteps,
@@ -43,7 +43,7 @@ function BandCard({ latest, moves, zones }: { latest: BtcLogEntry; moves: BandMo
   const [under, here, over] = [zones[own - 1], zones[own], zones[own + 1]].map((z) => paint((z ?? zones[own]).tone));
   return (
     <PanelLink to="levels" className="card span6">
-      <CardHead opens>{latest.current_band ? shortLabel(latest.current_band) : 'Below every level'}</CardHead>
+      <CardHead opens>{latest.current_band ?? 'Below every level'}</CardHead>
       {at === null ? (
         <span className="note">
           {moves.floor === null
@@ -134,17 +134,16 @@ export default async function BtcPage() {
   const flagTotal = Math.round(groups.reduce((sum, g) => sum + g.net, 0) * 10) / 10;
   const active = groups.reduce((sum, g) => sum + g.flags.length, 0);
   const most = Math.max(0.1, ...groups.flatMap((g) => [Math.abs(g.bearishSum), g.bullishSum]));
-  const moves = bandMoves(levels, latest.band_level);
+  const moves = bandMoves(levels, heldLevel(levels, latest));
   const zones = levelZones(levels, flagTotal);
   const steps = signalSteps(zones);
 
-  // The live 200-week average and realized price. Shown, never scored.
+  // The 200-week average and realized price each day, for the chart
   const indicators = await fetchBtcIndicators(daily[0].date);
   const averages = indicators ? indicatorsOnDates(indicators.series, daily.map((d) => d.date)) : [];
   const line = (key: 'avg200w' | 'realized') => toPoints(daily.flatMap((d, i) => (averages[i]?.[key] == null ? [] : [{ date: d.date, value: averages[i][key]! }])));
   const [average, realized] = [line('avg200w'), line('realized')];
-  const live = indicators && { '200w_avg': indicators.avg200w, realized_price: indicators.realized };
-  const notes = signalNotes({ latest, levels, flagTotal, live, now: new Date() });
+  const notes = signalNotes({ latest, levels, flagTotal, average: data.average?.average_usd ?? null, now: new Date() });
 
   const watched = videos.filter((v) => v.status === 'analysed').slice(0, 3);
   const [firstDay, lastDay] = [daily[0].date, daily[daily.length - 1].date];
@@ -288,7 +287,7 @@ export default async function BtcPage() {
         {BTC_BAND_BUFFER * 100}% past a level.{' '}
         {indicators
           ? `The averages are Coin Metrics community data, to ${fmtDayMonth(indicators.asOf)}.`
-          : 'Coin Metrics didn’t answer, so the 200-week average and realized price are missing until the next refresh.'}{' '}
+          : 'Coin Metrics didn’t answer, so the 200-week average and realized price are missing from the chart until the next refresh.'}{' '}
         When the price climbs back above the 200-week average, this page will say it’s time to plan the selling side.
       </Colophon>
 
