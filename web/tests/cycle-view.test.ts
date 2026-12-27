@@ -10,6 +10,7 @@ import {
   cycleYear,
   phaseLabel,
   phaseNotes,
+  phaseTone,
   phaseYears,
   theoryAdvice,
   whatComesNext,
@@ -37,6 +38,12 @@ describe('where the cycle stands', () => {
     expect(cycleYear(next).rest).toBe('from about 2027, the recovery');
     expect(phaseYears(currentPhase(next))).toBe('2027–34');
     expect(cycleYear(inYear(2028)).year).toBe('Year 1');
+  });
+
+  it('colours only the correction, and never says by a colour that all is well', () => {
+    const tone = (iso: string) => phaseTone(currentPhase(currentCycle(new Date(iso))));
+    expect(tone('2026-12-31T12:00:00Z')).toBe('danger');
+    for (const year of [2027, 2035, 2038, 2042]) expect(tone(`${year}-06-15T12:00:00Z`), String(year)).toBe('steel');
   });
 
   it('says so when the calendar has moved on and the signs haven’t', () => {

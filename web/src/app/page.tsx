@@ -306,7 +306,7 @@ export default async function Home() {
         <h3>{next.title}</h3>
         <p>{next.text}</p>
         <Link href="/cycle" className="push">
-          See the late-cycle signs <Chevron />
+          See the signs of a cycle’s end <Chevron />
         </Link>
       </Panel>
       {btc?.latest && (

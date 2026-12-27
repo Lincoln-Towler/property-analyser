@@ -230,7 +230,7 @@ describe('the page’s own sentences', () => {
 
   it('counts the lights', () => {
     const some = inStates('showing', 'showing', 'partly', 'not', null);
-    expect(countStates(some)).toEqual({ showing: 2, partly: 1, not: 1, read: 4 });
+    expect(countStates(some)).toEqual({ showing: 2, partly: 1, not: 1, read: 4, unread: 1 });
     expect(signsTitle(some)).toBe('2 of 4 signs of a cycle’s end are showing');
     expect(signsTitle(inStates('showing', 'partly'))).toBe('1 of 2 signs of a cycle’s end is showing');
     expect(signsTitle(inStates('showing', 'showing'))).toBe('All 2 signs of a cycle’s end are showing');

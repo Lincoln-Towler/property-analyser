@@ -598,7 +598,7 @@
   margin: -7.5px 0 0 -7.5px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 6.5px color-mix(in srgb, var(--color-danger) 28%, transparent), 0 0 14px color-mix(in srgb, var(--color-danger) 80%, transparent);
+  box-shadow: 0 0 0 6.5px color-mix(in srgb, var(--c) 28%, transparent), 0 0 14px color-mix(in srgb, var(--c) 80%, transparent);
 }
 .wave .wave-label {
   position: absolute;
@@ -870,7 +870,8 @@
 /* ---------- the signs of a cycle's end ---------- */
 /* A light: red and full while its sign is showing, amber and half when it's partly
    showing. One that's off is a dark socket with a small grey dot, so it can still be
-   found. The lights in the bar and beside each row follow the same rule. */
+   found, and one that couldn't be read has a dash. The lights in the bar and beside
+   each row follow the same rule. */
 :is(.lamp, .light-row i)[data-state='showing'] {
   --c: var(--color-danger-fill);
   --p: 1;
@@ -891,16 +892,20 @@
 .lamp[data-state='showing'] {
   box-shadow: 0 0 14px color-mix(in srgb, var(--c) calc(var(--glow) * 100%), transparent);
 }
-.lamp[data-state='not'] {
+.lamp:is([data-state='not'], [data-state='unread']) {
   background: var(--color-well);
 }
-.lamp[data-state='not']::before,
-.light-row [data-state='not']::before {
+:is(.lamp, .light-row i):is([data-state='not'], [data-state='unread'])::before {
   content: '';
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--color-steel);
+}
+:is(.lamp, .light-row i)[data-state='unread']::before {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
 }
 .light-key {
   display: flex;
@@ -944,7 +949,7 @@
   background: var(--color-well);
   box-shadow: var(--sunk);
 }
-.light-row i:not([data-state='not'])::before {
+.light-row i:is([data-state='showing'], [data-state='partly'])::before {
   content: '';
   position: absolute;
   inset: 0;

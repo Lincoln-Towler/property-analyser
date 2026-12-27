@@ -62,22 +62,26 @@ export function StepCard({ step, views, days, n }: StepSigns & { days: Days; n: 
           {step.name}
           <small>Last time: {step.last}</small>
         </h3>
-        <span className="figure">
-          {showing} of {read}
-          <span className="wide-only"> showing</span>
-        </span>
+        {read > 0 && (
+          <span className="figure">
+            {showing} of {read}
+            <span className="wide-only"> showing</span>
+          </span>
+        )}
       </div>
       <div className="rows">
         {views.map((v) => (
           <SignRow key={v.key} sign={v} days={days} />
         ))}
       </div>
-      <div className="sign-row row-years" aria-hidden>
-        <span>
-          <span>{since}</span>
-          <span>now</span>
-        </span>
-      </div>
+      {read > 0 && (
+        <div className="sign-row row-years" aria-hidden>
+          <span>
+            <span>{since}</span>
+            <span>now</span>
+          </span>
+        </div>
+      )}
     </section>
   );
 }

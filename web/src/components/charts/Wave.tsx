@@ -1,9 +1,9 @@
 // The typical shape of an 18.6-year land cycle, with a marker for this year. An
 // illustration, not data, and the page says so. Drawn on the server.
 
-import { vars } from '@/lib/theme';
+import { paint, vars } from '@/lib/theme';
 import type { AndersonState } from '@/lib/scoring/anderson';
-import { WAVE_TOP, currentPhase, phaseLabel, phaseYears } from '@/lib/cycle-view';
+import { WAVE_TOP, currentPhase, phaseLabel, phaseTone, phaseYears } from '@/lib/cycle-view';
 import { StepNumber } from './Lights';
 
 /** The shape's turning points: [years into the cycle, height from 0 to 1]. */
@@ -40,6 +40,7 @@ export function Wave({ state, full = false, marks = [], h = 118, phoneH, classNa
   const x = (year: number) => Number(((year / length) * 100).toFixed(2));
   const y = (year: number) => Number(((1 - height(year)) * 100).toFixed(2));
   const now = currentPhase(state);
+  const color = paint(phaseTone(now));
   const at = Math.min(position, length);
 
   const curve = (from: number, to: number) => {
@@ -55,7 +56,7 @@ export function Wave({ state, full = false, marks = [], h = 118, phoneH, classNa
   return (
     <div
       className={`wave ${className}`}
-      style={vars({ h: `${h}px`, hp: phoneH ? `${phoneH}px` : null, mb: full ? '62px' : '34px' })}
+      style={vars({ c: color, h: `${h}px`, hp: phoneH ? `${phoneH}px` : null, mb: full ? '62px' : '34px' })}
       role="img"
       aria-label={`The typical shape of an 18.6-year land cycle, with a marker at year ${Math.floor(position)}, in the ${phaseLabel(now).toLowerCase()}. An illustration, not data.`}
     >
@@ -63,8 +64,8 @@ export function Wave({ state, full = false, marks = [], h = 118, phoneH, classNa
         <svg viewBox="0 0 100 100" preserveAspectRatio="none">
           <defs>
             <linearGradient id={`${id}-now`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--color-danger)' }} stopOpacity="0.42" />
-              <stop offset="1" style={{ stopColor: 'var(--color-danger)' }} stopOpacity="0" />
+              <stop offset="0" style={{ stopColor: color }} stopOpacity="0.42" />
+              <stop offset="1" style={{ stopColor: color }} stopOpacity="0" />
             </linearGradient>
             <linearGradient id={`${id}-past`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" style={{ stopColor: 'var(--color-steel)' }} stopOpacity="0.22" />
@@ -77,7 +78,7 @@ export function Wave({ state, full = false, marks = [], h = 118, phoneH, classNa
           {at < length && (
             <path d={curve(at, length)} {...line} style={{ stroke: 'var(--color-steel)' }} opacity="0.6" strokeWidth="3" strokeDasharray="1 7" />
           )}
-          {at > now.start && <path d={curve(now.start, at)} {...line} style={{ stroke: 'var(--color-danger)' }} strokeWidth="4.5" />}
+          {at > now.start && <path d={curve(now.start, at)} {...line} style={{ stroke: color }} strokeWidth="4.5" />}
         </svg>
         {full &&
           phases

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ABS_SAVED_ON, fetchCycleSigns, withSavedCopy } from '@/lib/cycle-signs';
-import { WAVE_TOP, calendarNote, cycleSentence, cycleTitle, currentCycle, phaseLabel, phaseNotes, phaseYears, theoryAdvice, whatComesNext, yearSpan } from '@/lib/cycle-view';
+import { WAVE_TOP, calendarNote, cycleSentence, cycleTitle, currentCycle, currentPhase, phaseLabel, phaseNotes, phaseTone, phaseYears, theoryAdvice, whatComesNext, yearSpan } from '@/lib/cycle-view';
 import { STEPS, countStates, signViews, signsTitle, stepFromPeak, yearAgoSays } from '@/lib/sign-view';
 import { tallies } from '@/lib/sign-rules';
 import { dayOf } from '@/lib/chart';
@@ -26,7 +26,7 @@ function PhasesPanel({ state }: { state: AndersonState }) {
   const next = whatComesNext(state);
   const marks: Record<string, [Tone, string]> = {
     completed: ['steel', 'Done'],
-    in_progress: ['danger', 'Now'],
+    in_progress: [phaseTone(currentPhase(state)), 'Now'],
     approaching: ['caution', 'Next'],
     upcoming: ['steel', 'Later'],
   };
@@ -99,7 +99,7 @@ export default async function CyclePage() {
       </PanelLink>
 
       <SectionHead title={signsTitle(views)}>
-        {yearAgoSays(all)} They’re in four steps, in the order they turned last time. {calendarNote(state)}
+        {yearAgoSays(all)} They’re in four steps, in the order they turned last time. {read > 0 && calendarNote(state)}
       </SectionHead>
       <div className="signs">
         <PanelLink to="lights" className="card count" style={vars({ n: 1 })} label={`${lightsSay(steps)} How the lights work`}>

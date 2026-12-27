@@ -23,6 +23,10 @@ export function currentPhase(state: AndersonState): CyclePhase {
   return state.phases.find((p) => p.status === 'in_progress') ?? state.phases[state.phases.length - 1];
 }
 
+/** Red in the correction and plain in every other phase. A calendar can say when
+ *  trouble is due, but it can't say that all is well, so it's never green. */
+export const phaseTone = (phase: CyclePhase): Tone => (phase.descriptor === 'Correction' ? 'danger' : 'steel');
+
 /** "Year 18", then the words beside it: "of 18.6, the correction". The first year
  *  of a cycle has no number worth reading. */
 export function cycleYear(state: AndersonState): { year: string; rest: string } {

@@ -536,9 +536,10 @@ export function stepFromPeak(views: ReadonlyArray<Pick<Look, 'lastTime'>>): numb
 // ---------- the page's own sentences ----------
 
 /** How many signs are in each state, and how many could be read. */
-export function countStates(views: readonly SignView[]): Record<SignState | 'read', number> {
-  const count = (state: SignState) => views.filter((v) => v.state === state).length;
-  return { showing: count('showing'), partly: count('partly'), not: count('not'), read: views.filter((v) => v.state).length };
+export function countStates(views: readonly SignView[]): Record<SignState | 'read' | 'unread', number> {
+  const count = (state: SignState | null) => views.filter((v) => v.state === state).length;
+  const unread = count(null);
+  return { showing: count('showing'), partly: count('partly'), not: count('not'), read: views.length - unread, unread };
 }
 
 /** The answer, first: "8 of 14 signs of a cycle's end are showing". */

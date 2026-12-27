@@ -1,6 +1,7 @@
 // The Cycle page's lights: one for each sign of a cycle's end. Full and red while the
 // sign is showing, half and amber when it's partly showing, and off when it isn't, so
-// the shape says as much as the colour. Drawn on the server, with no script.
+// the shape says as much as the colour. One that couldn't be read has a dash. Drawn on
+// the server, with no script.
 
 import { vars } from '@/lib/theme';
 import { STATES, countStates, type SignView, type Step } from '@/lib/sign-view';
@@ -12,7 +13,7 @@ export interface StepSigns {
 }
 
 /** One sign's light, always beside its word or a sentence. */
-export const Lamp = ({ state }: { state: SignState | null }) => <i className="lamp" data-state={state ?? 'not'} aria-hidden />;
+export const Lamp = ({ state }: { state: SignState | null }) => <i className="lamp" data-state={state ?? 'unread'} aria-hidden />;
 
 /** A step's number. The same mark on the wave, the lights, the cards and last time's
  *  timeline, so it's easy to follow one step from picture to picture. */
@@ -29,15 +30,22 @@ export function LightKey({ views }: { views: readonly SignView[] }) {
   const counts = countStates(views);
   return (
     <span className="light-key">
-      {ORDER.map((state) => (
-        <span key={state}>
-          <Lamp state={state} />
-          <span>
-            {counts[state]} {state === 'not' ? 'not' : STATES[state].word.split(' ')[0].toLowerCase()}
-            {state === 'not' && <span className="wide-only"> showing</span>}
+      {counts.read > 0 &&
+        ORDER.map((state) => (
+          <span key={state}>
+            <Lamp state={state} />
+            <span>
+              {counts[state]} {state === 'not' ? 'not' : STATES[state].word.split(' ')[0].toLowerCase()}
+              {state === 'not' && <span className="wide-only"> showing</span>}
+            </span>
           </span>
+        ))}
+      {counts.unread > 0 && (
+        <span>
+          <Lamp state={null} />
+          <span>{counts.unread} not read</span>
         </span>
-      ))}
+      )}
     </span>
   );
 }
@@ -46,8 +54,9 @@ export function LightKey({ views }: { views: readonly SignView[] }) {
 export function lightsSay(steps: readonly StepSigns[]): string {
   return steps
     .map(({ step, views }) => {
-      const { showing, partly, read } = countStates(views);
-      return `${step.name}: ${showing} of ${read} showing${partly ? `, ${partly} partly` : ''}.`;
+      const { showing, partly, read, unread } = countStates(views);
+      if (!read) return `${step.name}: not read today.`;
+      return `${step.name}: ${showing} of ${read} showing${partly ? `, ${partly} partly` : ''}${unread ? `, ${unread} not read` : ''}.`;
     })
     .join(' ');
 }
@@ -61,7 +70,7 @@ export function Lights({ steps }: { steps: readonly StepSigns[] }) {
         <span key={step.key} className="light-group" style={vars({ of: views.length })}>
           <span className="light-row">
             {views.map((v) => (
-              <i key={v.key} data-state={v.state ?? 'not'} style={vars({ n: all.indexOf(v) })} />
+              <i key={v.key} data-state={v.state ?? 'unread'} style={vars({ n: all.indexOf(v) })} />
             ))}
           </span>
           <span className="light-name">

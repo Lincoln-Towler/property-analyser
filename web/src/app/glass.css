@@ -609,6 +609,10 @@ a.card:active {
 .signs > .before {
   grid-column: span 11;
 }
+/* With nothing read there's no history beside the count. */
+.signs > .count:not(:has(+ .before)) {
+  grid-column: 1 / -1;
+}
 .signs > .half {
   display: flex;
   flex-direction: column;
