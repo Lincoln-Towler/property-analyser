@@ -42,6 +42,9 @@ export function cycleSentence(state: AndersonState): string {
   return `By Phillip Anderson’s land cycle, this is the ${phaseLabel(currentPhase(state)).toLowerCase()}, and the next cycle starts about ${state.cycleEndYear}.`;
 }
 
+/** How many years into a cycle the wave peaks. It's an illustration's number, not data. */
+export const WAVE_TOP = 15.1;
+
 /** The signs go by what has happened, and the calendar only by the date. So on
  *  1 January 2027 the calendar starts a new cycle whatever the signs say. */
 export function calendarNote(state: AndersonState): string | null {

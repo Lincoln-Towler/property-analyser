@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  calendarNote,
   currentCycle,
   currentPhase,
   cycleSentence,
@@ -36,6 +37,13 @@ describe('where the cycle stands', () => {
     expect(cycleYear(next).rest).toBe('from about 2027, the recovery');
     expect(phaseYears(currentPhase(next))).toBe('2027–34');
     expect(cycleYear(inYear(2028)).year).toBe('Year 1');
+  });
+
+  it('says so when the calendar has moved on and the signs haven’t', () => {
+    const on = (iso: string) => calendarNote(currentCycle(new Date(iso)));
+    expect(on('2026-12-31T12:00:00Z')).toBeNull();
+    expect(on('2027-01-01T12:00:00Z')).toBe('The calendar has moved on to recovery, but these go by the figures, not the date.');
+    expect(on('2036-06-15T12:00:00Z')).toBeNull();
   });
 
   it('always has a phase under way whose years include this one', () => {

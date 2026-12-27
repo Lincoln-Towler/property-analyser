@@ -3,11 +3,8 @@
 
 import { vars } from '@/lib/theme';
 import type { AndersonState } from '@/lib/scoring/anderson';
-import { currentPhase, phaseLabel, phaseYears } from '@/lib/cycle-view';
+import { WAVE_TOP, currentPhase, phaseLabel, phaseYears } from '@/lib/cycle-view';
 import { StepNumber } from './Lights';
-
-/** How many years into the cycle its shape peaks. */
-export const WAVE_TOP = 15.1;
 
 /** The shape's turning points: [years into the cycle, height from 0 to 1]. */
 const SHAPE: ReadonlyArray<readonly [number, number]> = [

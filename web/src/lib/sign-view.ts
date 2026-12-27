@@ -412,11 +412,13 @@ const month = (iso: string) => fmtMonth(iso).replace(' ', '\u00a0');
  *  light and the coloured part of the line can't tell three stories. */
 function saysOf(look: Look, rows: DatedValue[], j: Judged): string {
   const show = (v: number) => showValue(look.value, v);
-  const now = rows[rows.length - 1].value;
+  const latest = rows[rows.length - 1];
+  const now = latest.value;
   const off = j.state === 'not';
   switch (look.kind) {
     case 'price':
-      if (j.by <= 0) return 'At its highest in ten years';
+      if (j.from === latest) return 'At its highest in ten years';
+      if (j.by < 1) return 'Within 1% of its highest in ten years';
       return j.low ? `${j.by}% below ${month(j.from.date)}, but recovering` : `Down ${j.by}% since ${month(j.from.date)}`;
     case 'loans':
       if (j.low) return `Growth picking up, from ${show(j.low.value)} to ${show(now)}`;
@@ -426,12 +428,15 @@ function saysOf(look: Look, rows: DatedValue[], j: Judged): string {
       if (Math.abs(j.by) < LINES.rates.partly) return `Little changed in a year, at ${show(now)}`;
       return `${j.by > 0 ? 'Up' : 'Down'} from ${show(j.from.value)} to ${show(now)} in a year`;
     case 'curve':
+      if (!j.by) return 'Long-term and short-term rates are level';
       return `Long-term rates ${j.state === 'partly' ? 'only ' : ''}${Math.abs(j.by).toFixed(2)} points ${j.by < 0 ? 'below' : 'above'} short-term`;
     case 'land':
-      return `${j.by < 0 ? 'Down' : off ? 'Up' : 'Up only'} ${Math.abs(j.by).toFixed(1)}% in the year to ${showDate('june', rows[rows.length - 1].date)}`;
+      return `${!j.by ? 'No change' : `${j.by < 0 ? 'Down' : off ? 'Up' : 'Up only'} ${Math.abs(j.by).toFixed(1)}%`} in the year to ${showDate('june', latest.date)}`;
     case 'jobs': {
       if (!off) {
         const low = lowOfYear(rows);
+        // The rule goes by averages, so one good month can be back at the low.
+        if (show(low.value) === show(now)) return `Its 3-month average is ${j.by.toFixed(2)} points off its low`;
         return `Up from ${show(low.value)} to ${show(now)} since ${month(low.date)}`;
       }
       const year = pastYear(rows, 0.2);

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ABS_SAVED_ON, fetchCycleSigns, withSavedCopy } from '@/lib/cycle-signs';
-import { calendarNote, cycleSentence, cycleTitle, currentCycle, phaseLabel, phaseNotes, phaseYears, theoryAdvice, whatComesNext, yearSpan } from '@/lib/cycle-view';
+import { WAVE_TOP, calendarNote, cycleSentence, cycleTitle, currentCycle, phaseLabel, phaseNotes, phaseYears, theoryAdvice, whatComesNext, yearSpan } from '@/lib/cycle-view';
 import { STEPS, countStates, signViews, signsTitle, stepFromPeak, yearAgoSays } from '@/lib/sign-view';
 import { tallies } from '@/lib/sign-rules';
 import { dayOf } from '@/lib/chart';
@@ -8,7 +8,7 @@ import { fmtDate } from '@/lib/format';
 import type { AndersonState } from '@/lib/scoring/anderson';
 import { vars, type Tone } from '@/lib/theme';
 import { LightKey, Lights, lightsSay } from '@/components/charts/Lights';
-import { WAVE_TOP, Wave } from '@/components/charts/Wave';
+import { Wave } from '@/components/charts/Wave';
 import { Chevron } from '@/components/icons';
 import { Panel } from '@/components/Panels';
 import { LightsPanel, SignPanel } from '@/components/SignPanel';

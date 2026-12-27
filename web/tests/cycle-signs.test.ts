@@ -18,8 +18,6 @@ import {
   difference,
   fetchCycleSigns,
   findLink,
-  gapBelow,
-  highSince,
   liveTreasuryYears,
   monthlyAverage,
   monthlyWithExtremes,
@@ -315,21 +313,6 @@ describe('the committed histories', () => {
 });
 
 describe('derived figures', () => {
-  it('finds the highest point since a date, the earliest if it repeats', () => {
-    const s = pts(['2007-06-01', 200], ['2010-01-01', 120], ['2012-01-01', 150], ['2015-01-01', 150], ['2026-11-01', 100]);
-    expect(highSince(s, '2009-01-01')).toEqual({ high: { date: '2012-01-01', value: 150 }, latest: { date: '2026-11-01', value: 100 } });
-    expect(highSince(s, '1900-01-01')?.high.date).toBe('2007-06-01');
-    expect(highSince(s, '2027-01-01')).toBeNull();
-    expect(highSince([], '2009-01-01')).toBeNull();
-  });
-
-  it('says how far below the high, or nothing when within 2% or 0.2 points', () => {
-    expect(gapBelow(125.493348, 94.801163, 'pct')).toBe('−24.5%');
-    expect(gapBelow(100, 98.5, 'pct')).toBeNull();
-    expect(gapBelow(8.2, 6.4, 'pts')).toBe('−1.8 pts');
-    expect(gapBelow(8.2, 8.05, 'pts')).toBeNull();
-  });
-
   it('cuts a daily series to month-ends without losing its extremes', () => {
     // XHB's low was a mid-month day, 6 Mar 2009: it stays, beside the month-ends
     const daily = pts(['2009-02-27', 12], ['2009-03-02', 9], ['2009-03-06', 8.24], ['2009-03-31', 10], ['2009-04-01', 10.5], ['2009-04-30', 12.5]);
@@ -443,6 +426,6 @@ describe('display only', () => {
       readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
     const scoring = files(join(__dirname, '../src/lib/scoring'));
     expect(scoring.length).toBeGreaterThan(0);
-    for (const f of scoring) expect(readFileSync(f, 'utf8'), f).not.toMatch(/cycle-signs|xlsx/);
+    for (const f of scoring) expect(readFileSync(f, 'utf8'), f).not.toMatch(/cycle-signs|sign-rules|sign-view|xlsx/);
   });
 });

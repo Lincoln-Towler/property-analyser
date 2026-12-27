@@ -10,6 +10,7 @@ import {
   gapEdge,
   isoOfDay,
   lineBeside,
+  lineFrom,
   linePath,
   logTicks,
   nearest,
@@ -160,6 +161,26 @@ describe('nearest', () => {
   it('finds the reading closest to where the finger is', () => {
     expect([-5, 0, 4, 6, 50, 60, 999].map((d) => nearest(points, d))).toEqual([0, 0, 0, 1, 1, 2, 2]);
     expect(nearest([[7, 1]], 3)).toBe(0);
+  });
+});
+
+describe('lineFrom', () => {
+  const points: Point[] = [
+    [0, 1],
+    [10, 2],
+    [20, 4],
+  ];
+
+  it('cuts a line where it crosses the day, so lines on one timeline start level', () => {
+    expect(lineFrom(points, 5)).toEqual([[5, 1.5], [10, 2], [20, 4]]);
+    expect(lineFrom(points, 10)).toEqual([[10, 2], [20, 4]]);
+  });
+
+  it('leaves a line that starts later alone, and draws nothing of one that ended', () => {
+    expect(lineFrom(points, -5)).toEqual(points);
+    expect(lineFrom(points, 0)).toEqual(points);
+    expect(lineFrom(points, 21)).toEqual([]);
+    expect(lineFrom([], 5)).toEqual([]);
   });
 });
 
