@@ -34,6 +34,8 @@ describe('btc indicators', () => {
     // 1,500 days hold 215 Sundays: the last 200 are weeks 16…215, averaging 115.5
     expect(week).toBe(215);
     expect(out.avg200w).toBeCloseTo(115.5, 9);
+    // It runs to the last Sunday, here the day before the data ends
+    expect([out.week, out.asOf]).toEqual(['2026-06-14', '2026-06-15']);
     // Day 1,393 (index 1,393) is the 200th Sunday: the first average, of weeks 1…200
     expect(out.series[1392].avg200w).toBeNull();
     expect(out.series[1393].avg200w).toBeCloseTo(100.5, 9);
@@ -47,6 +49,7 @@ describe('btc indicators', () => {
     const out = computeIndicators(series, '2026-12-02')!;
     expect(out.realized).toBe(25000);
     expect(out.asOf).toBe('2026-12-03');
+    expect([out.avg200w, out.week]).toEqual([null, null]); // three days isn't 200 weeks
     expect(out.series.map((p) => p.date)).toEqual(['2026-12-02', '2026-12-03']);
     expect(out.series[1].realized).toBe(25000);
     expect(computeIndicators([], '2026-12-01')).toBeNull();

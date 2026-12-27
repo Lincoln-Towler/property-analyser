@@ -15,6 +15,7 @@ import {
   btcSignalForScore,
   changeName,
   flagsSentence,
+  nearestLevels,
   signalBuild,
   signalName,
   signalTone,
@@ -55,16 +56,23 @@ export function LevelsPanel({
   indicators: BtcIndicators | null;
 }) {
   const holds = bandHoldText(moves);
+  const { support, resistance } = nearestLevels(data.levels, latest.price_usd);
   return (
     <Panel id="levels" title="Price levels">
       <p>
         The band the price is in sets the score. It changes only once the price is {BTC_BAND_BUFFER * 100}% past a level, so a small move across one can’t
         flip the signal back and forth.
       </p>
+      {data.average && (
+        <p>
+          Each level is a set percentage of Bitcoin’s 200-week average, which was {fmtUsd(data.average.average_usd)} on {fmtDayMonth(data.average.week_ending)}.
+          They all move with it once a week.
+        </p>
+      )}
       <Facts
         items={[
-          ...(latest.support_level === null ? [] : [['Support', <Level key="s" at={latest.support_level} price={latest.price_usd} />] as [string, ReactNode]]),
-          ...(latest.resistance_level === null ? [] : [['Resistance', <Level key="r" at={latest.resistance_level} price={latest.price_usd} />] as [string, ReactNode]]),
+          ...(support === null ? [] : [['Support', <Level key="s" at={support} price={latest.price_usd} />] as [string, ReactNode]]),
+          ...(resistance === null ? [] : [['Resistance', <Level key="r" at={resistance} price={latest.price_usd} />] as [string, ReactNode]]),
           ...(holds ? [['This band holds', holds] as [string, ReactNode]] : []),
         ]}
       />
@@ -76,9 +84,8 @@ export function LevelsPanel({
           levels={data.levels}
           price={latest.price_usd}
           score={latest.score}
-          band={latest.current_band}
           modifier={flagTotal}
-          live={indicators && { '200w_avg': indicators.avg200w, realized_price: indicators.realized }}
+          realized={indicators?.realized}
         />
       </div>
       <Figures
@@ -91,7 +98,7 @@ export function LevelsPanel({
       />
       {indicators && (
         <p className="note">
-          Today’s 200-week average and realized price are Coin Metrics community data, to {fmtDayMonth(indicators.asOf)}. Its realized price can differ from the
+          The 200-week average and realized price are Coin Metrics community data, to {fmtDayMonth(indicators.asOf)}. Its realized price can differ from the
           figure Cowen quotes.
         </p>
       )}

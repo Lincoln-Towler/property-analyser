@@ -4,7 +4,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   BTC_BAND_BUFFER,
-  BTC_DRIFT_WARN_PCT,
   BTC_MODIFIER_CAP,
   BTC_SIGNALS,
   bandHoldText,
@@ -16,11 +15,11 @@ import {
   effectiveScore,
   flagsSentence,
   groupFlags,
+  heldLevel,
   holdPosition,
-  levelDrift,
   levelZones,
+  nearestLevels,
   scorePosition,
-  shortLabel,
   signalAtEveryPrice,
   signalBuild,
   signalName,
@@ -32,15 +31,15 @@ import {
 } from '../src/lib/btc-view';
 import type { BtcContextFlag, BtcFlagChange, BtcKeyLevel, BtcLogEntry } from '../src/lib/btc';
 
-const level = (level_usd: number, base_score: number, label = `L${level_usd}`, tracks: BtcKeyLevel['tracks'] = null): BtcKeyLevel => ({
+const level = (level_usd: number, base_score: number, id = level_usd): BtcKeyLevel => ({
+  id,
   level_usd,
-  label,
+  label: `L${level_usd}`,
   signal: 'BUY',
   base_score,
   emoji: null,
   source: null,
   notes: null,
-  tracks,
 });
 const flag = (flag_key: string, category: string, score_modifier: number, is_active = true): BtcContextFlag => ({
   flag_key,
@@ -82,26 +81,28 @@ describe('the score and its bands', () => {
     expect(signalAtEveryPrice([], 0)).toBeNull();
   });
 
-  it('slots the current price into the ladder', () => {
-    const rows = buildLadder([level(75000, 3.5, 'Caution'), level(83000, 2), level(69000, 5.5)], 77705, 'Caution');
-    expect(rows.map((r) => (r.kind === 'level' ? r.level.level_usd : r.kind))).toEqual([83000, 'price', 75000, 69000]);
-    const caution = rows.find((r) => r.kind === 'level' && r.level.level_usd === 75000);
-    expect(caution && caution.kind === 'level' && caution.isCurrentBand).toBe(true);
-    expect(caution && caution.kind === 'level' && caution.distancePct).toBe(-3.5);
+  it('slots the price and the realized price into the ladder', () => {
+    const ladder = [level(75000, 3.5), level(83000, 2), level(50000, 8.8)];
+    expect(buildLadder(ladder, 77705).map((r) => [r.kind, r.value])).toEqual([
+      ['level', 83000],
+      ['price', 77705],
+      ['level', 75000],
+      ['level', 50000],
+    ]);
+    const rows = buildLadder(ladder, 47414, 51310);
+    expect(rows.map((r) => r.kind)).toEqual(['level', 'level', 'realized', 'level', 'price']);
+    expect(rows[2]).toMatchObject({ value: 51310, distancePct: 8.2 });
+    expect(rows[3]).toMatchObject({ value: 50000, distancePct: 5.5 });
+    // On a tie the price comes first, then the realized price, then the level
+    expect(buildLadder([level(60000, 7.5)], 60000, 60000).map((r) => r.kind)).toEqual(['price', 'realized', 'level']);
   });
 
-  it('slots live markers into the ladder by value, without making them bands', () => {
-    const rows = buildLadder([level(75000, 3.5), level(60000, 7.5), level(50000, 8.8)], 47414, null, [
-      { key: '200w_avg', label: '200-week average', value: 68455 },
-      { key: 'realized_price', label: 'Realized price', value: 51310 },
-    ]);
-    const order = rows.map((r) => (r.kind === 'price' ? 'price' : r.kind === 'marker' ? r.marker.key : r.level.level_usd));
-    expect(order).toEqual([75000, '200w_avg', 60000, 'realized_price', 50000, 'price']);
-    const avg = rows.find((r) => r.kind === 'marker' && r.marker.key === '200w_avg');
-    expect(avg && avg.kind === 'marker' && avg.distancePct).toBe(44.4);
-    // On a tie the price comes first, then a marker, then the level
-    const tie = buildLadder([level(60000, 7.5)], 60000, null, [{ key: '200w_avg', label: 'x', value: 60000 }]);
-    expect(tie.map((r) => r.kind)).toEqual(['price', 'marker', 'level']);
+  it('finds the levels either side of the price, like get_btc_signal()', () => {
+    const ladder = [level(50000, 8.8), level(42000, 9.3), level(45000, 9.2)];
+    expect(nearestLevels(ladder, 49223)).toEqual({ support: 45000, resistance: 50000 });
+    expect(nearestLevels(ladder, 45000)).toEqual({ support: 45000, resistance: 50000 }); // on a level counts as above it
+    expect(nearestLevels(ladder, 60000)).toEqual({ support: 50000, resistance: null });
+    expect(nearestLevels(ladder, 40000)).toEqual({ support: null, resistance: 42000 });
   });
 
   it('moves a band only once the price is 2.5% past a level, like btc_band_for_price()', () => {
@@ -121,14 +122,19 @@ describe('the score and its bands', () => {
     expect(bandHoldText(bandMoves([], null))).toBeNull();
   });
 
-  it('measures how far a level named after an indicator has drifted from it', () => {
-    const live = { '200w_avg': 68455, realized_price: 51310 };
-    expect(levelDrift(level(60000, 7.5, '200W MA', '200w_avg'), live)).toEqual({ key: '200w_avg', live: 68455, pct: 14.1 });
-    // Providers measure the realized price differently, so it isn't checked
-    expect(levelDrift(level(54000, 8.6, 'Realized', 'realized_price'), live)).toBeNull();
-    expect(levelDrift(level(55000, 8.5), live)).toBeNull(); // not named after an indicator
-    expect(levelDrift(level(60000, 7.5, '200W MA', '200w_avg'), null)).toBeNull(); // Coin Metrics didn't answer
-    expect(levelDrift(level(60000, 7.5, '200W MA', '200w_avg'), { '200w_avg': null, realized_price: 1 })).toBeNull();
+  it('knows a band by its level, wherever that level has moved to since', () => {
+    // The reading was made when these stood at $41,900, $45,300 and $50,100
+    const today = [level(42500, 9.3, 12), level(45900, 9.2, 8), level(50800, 8.8, 7)];
+    const reading = { band_id: 8, band_level: 45300 };
+    expect(heldLevel(today, reading)).toBe(45900);
+    expect(bandHoldText(bandMoves(today, heldLevel(today, reading)))).toBe('$44,753–$52,070');
+    // Its old figure is in the band below now, so going by that would show the wrong range
+    expect(bandMoves(today, reading.band_level).floor).toBe(42500);
+    // Readings from before the levels moved have only the figure
+    expect(heldLevel(today, { band_id: null, band_level: 45900 })).toBe(45900);
+    // As does one whose level has gone
+    expect(heldLevel(today, { band_id: 99, band_level: 50800 })).toBe(50800);
+    expect(heldLevel(today, { band_id: null, band_level: null })).toBeNull(); // below every level
   });
 
   it('names logged flag changes even when the row has no label', () => {
@@ -193,7 +199,7 @@ describe('names and colours', () => {
     // Anything that might be a name keeps its capitals
     expect(tidyLabel('200W MA — core zone')).toBe('200W MA, core zone');
     expect(tidyLabel('Realized Price — Cowen')).toBe('Realized price, Cowen');
-    expect(shortLabel('200W MA — core zone')).toBe('200W MA');
+    expect(tidyLabel('34% below average')).toBe('34% below average');
   });
 
   it('colours a video by its stance, and anything unexpected stays neutral', () => {
@@ -266,7 +272,7 @@ describe('how the score was made', () => {
 });
 
 describe('notes on today’s reading', () => {
-  const LEVELS = [level(45000, 9.2), level(50000, 8.8), level(68500, 6.5, '200W MA', '200w_avg'), level(83000, 2)];
+  const LEVELS = [level(45300, 9.2), level(50100, 8.8), level(68700, 7.5), level(83100, 2)];
   const reading: BtcLogEntry = {
     logged_at: '2026-12-24T19:31:08+00:00', // 6:01 am on the 25th in Adelaide
     price_usd: 48348,
@@ -276,15 +282,11 @@ describe('notes on today’s reading', () => {
     base_score: 9.2,
     modifier_total: -2,
     current_band: null,
-    band_level: 45000,
-    resistance_level: 50000,
-    support_level: 45000,
-    pct_to_resistance: null,
-    pct_to_support: null,
+    band_id: 45300,
+    band_level: 45300,
   };
-  const live = { '200w_avg': 68695, realized_price: 49444 };
   const notes = (over: Partial<Parameters<typeof signalNotes>[0]> = {}) =>
-    signalNotes({ latest: reading, levels: LEVELS, flagTotal: -2, live, now: new Date('2026-12-25T02:00:00Z'), ...over });
+    signalNotes({ latest: reading, levels: LEVELS, flagTotal: -2, average: 68694.64, now: new Date('2026-12-25T02:00:00Z'), ...over });
 
   it('has nothing to say on a normal day', () => {
     expect(notes()).toEqual([]);
@@ -294,16 +296,6 @@ describe('notes on today’s reading', () => {
     const on = (now: string) => notes({ now: new Date(now) });
     expect(on('2026-12-25T18:00:00Z')).toEqual([]); // early on the 26th, before that morning's reading
     expect(on('2026-12-26T14:00:00Z')).toEqual(['This price is from 25 Dec. No reading has arrived since.']); // the 27th
-  });
-
-  it('flags a level its own average has left behind', () => {
-    const levels = [level(45000, 9.2), level(58000, 6.5, '200W MA', '200w_avg'), level(83000, 2)];
-    expect(notes({ levels })).toEqual([
-      'The 200-week average is now $68,695, 18.4% above the $58,000 level named after it, so that level needs moving.',
-    ]);
-    // Exactly at the limit is still close enough
-    const at = { ...live, '200w_avg': 100 + BTC_DRIFT_WARN_PCT };
-    expect(signalNotes({ latest: { ...reading, price_usd: 50 }, levels: [level(100, 5, 'x', '200w_avg'), level(500, 1)], flagTotal: -2, live: at, now: new Date('2026-12-25T02:00:00Z') })).toEqual([]);
   });
 
   it('says when the flags have changed since, and what the next reading would score', () => {
@@ -326,7 +318,7 @@ describe('notes on today’s reading', () => {
     expect(cue).toMatch(/^Bitcoin is back above its 200-week average, \$68,695\. .*no plan for selling/);
   });
 
-  it('claims nothing about the averages when Coin Metrics can’t be reached', () => {
-    expect(notes({ live: null, latest: { ...reading, price_usd: 70000 } })).toEqual([]);
+  it('claims nothing about the average when there isn’t one', () => {
+    expect(notes({ average: null, latest: { ...reading, price_usd: 70000 } })).toEqual([]);
   });
 });

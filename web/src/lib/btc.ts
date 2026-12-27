@@ -7,9 +7,10 @@ import 'server-only';
 import { cache } from 'react';
 import { adelaideDay } from './format';
 import { supabaseClient } from './supabase';
-import type { BtcIndicatorKey } from './btc-indicators';
 
 export interface BtcKeyLevel {
+  id: number;
+  /** Today's figure. It moves with the 200-week average (btc-levels.ts), so a band is known by its level's id. */
   level_usd: number;
   label: string;
   signal: string;
@@ -17,8 +18,15 @@ export interface BtcKeyLevel {
   emoji: string | null;
   source: string | null;
   notes: string | null;
-  /** Set when the level is named after a moving indicator, so the page can say when it has drifted. */
-  tracks: BtcIndicatorKey | null;
+}
+
+/** The 200-week average the levels are set from. */
+export interface BtcAverage {
+  /** The Sunday it runs to. */
+  week_ending: string;
+  average_usd: number;
+  /** When the daily job last worked it out. */
+  checked_at: string;
 }
 
 export interface BtcContextFlag {
@@ -40,12 +48,10 @@ export interface BtcLogEntry {
   base_score: number | null;
   modifier_total: number | null;
   current_band: string | null;
-  /** Level of the band that set the score (null = below every level). With the 2.5% buffer it can differ from support_level. */
+  /** The level of the band that set the score (null = below every level): its id, and what it was that day.
+   *  Readings from before 12 Dec 2026 have no id. */
+  band_id: number | null;
   band_level: number | null;
-  resistance_level: number | null;
-  support_level: number | null;
-  pct_to_resistance: number | null;
-  pct_to_support: number | null;
 }
 
 export interface BtcDailyPoint {
@@ -81,7 +87,9 @@ export interface BtcFlagChange {
 }
 
 export interface BtcData {
+  /** Highest first. */
   levels: BtcKeyLevel[];
+  average: BtcAverage | null;
   flags: BtcContextFlag[];
   latest: BtcLogEntry | null;
   daily: BtcDailyPoint[];
@@ -101,11 +109,16 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
 
   const supabase = supabaseClient(url, serviceKey);
 
-  const [levels, flags, log, videos, changes] = await Promise.all([
+  const [levels, average, flags, log, videos, changes] = await Promise.all([
     supabase
       .from('btc_key_levels')
-      .select('level_usd, label, signal, base_score, emoji, source, notes, tracks')
+      .select('id, level_usd, label, signal, base_score, emoji, source, notes')
       .order('level_usd', { ascending: false }),
+    supabase
+      .from('btc_200w_average')
+      .select('week_ending, average_usd, checked_at')
+      .order('week_ending', { ascending: false })
+      .limit(1),
     supabase
       .from('btc_context_flags')
       .select('flag_key, flag_label, category, score_modifier, current_value, is_active, updated_at')
@@ -113,7 +126,7 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
     supabase
       .from('btc_signal_log')
       .select(
-        'logged_at, price_usd, signal, intensity, score, base_score, modifier_total, current_band, band_level, resistance_level, support_level, pct_to_resistance, pct_to_support',
+        'logged_at, price_usd, signal, intensity, score, base_score, modifier_total, current_band, band_id, band_level',
       )
       // Trial calls with made-up prices (migration 0019) aren't readings
       .eq('is_test', false)
@@ -133,6 +146,7 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
   ]);
 
   if (levels.error) throw new Error(`btc_key_levels query failed: ${levels.error.message}`);
+  if (average.error) throw new Error(`btc_200w_average query failed: ${average.error.message}`);
   if (flags.error) throw new Error(`btc_context_flags query failed: ${flags.error.message}`);
   if (log.error) throw new Error(`btc_signal_log query failed: ${log.error.message}`);
   if (videos.error) throw new Error(`btc_video_analysis query failed: ${videos.error.message}`);
@@ -147,11 +161,8 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
     base_score: numOrNull(r.base_score),
     modifier_total: numOrNull(r.modifier_total),
     current_band: r.current_band,
+    band_id: r.band_id,
     band_level: numOrNull(r.band_level),
-    resistance_level: numOrNull(r.resistance_level),
-    support_level: numOrNull(r.support_level),
-    pct_to_resistance: numOrNull(r.pct_to_resistance),
-    pct_to_support: numOrNull(r.pct_to_support),
   }));
 
   // One point per day in Adelaide (the last reading that day): a re-run of the
@@ -162,8 +173,10 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
     byDay.set(date, { date, price: e.price_usd, score: e.score });
   }
 
+  const [newest] = average.data ?? [];
   return {
     levels: (levels.data ?? []).map((r) => ({
+      id: r.id,
       level_usd: num(r.level_usd),
       label: r.label,
       signal: r.signal,
@@ -171,8 +184,8 @@ export const getBtcData = cache(async (): Promise<BtcData | null> => {
       emoji: r.emoji,
       source: r.source,
       notes: r.notes,
-      tracks: r.tracks,
     })),
+    average: newest ? { ...newest, average_usd: num(newest.average_usd) } : null,
     flags: (flags.data ?? []).map((r) => ({
       flag_key: r.flag_key,
       flag_label: r.flag_label,

@@ -23,7 +23,8 @@ const propertyData = [{ date: '2026-10-23', location: 'Perth WA', metric_name: '
 const scoreHistory = [{ score_date: '2026-11-01' }];
 const log = { logged_at: '2026-11-01T19:31:08+00:00' } as NonNullable<Parameters<typeof buildFeedHealth>[0]['btc']>['latest'];
 const video = { video_id: 'a', title: 'A', published_at: '2026-11-01T10:00:00+00:00', url: null, summary: null, stance: null, key_levels: null, status: 'analysed', attempts: 1 };
-const btc = { latest: log, videos: [video], changes: [] };
+const average = { week_ending: '2026-10-25', average_usd: 67400, checked_at: '2026-11-01T21:00:09+00:00' };
+const btc = { average, latest: log, videos: [video], changes: [] };
 // location_facts: the Monday run's newest SQM week, and DEWR's newest quarter (out in October)
 const locationFacts = { sqm: '2026-10-30', dewr: '2026-06-30' };
 const base = { series, propertyData, scoreHistory, btc, locationFacts, now: NOW };
@@ -40,7 +41,7 @@ function isLate(indicator: string, reading: string, date: string, days = 0): boo
 describe('buildFeedHealth', () => {
   it('is healthy when every feed is on schedule, allowing for publication lag', () => {
     const h = buildFeedHealth(base);
-    expect(h.jobs.map((j) => j.ok)).toEqual([true, true, true, true, true, true, true]);
+    expect(h.jobs.map((j) => j.ok)).toEqual([true, true, true, true, true, true, true, true]);
     expect(h.late).toEqual([]);
     expect(light(h)).toBe('go');
   });
@@ -55,6 +56,15 @@ describe('buildFeedHealth', () => {
     const stale = { ...log!, logged_at: '2026-10-29T19:31:08+00:00' };
     const h = buildFeedHealth({ ...base, btc: { ...btc, latest: stale } });
     expect(h.jobs.find((j) => j.name === 'Bitcoin signal')?.ok).toBe(false);
+  });
+
+  it('lets the Bitcoin levels miss a few days, but not more than a week', () => {
+    const levels = (checked_at: string) =>
+      buildFeedHealth({ ...base, btc: { ...btc, average: { ...average, checked_at } } }).jobs.find((j) => j.name === 'Bitcoin price levels')?.ok;
+    expect(levels('2026-10-26T21:00:09+00:00')).toBe(true);
+    expect(levels('2026-10-24T21:00:09+00:00')).toBe(false);
+    // Nothing saved yet, or the table was emptied
+    expect(buildFeedHealth({ ...base, btc: { ...btc, average: null } }).jobs.filter((j) => !j.ok).map((j) => j.name)).toEqual(['Bitcoin price levels']);
   });
 
   it('a late automatic feed is a fault; a late manual indicator is only a reminder', () => {
@@ -123,10 +133,11 @@ describe('buildFeedHealth', () => {
     expect(light(h)).toBe('danger');
   });
 
-  it('says Bitcoin’s two automations went unchecked when its tables can’t be read', () => {
+  it('says Bitcoin’s automations went unchecked when its tables can’t be read', () => {
     const h = buildFeedHealth({ ...base, btc: null });
     expect(h.jobs.filter((j) => j.unread).map((j) => [j.name, j.unread])).toEqual([
       ['Bitcoin signal', 'bitcoin'],
+      ['Bitcoin price levels', 'bitcoin'],
       ['Cowen’s videos to Bitcoin flags', 'bitcoin'],
     ]);
     expect(h.jobs.filter((j) => j.ok)).toHaveLength(5);

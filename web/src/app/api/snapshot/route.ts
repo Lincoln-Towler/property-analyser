@@ -1,9 +1,11 @@
 // Daily score snapshot: computes today's v3 score and upserts one row into
-// market_score_history. Triggered by Vercel Cron (see vercel.json) with
+// market_score_history. Then it moves Bitcoin's price levels with the 200-week
+// average. Triggered by Vercel Cron (see vercel.json) with
 // `Authorization: Bearer ${CRON_SECRET}` — Vercel sets this automatically
 // for cron invocations when the CRON_SECRET env var exists.
 
 import { NextRequest, NextResponse } from 'next/server';
+import { updateBtcLevels } from '@/lib/btc-levels';
 import { supabaseClient } from '@/lib/supabase';
 import { calculateMarketScoreV3, buildAudit } from '@/lib/scoring/engine';
 import type { SeriesMap, PropertyPoint } from '@/lib/scoring/engine';
@@ -79,11 +81,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  // The score is saved by now, so a failure here doesn't lose it. The health check
+  // notices if this keeps failing.
+  const btcLevels = await updateBtcLevels(supabase, now).catch((reason: unknown) => {
+    console.error('Bitcoin’s price levels weren’t updated.', reason);
+    return { error: String(reason) };
+  });
+
   return NextResponse.json({
     ok: true,
     score_date: now.toISOString().slice(0, 10),
     final_score: v3.score,
     signal: v3.signal,
     stale_indicators: audit.filter((a) => a.point_count > 0 && a.stale).map((a) => a.indicator),
+    btc_levels: btcLevels,
   });
 }
