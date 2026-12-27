@@ -68,7 +68,7 @@ All ten go through `btc_flag_suggestions`, so the log says why.
   - With the levels standing still, 2,954 old and new answers were compared and none differed.
   - It refused a missing average, a week still to come, a day that isn't a Sunday, an older week, and a move of 2.5% in a week. Nothing changed afterwards.
   - The undo steps below brought back all 13 levels, and the old answers with them.
-- **The site.** 382 tests, and the pages were looked at in Chrome's engine at phone and computer width against a stand-in database. Not checked in Safari.
+- **The site.** 382 tests, and the pages were looked at in Chrome's engine at phone and computer width, and in Safari on an iPhone simulator, against a stand-in database.
 
 ## To undo it
 
