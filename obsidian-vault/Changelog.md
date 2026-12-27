@@ -1,5 +1,21 @@
 # Changelog
 
+## December 2026 - The Cycle page's signs, made easier to follow
+
+### The page says how many signs of a cycle's end are showing (27 Dec)
+- **Why:** Lincoln found the page's indicators hard to understand. It showed fifteen readings but never said what they added up to. Its headline, "All nine have come off their highs", sounded like an alarm, yet at least seven of the nine have in 94% of months since 2012.
+- **The answer comes first:** "8 of 14 signs of a cycle's end are showing. A year ago, one was showing."
+- **Each sign has a light:** full and red when it's showing, half and amber when it's partly showing, off when it isn't.
+- **They're in four steps, in the order they turned last time:** building slows, money gets tighter, metals and oil fall, land and jobs fall. The same four numbers are on the wave, where each step came last time.
+- **Every sign reads the same way:** a light, a plain sentence ("Down 24% since Feb 2026") and its last ten years, coloured from where it turned. The names are plainer too: "Homes started" was "Dwellings commenced".
+- **"Has it been this high before?"** Yes, around each of the last two cycle ends, in 1989–92 and 2008–09. But also in 1986–87, 2000–01, 2020 and 2022–24, so the page says a high count isn't proof of an end.
+- **Ready for 1 January,** when the calendar rolls over to "A new cycle". The signs go by the figures, not the date, and the page now says so. The marker on the wave is red only in a correction.
+- **No score change:** display only.
+
+**The lines are this site's own choice,** not Anderson's or Patel's. Prices and building work show at 20% below their highest in ten years, for example. Only two are standard: a yield curve below zero, and the Sahm rule's half a point. "How the lights work" on the page lists them all, and `web/src/lib/sign-rules.ts` holds them.
+
+**Checked:** the page at 12 widths from 320 to 1440 with every panel open in turn (228), 6,549 pieces of text for contrast (the faintest is 5.6 to 1, where 4.5 is needed), the keyboard, and by touch in the iPhone simulator's Safari. It was also drawn for three pretend days: 2 January 2027, one with the Reserve Bank offline and one with every source offline. The tests caught all 42 small faults planted in the rules and the wording. Not yet checked on a real iPhone.
+
 ## December 2026 - Next.js 16
 
 ### The tools that test the site are up to date too (25 Dec)
