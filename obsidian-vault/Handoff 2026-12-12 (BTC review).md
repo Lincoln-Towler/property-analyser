@@ -1,5 +1,7 @@
 # Handoff 2026-12-12 (BTC review)
 
+> **Partly out of date.** The open question below is settled: every level follows the 200-week average, as a percentage of it. See [[Handoff 2026-12-27 (BTC levels and guests)]].
+
 The BTC signal was reviewed and backtested on 11 Dec 2026, and Lincoln approved three changes. All three are done: the database side is live, and the `/btc` page changes are in PR #32.
 
 ## Live since 12 Dec

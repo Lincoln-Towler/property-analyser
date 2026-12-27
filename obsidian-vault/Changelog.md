@@ -1,5 +1,26 @@
 # Changelog
 
+## December 2026 - Bitcoin score
+
+### Only Cowen's own views count, and the price levels move by themselves (27 Dec, see [[Handoff 2026-12-27 (BTC levels and guests)]])
+- **Why:** Lincoln asked for the Bitcoin score to be reviewed, then for both of the changes it suggested.
+  - Cowen's channel also carries interviews, and his guests' views were moving the score. 15 of the 201 flag changes since 3 Nov came from guests, and on 27 Dec four of the 20 flags were on because of one.
+  - The price levels were dollar figures set by hand, so they went stale as Bitcoin's 200-week average rose. On 12 Dec the level named after it had to be raised by 14%.
+- **Guests no longer count.** Claude says who speaks in each video and what came from a guest, and the workflow leaves those changes out. Their videos still get a summary.
+- **Every price level is now a percentage of the 200-week average.** The site's daily job works the average out, and the levels move with it once a week. There's nothing left to edit by hand, and because they all move together they can't cross.
+- **The levels are named for where they sit,** such as "34% below average". Where each one came from is in its notes: tap a level to read them.
+- **A flag that does nothing no longer takes a place.** On 27 Dec a new flag of size 0 pushed out a real one, and the signal went from Buy to Strong buy because of it.
+- **The Cowen workflow runs at 5:30am** instead of 8:30, so the 6:00 brief has that morning's changes. For most videos that's a day sooner.
+- **The flags were put back where Cowen's own videos left them:** five switched off and five back on. They went from −1.7 to −2.1, which counts as −2.0. At $49,224 that takes the score from 7.5, Strong buy, to 7.2, Buy.
+- **The health check watches the levels too,** and warns if they haven't been worked out for a week. The old warning about levels drifting is gone, because they can't now.
+
+**Checked:**
+- Replayed over the 20 readings since 12 Dec, the signal wouldn't have changed at all. As it ran, it changed five times.
+- The new levels alone would have scored all 20 the same. Replayed since April, with the flags held at −2, they give 6 changes of signal, where today's fixed levels give 8.
+- In the database, on copies of the tables: 2,954 old and new answers matched with the levels standing still, and it refused every bad average it was given.
+- The daily job was run on a computer with Coin Metrics' real prices and a stand-in database, once normally and once with the new average refused.
+- Not tried yet: the new instructions to Claude on a real guest video. The next interview will be the first.
+
 ## December 2026 - The Cycle page's signs, made easier to follow
 
 ### The page says how many signs of a cycle's end are showing (27 Dec)

@@ -11,7 +11,7 @@ The public site, and it's read-only by design: no login, no admin page, and noth
 | `/locations/[slug]` | One location in full: its score, the EMPIRICAL checklist, long-run graphs and checked projects |
 | `/cycle` | Anderson's 18.6-year cycle (anchored at **2008**, the same as the score, so 2026 is Year 18, Crash) and the late-cycle signs |
 | `/btc` | The BTC signal, price and bands, context flags, Cowen summaries and recent flag changes |
-| `/api/snapshot` | Cron endpoint, not public: needs `CRON_SECRET`. Computes today's score and upserts into `market_score_history` |
+| `/api/snapshot` | Cron endpoint, not public: needs `CRON_SECRET`. Computes today's score and upserts into `market_score_history`, then moves Bitcoin's price levels with the 200-week average |
 
 Most things open a panel with the details. The panel's name is in the address, so `/#interest_rate` opens the cash rate.
 
