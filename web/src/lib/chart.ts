@@ -19,6 +19,15 @@ export function toPoints(rows: Array<{ date: string; value: number }>): Point[] 
   return rows.map((r) => [dayOf(r.date), r.value] as const);
 }
 
+/** A line from a given day on, cut where it crosses that day, so lines that share a
+ *  timeline all start at its edge. */
+export function lineFrom(points: readonly Point[], day: number): Point[] {
+  const i = points.findIndex(([d]) => d >= day);
+  if (i < 1) return i ? [] : [...points];
+  const [[d0, v0], [d1, v1]] = [points[i - 1], points[i]];
+  return d1 === day ? points.slice(i) : [[day, v0 + ((v1 - v0) * (day - d0)) / (d1 - d0)], ...points.slice(i)];
+}
+
 export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 

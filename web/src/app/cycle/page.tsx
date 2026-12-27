@@ -1,133 +1,26 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
-import { ABS_SAVED_ON, CYCLE_FROM, LAST_CYCLE_TOPS, fetchCycleSigns, withSavedCopy } from '@/lib/cycle-signs';
-import { cycleSentence, cycleTitle, currentCycle, phaseLabel, phaseNotes, phaseYears, theoryAdvice, whatComesNext, yearSpan } from '@/lib/cycle-view';
-import { buildingWentFirst, orderOfTops, signViews, topsTitle, type SignView } from '@/lib/sign-view';
-import { dayOf, isoOfDay, nearest } from '@/lib/chart';
-import { countWord, fmtDate, fmtMonth, sentenceCase } from '@/lib/format';
+import { ABS_SAVED_ON, fetchCycleSigns, withSavedCopy } from '@/lib/cycle-signs';
+import { calendarNote, cycleSentence, cycleTitle, currentCycle, phaseLabel, phaseNotes, phaseYears, theoryAdvice, whatComesNext, yearSpan } from '@/lib/cycle-view';
+import { STEPS, countStates, signViews, signsTitle, stepFromPeak, yearAgoSays } from '@/lib/sign-view';
+import { tallies } from '@/lib/sign-rules';
+import { dayOf } from '@/lib/chart';
+import { fmtDate } from '@/lib/format';
 import type { AndersonState } from '@/lib/scoring/anderson';
 import { vars, type Tone } from '@/lib/theme';
-import { Spark } from '@/components/charts/Spark';
-import { TopLine } from '@/components/charts/TopLine';
-import { Wave } from '@/components/charts/Wave';
+import { LightKey, Lights, lightsSay } from '@/components/charts/Lights';
+import { WAVE_TOP, Wave } from '@/components/charts/Wave';
 import { Chevron } from '@/components/icons';
 import { Panel } from '@/components/Panels';
-import { SignPanel } from '@/components/SignPanel';
-import { Big, CardHead, Colophon, Dot, Facts, Fold, Pairs, PageTitle, PanelLink, SectionHead, Status } from '@/components/ui';
+import { LightsPanel, SignPanel } from '@/components/SignPanel';
+import { StepCard } from '@/components/SignSteps';
+import { BeforeCard, BeforePanel, LastTimeCard, LastTimePanel } from '@/components/SignsBefore';
+import { CardHead, Colophon, Dot, Facts, PageTitle, PanelLink, SectionHead } from '@/components/ui';
 
 export const revalidate = 3600;
 export const metadata: Metadata = { title: 'Cycle' };
 
-const SINCE = dayOf(CYCLE_FROM);
-
-/** The short name on a phone, the full one everywhere else. */
-function Name({ sign: v }: { sign: SignView }) {
-  if (!v.short) return v.name;
-  return (
-    <>
-      <span className="short">{v.short}</span>
-      <span className="full">{v.name}</span>
-    </>
-  );
-}
-
-/* ---------- the order of tops ---------- */
-
-/** A stretch of whole years, and where a day falls along it in percent. */
-function yearTrack(from: number, to: number) {
-  const days = [dayOf(`${from}-01-01`), dayOf(`${to}-01-01`)] as const;
-  return { from, to, days, x: (day: number) => Number((((day - days[0]) / (days[1] - days[0])) * 100).toFixed(2)) };
-}
-type YearTrack = ReturnType<typeof yearTrack>;
-
-function Years({ track, step }: { track: YearTrack; step: number }) {
-  const years: number[] = [];
-  for (let y = Math.ceil(track.from / step) * step; y < track.to; y += step) years.push(y);
-  return (
-    <span className="years">
-      {years.map((y) => (
-        <span key={y} style={{ left: `${track.x(dayOf(`${y}-01-01`))}%` }}>
-          {y}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** One sign on the shared timeline. The line needs no scale: what counts is when it topped. */
-function TopRow({ sign: v, track }: { sign: SignView; track: YearTrack }) {
-  if (!v.points.length) {
-    return (
-      <PanelLink to="health" className="top-row" label={`${v.name}, not read today. See which source is offline`}>
-        <span className="name">
-          <Name sign={v} />
-          <small>not read today</small>
-        </span>
-        <span />
-        <span />
-        <Chevron />
-      </PanelLink>
-    );
-  }
-  const topped = v.high ? `topped ${fmtMonth(isoOfDay(v.high[0]))}` : 'still at its high';
-  return (
-    <PanelLink to={v.key} className="top-row" label={`${v.name}, ${topped}. ${v.high ? `${v.stands} since, to ${v.reading}` : v.reading}`}>
-      <span className="name">
-        <Name sign={v} />
-        <small>{topped}</small>
-      </span>
-      <TopLine points={v.points.filter(([day]) => day >= track.days[0])} high={v.high} days={track.days} tone={v.tone} log={v.log} />
-      <span className="figure">
-        {v.high ? v.stands.replace(' points', ' pts') : v.reading}
-        {v.high && (
-          <small>
-            <span className="wide-only">to </span>
-            {v.reading}
-          </small>
-        )}
-      </span>
-      <Chevron />
-    </PanelLink>
-  );
-}
-
-/* ---------- a sign's tile ---------- */
-
-function SignTile({ sign: v, n }: { sign: SignView; n: number }) {
-  if (!v.points.length) {
-    return (
-      <section className="card tile span4" style={vars({ n })}>
-        <CardHead>{v.name}</CardHead>
-        <p className="note mt-2 mb-5">
-          {v.publisher}’s {v.file} couldn’t be read today, so nothing is drawn.
-        </p>
-      </section>
-    );
-  }
-  const recent = v.points.filter(([day]) => day >= SINCE);
-  return (
-    <PanelLink to={v.key} className="card tile span4" style={vars({ n })} label={`${v.name}: ${v.reading}, ${v.when}. ${v.stands} ${v.standsMore ?? ''}`}>
-      <CardHead opens>
-        <Name sign={v} />
-      </CardHead>
-      <Big>{v.reading}</Big>
-      <span className="meta">
-        <Status tone={v.tone}>{v.stands}</Status>
-        {v.standsMore && <span>{v.standsMore}</span>}
-      </span>
-      <Spark
-        points={recent}
-        tone={v.tone}
-        split={v.high ? nearest(recent, v.high[0]) : null}
-        height={66}
-        log={v.log}
-        crossed={v.crossed}
-      />
-    </PanelLink>
-  );
-}
-
-/* ---------- panels ---------- */
+/** How far back each sign's line goes: ten years, the same stretch its rule looks at. */
+const LINE_DAYS = 3652;
 
 function PhasesPanel({ state }: { state: AndersonState }) {
   const next = whatComesNext(state);
@@ -180,50 +73,18 @@ function PhasesPanel({ state }: { state: AndersonState }) {
   );
 }
 
-function LastTimePanel() {
-  const track = yearTrack(2005, 2009);
-  return (
-    <Panel id="last-time" title="The tops of 2005–08">
-      <p>In the United States, builders’ shares topped three years before oil. Commodities came last, five to nine months after shares.</p>
-      <div className="tops last-tops mt-4">
-        <div className="top-row years-row" aria-hidden>
-          <span />
-          <Years track={track} step={1} />
-        </div>
-        {LAST_CYCLE_TOPS.map((t) => (
-          <div key={t.sign} className="top-row">
-            <span className="name">{t.sign}</span>
-            <span className="track">
-              <b style={{ left: `${track.x(dayOf(t.date))}%` }} />
-            </span>
-            <span className="figure">{fmtMonth(t.date)}</span>
-          </div>
-        ))}
-      </div>
-      <h3>Bear in mind</h3>
-      <p>
-        The order has held in past cycles, but the lead times vary too much to time a peak. Australian building led by about a year in the
-        1980s and by four or five in the 2000s. Commodity tops alone don’t mark the end.
-      </p>
-      <p>Anderson’s and Patel’s paid newsletters aren’t used. This draws on their public work.</p>
-      <Fold title="Where each date comes from">
-        <Pairs items={LAST_CYCLE_TOPS.map((t): [ReactNode, ReactNode] => [t.sign, t.source])} />
-      </Fold>
-    </Panel>
-  );
-}
-
-/* ---------- the page ---------- */
-
 export default async function CyclePage() {
-  const state = currentCycle(new Date());
+  const now = new Date();
+  const state = currentCycle(now);
   // Display only: the signs never reach the score (lib/cycle-signs.ts). An ABS
   // sign that can't be read today comes from the saved copy, and says so.
   const { signs, saved } = withSavedCopy(await fetchCycleSigns());
   const views = signViews(signs, saved);
-  const tops = orderOfTops(views);
-  const newest = Math.max(dayOf('2026-01-01'), ...tops.flatMap((v) => v.points.slice(-1).map(([day]) => day)));
-  const track = yearTrack(2009, Number(isoOfDay(newest).slice(0, 4)) + 1);
+  const steps = STEPS.map((step) => ({ step, views: views.filter((v) => v.step === step.key) }));
+  const all = tallies(views.map((v) => ({ kind: v.kind, rows: v.judged })));
+  const { read } = countStates(views);
+  const today = dayOf(now.toISOString().slice(0, 10));
+  const days = [today - LINE_DAYS, today] as const;
 
   return (
     <>
@@ -231,52 +92,45 @@ export default async function CyclePage() {
 
       <PanelLink to="phases" className="card wave-card">
         <CardHead opens>The shape of a land cycle</CardHead>
-        <span className="note mt-0.5!">An illustration, not data</span>
+        <span className="note mt-0.5!">An illustration, not data. The numbers are the four steps below.</span>
         <div className="mt-2">
-          <Wave state={state} full h={290} phoneH={230} />
+          <Wave state={state} full marks={steps.map((s) => ({ n: s.step.n, year: WAVE_TOP + stepFromPeak(s.views) }))} h={290} phoneH={230} />
         </div>
       </PanelLink>
 
-      <SectionHead
-        title={topsTitle(tops)}
-        side={
-          <PanelLink to="last-time" className="push">
-            How it went last time <Chevron />
-          </PanelLink>
-        }
-      >
-        {sentenceCase(countWord(tops.length))} signs that Anderson and Patel say come near a cycle’s end, in the order they topped.
-        {buildingWentFirst(tops) && ' Building went before commodities, as it did in 2005–08.'}
+      <SectionHead title={signsTitle(views)}>
+        {yearAgoSays(all)} They’re in four steps, in the order they turned last time. {calendarNote(state)}
       </SectionHead>
-      <section className="card">
-        <div className="tops">
-          <div className="top-row years-row" aria-hidden>
-            <span />
-            <Years track={track} step={5} />
-          </div>
-          {tops.map((v) => (
-            <TopRow key={v.key} sign={v} track={track} />
-          ))}
+      <div className="signs">
+        <PanelLink to="lights" className="card count" style={vars({ n: 1 })} label={`${lightsSay(steps)} How the lights work`}>
+          <span className="hd">
+            <LightKey views={views} />
+            <Chevron />
+          </span>
+          <Lights steps={steps} />
+        </PanelLink>
+        {read > 0 && <BeforeCard all={all} n={2} />}
+        <div className="half">
+          <StepCard {...steps[0]} days={days} n={3} />
+          <StepCard {...steps[1]} days={days} n={4} />
         </div>
-      </section>
-
-      <SectionHead title="Rates, land and jobs">Rates tend to rise into a peak. Land and jobs confirm it afterwards.</SectionHead>
-      <div className="deck tiles">
-        {views
-          .filter((v) => !v.tops)
-          .map((v, n) => (
-            <SignTile key={v.key} sign={v} n={n} />
-          ))}
+        <div className="half">
+          <StepCard {...steps[2]} days={days} n={5} />
+          <StepCard {...steps[3]} days={days} n={6} />
+          <LastTimeCard steps={steps} n={7} />
+        </div>
       </div>
 
       <Colophon>
-        Shown for context: none of these signs change the market score. Each one is its publisher’s own figures, read once a day, and each
-        line has its own scale.
+        Shown for context: none of these signs change the market score. Each one is its publisher’s own figures, read once a day. They’re for
+        Australia unless they say US, and metals and oil are world prices. Each line covers ten years, on a scale of its own.
         {saved.length > 0 && ` The ABS website couldn’t be read today, so its figures come from a copy saved on ${fmtDate(ABS_SAVED_ON)}.`}
       </Colophon>
 
       <PhasesPanel state={state} />
-      <LastTimePanel />
+      <LightsPanel />
+      <BeforePanel all={all} />
+      <LastTimePanel steps={steps} />
       {views.map((v) => (
         <SignPanel key={v.key} sign={v} />
       ))}

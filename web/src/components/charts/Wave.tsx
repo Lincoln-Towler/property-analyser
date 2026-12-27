@@ -4,13 +4,17 @@
 import { vars } from '@/lib/theme';
 import type { AndersonState } from '@/lib/scoring/anderson';
 import { currentPhase, phaseLabel, phaseYears } from '@/lib/cycle-view';
+import { StepNumber } from './Lights';
+
+/** How many years into the cycle its shape peaks. */
+export const WAVE_TOP = 15.1;
 
 /** The shape's turning points: [years into the cycle, height from 0 to 1]. */
 const SHAPE: ReadonlyArray<readonly [number, number]> = [
   [0, 0.06],
   [6.9, 0.56],
   [8.5, 0.43],
-  [15.1, 1],
+  [WAVE_TOP, 1],
   [18.6, 0.07],
 ];
 
@@ -27,12 +31,14 @@ interface WaveProps {
   state: AndersonState;
   /** Name every phase under the curve, for the Cycle page and its panel. */
   full?: boolean;
+  /** Numbers to stand on the curve: where the steps of a cycle's end usually come. */
+  marks?: ReadonlyArray<{ n: number; year: number }>;
   h?: number;
   phoneH?: number;
   className?: string;
 }
 
-export function Wave({ state, full = false, h = 118, phoneH, className = '' }: WaveProps) {
+export function Wave({ state, full = false, marks = [], h = 118, phoneH, className = '' }: WaveProps) {
   const { phases, cyclePosition: position, cycleLength: length, cycleStart, cycleEndYear } = state;
   const x = (year: number) => Number(((year / length) * 100).toFixed(2));
   const y = (year: number) => Number(((1 - height(year)) * 100).toFixed(2));
@@ -81,6 +87,11 @@ export function Wave({ state, full = false, h = 118, phoneH, className = '' }: W
             .slice(1)
             .map((p) => <i key={p.start} className="phase-line" style={{ left: `${x(p.start)}%`, top: `calc(${y(p.start)}% + 7px)` }} />)}
         <span className="ground" />
+        {marks.map(({ n, year }) => (
+          <span key={n} className="wave-step" style={{ left: `${x(year)}%`, top: `${y(year)}%` }}>
+            <StepNumber n={n} />
+          </span>
+        ))}
         <span className="now" style={{ left: `${x(at)}%`, top: `${y(at)}%` }} />
         {full ? (
           phases.map((p, i) => {

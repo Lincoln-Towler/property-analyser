@@ -42,6 +42,14 @@ export function cycleSentence(state: AndersonState): string {
   return `By Phillip Anderson’s land cycle, this is the ${phaseLabel(currentPhase(state)).toLowerCase()}, and the next cycle starts about ${state.cycleEndYear}.`;
 }
 
+/** The signs go by what has happened, and the calendar only by the date. So on
+ *  1 January 2027 the calendar starts a new cycle whatever the signs say. */
+export function calendarNote(state: AndersonState): string | null {
+  const phase = currentPhase(state);
+  if (phase.descriptor !== 'Recovery') return null;
+  return `The calendar has moved on to ${phaseLabel(phase).toLowerCase()}, but these go by the figures, not the date.`;
+}
+
 /** What would show the next phase has begun, from the tracker's own list. */
 const NEXT: Record<string, { title: string; text: string }> = {
   Correction: {

@@ -31,8 +31,10 @@ interface SparkProps {
   /** A plain line across, such as where the next band starts. */
   rule?: number;
   ruleLabel?: string;
-  /** The reading from which the line takes its colour. Grey before it. */
+  /** The reading from which the line takes its colour, marked with a dot. Grey before it. */
   split?: number | null;
+  /** The ends of the timeline, when it's shared with other lines. */
+  days?: readonly [from: number, to: number];
   end?: boolean;
   fill?: boolean;
   className?: string;
@@ -55,6 +57,7 @@ export function Spark({
   rule,
   ruleLabel,
   split = null,
+  days,
   end = true,
   fill = true,
   className = '',
@@ -63,7 +66,7 @@ export function Spark({
   if (points.length < 2) return null;
 
   const bands = givenBands ?? (crossed && crossingBands(crossed));
-  const f = frame([points], { include: crossed ? [...include, crossed.at] : include, pad: 0.09, log });
+  const f = frame([points], { include: crossed ? [...include, crossed.at] : include, pad: 0.09, log, days });
   const latest = points[points.length - 1];
   const colour = bands?.find((b) => latest[1] >= (b.from ?? -Infinity) && latest[1] < (b.to ?? Infinity))?.tone ?? tone;
   const line = { fill: 'none', strokeWidth: width, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
@@ -133,6 +136,9 @@ export function Spark({
             <path {...line} d={linePath(coloured, f, step)} style={{ stroke: paint(tone) }} />
           ))}
       </svg>
+      {split !== null && split > 0 && split < points.length - 1 && (
+        <span className="turn" style={{ left: `${f.x(points[split][0])}%`, top: `${f.y(points[split][1])}%` }} />
+      )}
       {end && <span className="end" style={{ left: `${f.x(latest[0])}%`, top: `${f.y(latest[1])}%` }} />}
     </span>
   );
